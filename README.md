@@ -19,7 +19,8 @@ medigraph reads a FHIR bundle and builds a typed graph:
 
 - **Event nodes** for each fact about the patient (visits, conditions, lab results, prescriptions, procedures, note mentions).
 - **Concept nodes** for each code (SNOMED CT, RxNorm, LOINC), shared between patients.
-- **Edges** that keep the FHIR links, add time order (`PRECEDES`), and mark anything inferred as inferred.
+- **Edges** that keep the FHIR links, add time order (`PRECEDES` between visits, `NEXT_IN_SERIES` between results
+  for the same test or drug), and mark anything inferred as inferred.
 - **Provenance** on every edge: the FHIR resource, or the note text, that justified it.
 
 ## Why
@@ -35,7 +36,7 @@ medigraph reads a FHIR bundle and builds a typed graph:
 1. **Read** a FHIR R4 `Bundle` (from Synthea, a FHIR server's `$everything`, or a file).
 2. **Lift** every resource into an event node and resolve its references into edges.
 3. **Bind** codes to shared concept nodes (SNOMED CT / RxNorm / LOINC as sent; UMLS CUIs optional, with your own licence).
-4. **Order** events in time with `PRECEDES` edges.
+4. **Order** events in time: visits with `PRECEDES`, repeated tests or prescriptions with `NEXT_IN_SERIES`.
 5. **Extract** concepts from notes (planned: an open extractor by default, MedCAT optional).
 6. **Export** as JSON now; Neo4j and RDF are planned.
 
@@ -46,8 +47,10 @@ Needs Python 3.12+ and [uv](https://docs.astral.sh/uv/).
 ```bash
 git clone https://github.com/supermax01/medigraph && cd medigraph
 uv sync
-uv run medigraph build tests/fixtures/patient_small.json -o out/graph.json
-uv run medigraph stats out/graph.json
+uv run medigraph build tests/fixtures/ -o out/graph.json        # a small synthetic patient
+uv run medigraph query out/graph.json timeline                  # visits in order
+uv run medigraph query out/graph.json series --code 'Concept/LOINC|2160-0'   # creatinine trend
+uv run medigraph query out/graph.json explain --anchor MedicationRequest/00000000-0000-4000-8000-000000000031
 ```
 
 ## Graph schema
@@ -64,8 +67,9 @@ FHIR by separate code, so the graph is never graded against itself.
 
 | Part | State |
 |---|---|
-| FHIR R4 bundle → typed graph with provenance | in progress |
-| Time ordering (`PRECEDES`) | in progress |
+| FHIR R4 bundle → typed graph with provenance | works on the test fixture; not yet run on a Synthea cohort |
+| Time ordering (`PRECEDES`, `NEXT_IN_SERIES`) | works on the test fixture |
+| Built-in queries (`timeline`, `events`, `series`, `after`, `explain`) | works on the test fixture |
 | Synthea cohort | planned |
 | Neo4j export | planned |
 | Note extraction | planned |

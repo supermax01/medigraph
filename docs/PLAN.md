@@ -27,21 +27,33 @@ The plan follows the [proposal](https://chandravikram.com/papers/16-medigraph), 
 `Procedure`, `Immunization`, `AllergyIntolerance`, `DiagnosticReport`, `Note`, `Mention` (a span found in a note).
 **Concept nodes** (shared, one per code): `Concept {system, code, display}`. **Provider nodes**: `Practitioner`, `Organization`.
 
+Node ids are the FHIR reference (`Observation/abc`, `DocumentReference/xyz`), so they stay traceable. Labels are the
+resource type, except that `DocumentReference` becomes `Note`. Unresolved references become stub nodes with
+`unresolved: true` and are counted in the build report. Contained resources become nodes named `Owner/id#cid`.
+When the same resource appears twice, the copy with the newer `meta.lastUpdated` is kept and the duplicate is counted.
+
 | Edge | From → To | Source | Kind |
 |---|---|---|---|
-| `HAS_ENCOUNTER` | Patient → Encounter | `Encounter.subject` | asserted |
-| `HAS_FINDING` / `HAS_CONDITION` / `PRESCRIBED` / … | Patient → event | `subject` reference | asserted |
-| `DURING` | event → Encounter | `encounter` reference | asserted |
-| `CODED_AS` | event → Concept | `code` / `medicationCodeableConcept` | asserted |
-| `REASON` | MedicationRequest/Procedure/Encounter → Condition | `reasonReference` | asserted |
+| `HAS_ENCOUNTER`, `HAS_CONDITION`, `HAS_FINDING` (Observation), `PRESCRIBED`, `UNDERWENT` (Procedure), `RECEIVED` (Immunization), `HAS_ALLERGY`, `HAS_REPORT`, `HAS_NOTE`, … | Patient → event | `subject` / `patient` | asserted |
+| `NOT_PRESCRIBED`, `NOT_UNDERWENT`, … | Patient → event that did not happen | `doNotPerform`, status `not-done` / `not-taken` / `declined` (node gets `negated: true`; left out of queries and time chains by default; `entered-in-error` records are skipped and counted) | asserted |
+| `DURING` / `IN_EPISODE` | event → Encounter / EpisodeOfCare | `encounter`, `context` (MedicationAdministration etc.), `context.encounter` (DocumentReference) | asserted |
+| `CODED_AS` | event → Concept | `code`, `vaccineCode`, `medicationCodeableConcept`, `medicationReference→Medication.code` | asserted |
+| `HAS_VALUE` | Observation → Concept | `valueCodeableConcept` | asserted |
+| `MODALITY`, `BODY_SITE` | ImagingStudy → Concept | `series.modality`, `series.bodySite` | asserted |
+| `REASON` | event → Condition or Concept | `reasonReference`, `reasonCode`, `addresses` | asserted |
+| `DIAGNOSIS` | Encounter → Condition | `Encounter.diagnosis.condition` | asserted |
 | `RESULT_OF` | Observation → DiagnosticReport | `DiagnosticReport.result` | asserted |
-| `PERFORMED_BY` | Encounter → Practitioner/Organization | `participant`, `serviceProvider` | asserted |
-| `MENTIONED_IN` | Mention → Note | note extraction | extracted |
-| `REFERS_TO` | Mention → Concept | note extraction | extracted |
-| `PRECEDES` | event → event (same patient, by time) | timestamps | derived |
-| `CONTRAINDICATES` | Concept → Concept | knowledge source (PrimeKG, curated list) | knowledge |
-| `SUGGESTS` | event → event | rule (for example, a drug started before a lab trend) | inferred, soft |
-| `CROSS_REF` | Concept → PrimeKG node | optional linking | knowledge |
+| `MEMBER_OF` | Observation → Observation (panel) | `hasMember` | asserted |
+| `PERFORMED_BY` | event → Practitioner/Organization | `participant.individual/member/actor/onBehalfOf`, `performer`, `serviceProvider`, `requester`, `recorder`, `asserter`, `author`, `managingOrganization` | asserted |
+| `PRECEDES` | Encounter → next Encounter (same patient) | start times | derived |
+| `NEXT_IN_SERIES` | event → next event with the same label and code (same patient) | start times | derived |
+| `MENTIONED_IN`, `REFERS_TO` | Mention → Note, Mention → Concept | note extraction (M5) | extracted |
+| `CONTRAINDICATES` | Concept → Concept | knowledge source (M8) | knowledge |
+| `SUGGESTS` | event → event | rule, e.g. a drug start followed by a rising lab (M6) | inferred, soft |
+| `CROSS_REF` | Concept → PrimeKG node | optional linking (M8) | knowledge |
+
+The two time chains give the full order by following them (transitive closure) without storing every pair of
+events. Events with the same timestamp are left unordered.
 
 Every edge carries `provenance = {kind, source, resource_ref | note_span, rule?}`. Nodes carry `effective_start`,
 `effective_end` and `status` where FHIR has them. Negated note mentions are kept as `Mention {negated: true}`
@@ -63,9 +75,9 @@ so the graph is never graded against itself.
 
 ## Milestones
 
-- **M0, scaffold:** repo, licence, README, CI (ruff + pytest), plan and corrections docs. *(today)*
-- **M1, FHIR → graph:** typed model, bundle parser, reference resolution, concept nodes, provenance, JSON export, CLI `medigraph build`. Tests on a hand-written fixture bundle. *(today)*
-- **M2, time:** `PRECEDES` edges, active intervals, and a CLI `medigraph query` for common traversals in pure Python. *(today)*
+- **M0, scaffold:** repo, licence, README, CI (ruff + pytest), plan and corrections docs. *(done)*
+- **M1, FHIR → graph:** typed model, bundle parser, reference resolution, concept nodes, provenance, JSON export, CLI `medigraph build`. Tests on a hand-written fixture bundle. *(done)*
+- **M2, time:** `PRECEDES` and `NEXT_IN_SERIES` edges, and a CLI `medigraph query` for common traversals in pure Python. *(done)*
 - **M3, Synthea cohort:** pinned generator script, a committed 25-patient seeded cohort, a stats report.
 - **M4, Neo4j:** Cypher loader (batched `UNWIND`), docker-compose, an integration test against a live Neo4j in CI.
 - **M5, notes:** generator for injected note-only facts, an open dictionary + negation extractor, a MedCAT v2 adapter (optional extra).

@@ -1,0 +1,661 @@
+"""Lift a FHIR R4 Bundle into a medigraph :class:`~medigraph.graph.Graph`.
+
+Every edge produced here is ``Kind.ASSERTED``: it mirrors a reference or coded field that is
+present in the bundle, and its provenance names the resource and FHIR element it came from.
+Anything the builder cannot use is counted in :class:`BuildReport`, never dropped silently.
+"""
+
+from __future__ import annotations
+
+import base64
+import binascii
+import json
+from collections import Counter
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from .graph import Graph, Kind, Provenance
+from .timeutil import parse, to_iso
+
+# Short, stable names for the code systems Synthea and US Core use.
+SYSTEMS: dict[str, str] = {
+    "http://snomed.info/sct": "SNOMED",
+    "http://loinc.org": "LOINC",
+    "http://www.nlm.nih.gov/research/umls/rxnorm": "RXNORM",
+    "http://hl7.org/fhir/sid/cvx": "CVX",
+    "http://hl7.org/fhir/sid/icd-10-cm": "ICD10CM",
+    "http://www.ama-assn.org/go/cpt": "CPT",
+    "http://unitsofmeasure.org": "UCUM",
+    "http://dicom.nema.org/resources/ontology/DCM": "DCM",
+}
+
+# Billing and audit resources carry no clinical facts of their own; skipped unless asked for.
+DEFAULT_EXCLUDE = frozenset({"Claim", "ExplanationOfBenefit", "Provenance"})
+
+# The edge from the patient to each kind of record. Anything else gets HAS_RECORD.
+PATIENT_EDGE: dict[str, str] = {
+    "Encounter": "HAS_ENCOUNTER",
+    "Condition": "HAS_CONDITION",
+    "Observation": "HAS_FINDING",
+    "MedicationRequest": "PRESCRIBED",
+    "MedicationAdministration": "ADMINISTERED",
+    "MedicationStatement": "TAKES",
+    "MedicationDispense": "DISPENSED",
+    "Procedure": "UNDERWENT",
+    "Immunization": "RECEIVED",
+    "AllergyIntolerance": "HAS_ALLERGY",
+    "DiagnosticReport": "HAS_REPORT",
+    "DocumentReference": "HAS_NOTE",
+    "CarePlan": "HAS_CAREPLAN",
+    "CareTeam": "HAS_CARETEAM",
+    "Goal": "HAS_GOAL",
+    "Device": "HAS_DEVICE",
+    "ImagingStudy": "HAS_IMAGING",
+    "SupplyDelivery": "SUPPLIED",
+}
+
+# The element that holds the "what is this" code, per resource type.
+CODE_ELEMENT: dict[str, str] = {
+    "Condition": "code",
+    "Observation": "code",
+    "Procedure": "code",
+    "AllergyIntolerance": "code",
+    "DiagnosticReport": "code",
+    "Immunization": "vaccineCode",
+    "Encounter": "type",
+    "MedicationRequest": "medicationCodeableConcept",
+    "MedicationAdministration": "medicationCodeableConcept",
+    "MedicationStatement": "medicationCodeableConcept",
+    "MedicationDispense": "medicationCodeableConcept",
+    "Medication": "code",
+    "DocumentReference": "type",
+    "CarePlan": "category",
+    "Device": "type",
+    "Goal": "description",
+    "ImagingStudy": "procedureCode",
+}
+MEDICATION_TYPES = frozenset(
+    {"MedicationRequest", "MedicationAdministration", "MedicationStatement", "MedicationDispense"}
+)
+
+# Node labels: the FHIR resource type, except notes, which get their own label.
+LABEL_OVERRIDES = {"DocumentReference": "Note"}
+
+# Statuses that mean "this did not happen" (kept, flagged negated) or "this record is wrong" (skipped).
+NOT_DONE_STATUSES = frozenset({"not-done", "not-taken", "declined"})
+ERROR_STATUS = "entered-in-error"
+
+
+def _as_list(x: Any) -> list[Any]:
+    """FHIR elements that are 0..1 in one resource are 0..* in another; accept both shapes."""
+    if x is None:
+        return []
+    return x if isinstance(x, list) else [x]
+
+
+@dataclass
+class BuildReport:
+    """What the builder did, so nothing is dropped silently."""
+
+    resources_seen: Counter[str] = field(default_factory=Counter)
+    resources_skipped: Counter[str] = field(default_factory=Counter)
+    resources_duplicated: Counter[str] = field(default_factory=Counter)
+    resources_entered_in_error: Counter[str] = field(default_factory=Counter)
+    resources_negated: Counter[str] = field(default_factory=Counter)
+    resources_synthetic_id: Counter[str] = field(default_factory=Counter)
+    entries_without_resource: int = 0
+    unresolved_references: Counter[str] = field(default_factory=Counter)
+    references_to_excluded: Counter[str] = field(default_factory=Counter)
+    notes_decoded: int = 0
+    notes_undecodable: int = 0
+    notes_url_unresolved: int = 0
+
+    def to_dict(self) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        for k, v in self.__dict__.items():
+            out[k] = dict(sorted(v.items())) if isinstance(v, Counter) else v
+        return out
+
+
+def concept_id(system: str, code: str) -> str:
+    return f"Concept/{SYSTEMS.get(system, system)}|{code}"
+
+
+def load_bundles(paths: Iterable[str | Path]) -> list[dict[str, Any]]:
+    out = []
+    for p in paths:
+        data = json.loads(Path(p).read_text())
+        if data.get("resourceType") != "Bundle":
+            raise ValueError(f"{p}: expected a FHIR Bundle, got {data.get('resourceType')!r}")
+        out.append(data)
+    return out
+
+
+def _version_key(res: dict[str, Any]) -> tuple[Any, ...]:
+    meta = res.get("meta") or {}
+    updated = parse(meta.get("lastUpdated"))
+    version = str(meta.get("versionId") or "")
+    return (updated is not None, updated.timestamp() if updated else 0.0, version)
+
+
+class _Builder:
+    def __init__(self, graph: Graph, exclude: frozenset[str]) -> None:
+        self.g = graph
+        self.exclude = exclude
+        self.report = BuildReport()
+        self.by_ref: dict[str, dict[str, Any]] = {}  # canonical "Type/id" -> resource
+        self.canon: dict[str, str] = {}  # any alias (fullUrl, Type/id) -> canonical "Type/id"
+        self.by_identifier: dict[tuple[str, str, str], str] = {}  # (type, system, value) -> canonical
+        self._seed_from_graph()
+
+    def _seed_from_graph(self) -> None:
+        """When extending a graph, references to nodes already in it must resolve to them."""
+        for n in self.g.nodes:
+            if n.props.get("unresolved") or "resource_type" not in n.props or "#" in n.id:
+                continue
+            self.canon[n.id] = n.id
+            for system, value in n.props.get("identifiers", []) or []:
+                self.by_identifier[(n.props["resource_type"], system, value)] = n.id
+            for alias in n.props.get("full_urls", []) or []:
+                self.canon[alias] = n.id
+
+    # ---- indexing ----------------------------------------------------------
+    def index(self, bundles: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        order: list[str] = []
+        for bi, b in enumerate(bundles):
+            for ei, entry in enumerate(b.get("entry", []) or []):
+                res = entry.get("resource") if isinstance(entry, dict) else None
+                if not isinstance(res, dict) or not res.get("resourceType"):
+                    self.report.entries_without_resource += 1
+                    continue
+                rtype, rid = res["resourceType"], res.get("id")
+                full = entry.get("fullUrl") or ""
+                synthetic = False
+                if not rid and full:
+                    rid = full.rsplit(":", 1)[-1].rsplit("/", 1)[-1] or None
+                if not rid:  # a valid R4 transaction POST may have neither; keep it, flagged
+                    rid, synthetic = f"_anon-{bi}-{ei}", True
+                    self.report.resources_synthetic_id[rtype] += 1
+                res = {**res, "id": rid}
+                if synthetic:
+                    res["_synthetic_id"] = True
+                canonical = f"{rtype}/{rid}"
+                if canonical in self.by_ref:
+                    self.report.resources_duplicated[rtype] += 1
+                    if _version_key(res) < _version_key(self.by_ref[canonical]):
+                        res = self.by_ref[canonical]  # keep the newer copy already indexed
+                else:
+                    order.append(canonical)
+                self.by_ref[canonical] = res
+                self.canon[canonical] = canonical
+                if full:
+                    self.canon[full] = canonical
+                    res.setdefault("_full_urls", [])
+                    if full not in res["_full_urls"]:
+                        res["_full_urls"] = [*res["_full_urls"], full]
+                for ident in _as_list(res.get("identifier")):
+                    if isinstance(ident, dict) and ident.get("system") and ident.get("value"):
+                        self.by_identifier[(rtype, ident["system"], ident["value"])] = canonical
+        return [self.by_ref[c] for c in order]
+
+    def resolve(self, ref: str) -> str | None:
+        """Resolve a literal, urn:uuid, absolute or conditional reference to a canonical id."""
+        if ref in self.canon:
+            return self.canon[ref]
+        if "?identifier=" in ref:  # e.g. Practitioner?identifier=http://hl7.org/fhir/sid/us-npi|999
+            rtype, _, query = ref.partition("?identifier=")
+            system, _, value = query.partition("|")
+            return self.by_identifier.get((rtype.rsplit("/", 1)[-1], system, value))
+        if "/" in ref:  # absolute URL ending in Type/id, or Type/id/_history/n
+            parts = ref.split("/")
+            if "_history" in parts:
+                parts = parts[: parts.index("_history")]
+            return self.canon.get("/".join(parts[-2:]))
+        return None
+
+    def resolve_identifier(self, ident: dict[str, Any], rtype: str | None) -> str | None:
+        system, value = ident.get("system"), ident.get("value")
+        if not system or not value:
+            return None
+        if rtype:
+            return self.by_identifier.get((rtype, system, value))
+        hits = {c for (t, s, v), c in self.by_identifier.items() if s == system and v == value}
+        return hits.pop() if len(hits) == 1 else None  # ambiguous matches never make an edge
+
+    # ---- helpers -----------------------------------------------------------
+    @staticmethod
+    def label(rtype: str) -> str:
+        return LABEL_OVERRIDES.get(rtype, rtype)
+
+    def _stub(self, stub_id: str, rtype: str, **props: Any) -> str:
+        self.g.add_node(stub_id, self.label(rtype), unresolved=True, **props)
+        self.report.unresolved_references[rtype] += 1
+        return stub_id
+
+    def target_of(self, owner: str, ref_obj: Any, contained: dict[str, str]) -> str | None:
+        """Node id a Reference points at, creating a flagged stub when it cannot be resolved.
+
+        Returns None for references to excluded resource types (counted) and for empty references.
+        """
+        if not isinstance(ref_obj, dict):
+            return None
+        ref = ref_obj.get("reference")
+        declared_type = ref_obj.get("type")
+        if not ref:
+            ident = ref_obj.get("identifier")
+            if not isinstance(ident, dict) or not ident.get("value"):
+                return None
+            target = self.resolve_identifier(ident, declared_type)
+            if target is None:
+                rtype = declared_type or "Unknown"
+                if rtype in self.exclude:
+                    self.report.references_to_excluded[rtype] += 1
+                    return None
+                key = f"{rtype}?identifier={ident.get('system', '')}|{ident['value']}"
+                return self._stub(f"Unresolved/{key}", rtype, reference=key)
+        elif ref.startswith("#"):
+            if ref in contained:
+                return contained[ref]
+            return self._stub(f"Unresolved/{owner}{ref}", declared_type or "Unknown", reference=ref)
+        else:
+            target = self.resolve(ref)
+            if target is None:
+                head = ref.split("?", 1)[0]
+                parts = [p for p in head.split("/") if p]
+                rtype = declared_type or (parts[-2] if len(parts) >= 2 else parts[0] if parts else "")
+                if not rtype or not rtype[:1].isupper() or rtype.startswith("urn"):
+                    rtype = "Unknown"
+                if rtype in self.exclude:
+                    self.report.references_to_excluded[rtype] += 1
+                    return None
+                return self._stub(f"Unresolved/{ref}", rtype, reference=ref)
+        rtype = target.split("/", 1)[0]
+        if rtype in self.exclude:
+            self.report.references_to_excluded[rtype] += 1
+            return None
+        if target not in self.g:
+            self.g.add_node(target, self.label(rtype))
+        return target
+
+    def link(
+        self,
+        owner: str,
+        ref_obj: Any,
+        etype: str,
+        path: str,
+        contained: dict[str, str],
+        *,
+        reverse: bool = False,
+    ) -> str | None:
+        target = self.target_of(owner, ref_obj, contained)
+        if target is None:
+            return None
+        prov = Provenance(Kind.ASSERTED, owner, path)
+        if reverse:
+            self.g.add_edge(target, etype, owner, prov)
+        else:
+            self.g.add_edge(owner, etype, target, prov)
+        return target
+
+    def add_codes(self, owner: str, cc: Any, etype: str, path: str) -> list[str]:
+        """Link a node to one Concept per coding in a CodeableConcept, Coding, or list of them."""
+        ids: list[str] = []
+        for item in _as_list(cc):
+            if not isinstance(item, dict):
+                continue
+            codings = item.get("coding") if "coding" in item else [item]  # a bare Coding
+            for coding in _as_list(codings):
+                if not isinstance(coding, dict):
+                    continue
+                system, code = coding.get("system"), coding.get("code")
+                if not system or not code:
+                    continue
+                cid = concept_id(system, code)
+                self.g.add_node(
+                    cid,
+                    "Concept",
+                    system=SYSTEMS.get(system, system),
+                    system_uri=system,
+                    code=code,
+                    display=coding.get("display") or item.get("text"),
+                )
+                self.g.add_edge(owner, etype, cid, Provenance(Kind.ASSERTED, owner, path))
+                ids.append(cid)
+        return ids
+
+    # ---- per-resource ------------------------------------------------------
+    def lift_contained(self, owner: str, res: dict[str, Any]) -> dict[str, str]:
+        """Contained resources become nodes scoped to their owner: ``Owner/id#cid``."""
+        out: dict[str, str] = {}
+        for c in _as_list(res.get("contained")):
+            if not isinstance(c, dict) or not c.get("resourceType") or not c.get("id"):
+                continue
+            cid = f"{owner}#{c['id']}"
+            ctype = c["resourceType"]
+            self.g.add_node(cid, self.label(ctype), **_core_props(c), contained_in=owner)
+            element = CODE_ELEMENT.get(ctype)
+            if element and element in c:
+                self.add_codes(cid, c[element], "CODED_AS", f"{owner}.contained[{c['id']}].{element}")
+            out[f"#{c['id']}"] = cid
+        return out
+
+    def lift(self, res: dict[str, Any]) -> None:
+        rtype, rid = res["resourceType"], res["id"]
+        self.report.resources_seen[rtype] += 1
+        if rtype in self.exclude:
+            self.report.resources_skipped[rtype] += 1
+            return
+        if res.get("status") == ERROR_STATUS:
+            self.report.resources_entered_in_error[rtype] += 1
+            return
+        nid = f"{rtype}/{rid}"
+        props = _core_props(res)
+        if res.get("_synthetic_id"):
+            props["synthetic_id"] = True
+        if res.get("_full_urls"):
+            props["full_urls"] = res["_full_urls"]
+        idents = [
+            [i["system"], i["value"]]
+            for i in _as_list(res.get("identifier"))
+            if isinstance(i, dict) and i.get("system") and i.get("value")
+        ]
+        if idents:
+            props["identifiers"] = idents
+        negated = bool(res.get("doNotPerform")) or res.get("status") in NOT_DONE_STATUSES
+        if negated:
+            props["negated"] = True
+            self.report.resources_negated[rtype] += 1
+        if rtype == "DocumentReference":
+            text = self._note_text(res)
+            if text is not None:
+                props["text"] = text
+        existing = self.g.get(nid)
+        if existing is not None and existing.props.get("resource_type"):
+            # Re-lift of a resource already in the graph (extending a graph): newest wins, and the
+            # old version's own asserted edges go with it.
+            existing.props.clear()
+            self.g.remove_edges(lambda e: e.provenance.kind is Kind.ASSERTED and e.provenance.source == nid)
+        self.g.add_node(nid, self.label(rtype), **props)
+        contained = self.lift_contained(nid, res)
+        L = lambda ref, etype, path, **kw: self.link(nid, ref, etype, path, contained, **kw)  # noqa: E731
+
+        # what it is
+        element = CODE_ELEMENT.get(rtype)
+        if element and element in res:
+            self.add_codes(nid, res[element], "CODED_AS", f"{rtype}.{element}")
+        if rtype in MEDICATION_TYPES and isinstance(res.get("medicationReference"), dict):
+            self._medication_reference(nid, rtype, res["medicationReference"], contained)
+        if rtype == "Observation" and "valueCodeableConcept" in res:
+            self.add_codes(nid, res["valueCodeableConcept"], "HAS_VALUE", "Observation.valueCodeableConcept")
+        if rtype == "SupplyDelivery":
+            item = (res.get("suppliedItem") or {}).get("itemCodeableConcept")
+            if item:
+                self.add_codes(nid, item, "CODED_AS", "SupplyDelivery.suppliedItem.itemCodeableConcept")
+        if rtype == "ImagingStudy":
+            for s in _as_list(res.get("series")):
+                if isinstance(s, dict):
+                    self.add_codes(nid, s.get("modality"), "MODALITY", "ImagingStudy.series.modality")
+                    self.add_codes(nid, s.get("bodySite"), "BODY_SITE", "ImagingStudy.series.bodySite")
+
+        # whose it is
+        subject = res.get("subject") or res.get("patient")
+        if subject and rtype != "Patient":
+            subj_path = f"{rtype}.subject" if "subject" in res else f"{rtype}.patient"
+            base = PATIENT_EDGE.get(rtype, "HAS_RECORD")
+            L(subject, f"NOT_{base}" if negated else base, subj_path, reverse=True)
+
+        # when: the encounter it happened in
+        ctx = res.get("context")
+        if res.get("encounter"):
+            enc_refs, enc_path = _as_list(res["encounter"]), f"{rtype}.encounter"
+        elif isinstance(ctx, dict) and "reference" in ctx:  # MedicationAdministration/Statement/Dispense
+            enc_refs, enc_path = [ctx], f"{rtype}.context"
+        elif isinstance(ctx, dict) and ctx.get("encounter"):  # DocumentReference.context.encounter
+            enc_refs, enc_path = _as_list(ctx["encounter"]), f"{rtype}.context.encounter"
+        else:
+            enc_refs, enc_path = [], ""
+        for e in enc_refs:
+            ref = e.get("reference", "") if isinstance(e, dict) else ""
+            etype = "IN_EPISODE" if "EpisodeOfCare" in ref else "DURING"
+            L(e, etype, enc_path)
+
+        # who
+        for p in _as_list(res.get("participant")):
+            if not isinstance(p, dict):
+                continue
+            for key in ("individual", "member", "actor"):
+                if key in p:
+                    L(p[key], "PERFORMED_BY", f"{rtype}.participant.{key}")
+                    break
+            if "onBehalfOf" in p:
+                L(p["onBehalfOf"], "PERFORMED_BY", f"{rtype}.participant.onBehalfOf")
+        for p in _as_list(res.get("performer")):
+            if isinstance(p, dict):
+                L(p.get("actor", p), "PERFORMED_BY", f"{rtype}.performer")
+        for key in ("serviceProvider", "requester", "recorder", "asserter", "author", "managingOrganization"):
+            for r in _as_list(res.get(key)):
+                L(r, "PERFORMED_BY", f"{rtype}.{key}")
+
+        # why
+        for r in _as_list(res.get("reasonReference")):
+            L(r, "REASON", f"{rtype}.reasonReference")
+        if res.get("reasonCode"):
+            self.add_codes(nid, res["reasonCode"], "REASON", f"{rtype}.reasonCode")
+        for a in _as_list(res.get("addresses")):
+            L(a, "REASON", f"{rtype}.addresses")
+        for d in _as_list(res.get("diagnosis")):
+            if isinstance(d, dict):
+                L(d.get("condition"), "DIAGNOSIS", f"{rtype}.diagnosis.condition")
+
+        # structure
+        if rtype == "DiagnosticReport":
+            for r in _as_list(res.get("result")):
+                L(r, "RESULT_OF", "DiagnosticReport.result", reverse=True)
+        if rtype == "Observation":
+            for m in _as_list(res.get("hasMember")):
+                L(m, "MEMBER_OF", "Observation.hasMember", reverse=True)
+
+    def _medication_reference(
+        self, nid: str, rtype: str, ref_obj: dict[str, Any], contained: dict[str, str]
+    ) -> None:
+        ref = ref_obj.get("reference", "")
+        if ref.startswith("#") and ref in contained:
+            med_node = self.g.node(contained[ref])
+            codes = [e.dst for e in self.g.out_edges(med_node.id, "CODED_AS")]
+            for cid in codes:
+                self.g.add_edge(
+                    nid,
+                    "CODED_AS",
+                    cid,
+                    Provenance(Kind.ASSERTED, nid, f"{rtype}.medicationReference→contained"),
+                )
+            if med_node.props.get("display"):
+                self.g.node(nid).props.setdefault("display", med_node.props["display"])
+            if codes:
+                return
+        med = self.by_ref.get(self.resolve(ref) or "") if ref else None
+        if med and "code" in med:
+            self.add_codes(nid, med["code"], "CODED_AS", f"{rtype}.medicationReference→Medication.code")
+            med_display = _display(med)
+            if med_display:
+                self.g.node(nid).props.setdefault("display", med_display)
+        else:
+            self.link(nid, ref_obj, "CODED_AS", f"{rtype}.medicationReference", contained)
+
+    def _note_text(self, res: dict[str, Any]) -> str | None:
+        for content in _as_list(res.get("content")):
+            att = (content or {}).get("attachment") or {}
+            ctype = str(att.get("contentType", "text/plain"))
+            if not ctype.startswith("text/"):
+                continue
+            data = att.get("data")
+            if not data and att.get("url"):
+                binary = self.by_ref.get(self.resolve(att["url"]) or "")
+                data = binary.get("data") if binary else None
+                if not data:
+                    self.report.notes_url_unresolved += 1
+                    continue
+            if not data:
+                continue
+            try:  # base64Binary may legally contain line breaks
+                text = base64.b64decode("".join(str(data).split()), validate=True).decode("utf-8")
+            except (binascii.Error, UnicodeDecodeError, ValueError):
+                self.report.notes_undecodable += 1
+                continue
+            self.report.notes_decoded += 1
+            return text
+        return None
+
+
+def _core_props(res: dict[str, Any]) -> dict[str, Any]:
+    """Pull the time, status and value fields medigraph queries on."""
+    rtype = res["resourceType"]
+    p: dict[str, Any] = {"resource_type": rtype, "fhir_id": res.get("id")}
+    status = res.get("status")
+    if isinstance(status, str):
+        p["status"] = status
+    for key in ("clinicalStatus", "verificationStatus"):
+        cc = res.get(key)
+        if isinstance(cc, dict):
+            codes = [
+                c.get("code") for c in _as_list(cc.get("coding")) if isinstance(c, dict) and c.get("code")
+            ]
+            if codes:
+                p[_snake(key)] = codes[0]
+    if res.get("doNotPerform") is True:
+        p["do_not_perform"] = True
+    start, end, start_source = _times(res)
+    p["effective_start"] = to_iso(start)
+    p["effective_end"] = to_iso(end)
+    if start_source:
+        p["start_source"] = start_source
+    if rtype == "Condition" and (
+        res.get("abatementBoolean") is True
+        or any(k in res for k in ("abatementAge", "abatementRange", "abatementString"))
+        or p["effective_end"]
+    ):
+        p["abated"] = True
+    if rtype == "Patient":
+        p["gender"] = res.get("gender")
+        p["birth_date"] = res.get("birthDate")
+        p["deceased"] = res.get("deceasedDateTime") or res.get("deceasedBoolean")
+    if rtype == "Observation":
+        vq = res.get("valueQuantity")
+        if isinstance(vq, dict) and "value" in vq:
+            p["value"] = vq["value"]
+            p["unit"] = vq.get("unit") or vq.get("code")
+        for k in ("valueString", "valueBoolean", "valueInteger"):
+            if k in res:
+                p["value"] = res[k]
+        comps = res.get("component")
+        if comps:
+            p["components"] = [_component(c) for c in _as_list(comps) if isinstance(c, dict)]
+    if rtype == "Encounter" and isinstance(res.get("class"), dict):
+        p["class"] = res["class"].get("code")
+    display = _display(res)
+    if display:
+        p["display"] = display
+    return p
+
+
+def _component(c: dict[str, Any]) -> dict[str, Any]:
+    coding = (_as_list((c.get("code") or {}).get("coding")) or [{}])[0]
+    vq = c.get("valueQuantity") or {}
+    return {
+        "code": coding.get("code"),
+        "display": coding.get("display"),
+        "value": vq.get("value"),
+        "unit": vq.get("unit"),
+    }
+
+
+def _display(res: dict[str, Any]) -> str | None:
+    element = CODE_ELEMENT.get(res["resourceType"])
+    cc = res.get(element) if element else None
+    if isinstance(cc, list):
+        cc = cc[0] if cc else None
+    if isinstance(cc, dict):
+        if cc.get("text"):
+            return cc["text"]
+        for c in _as_list(cc.get("coding")):
+            if isinstance(c, dict) and c.get("display"):
+                return c["display"]
+    return None
+
+
+# Point-in-time elements, most specific first. Fallbacks (record dates) are reported in start_source.
+_START_KEYS = (
+    "effectiveDateTime",
+    "performedDateTime",
+    "onsetDateTime",
+    "occurrenceDateTime",
+    "authoredOn",
+    "started",
+    "effectiveInstant",
+    "whenHandedOver",
+    "issued",
+)
+_FALLBACK_KEYS = ("recordedDate", "date", "created", "dateAsserted")
+
+
+def _times(res: dict[str, Any]) -> tuple[str | None, str | None, str | None]:
+    """(start, end, start_source) using the element FHIR R4 defines for the resource type.
+
+    ``start_source`` is set when the start is a record date rather than a clinical time.
+    """
+    start = end = source = None
+    for period_key in ("period", "effectivePeriod", "performedPeriod", "onsetPeriod"):
+        per = res.get(period_key)
+        if isinstance(per, dict) and (per.get("start") or per.get("end")):
+            start, end = per.get("start"), per.get("end")
+            break
+    else:
+        for key in _START_KEYS:
+            if res.get(key):
+                start = res[key]
+                break
+        else:
+            for key in _FALLBACK_KEYS:
+                if res.get(key):
+                    start, source = res[key], key
+                    break
+            else:
+                ctx = res.get("context")
+                if isinstance(ctx, dict) and isinstance(ctx.get("period"), dict):
+                    start, end = ctx["period"].get("start"), ctx["period"].get("end")
+    if res.get("resourceType") == "Condition":
+        ab_period = res.get("abatementPeriod") or {}
+        end = res.get("abatementDateTime") or ab_period.get("end") or ab_period.get("start") or end
+    return start, end, source
+
+
+def _snake(name: str) -> str:
+    return "".join("_" + c.lower() if c.isupper() else c for c in name).lstrip("_")
+
+
+def build_graph(
+    bundles: dict[str, Any] | list[dict[str, Any]],
+    *,
+    exclude: Iterable[str] = DEFAULT_EXCLUDE,
+    graph: Graph | None = None,
+) -> tuple[Graph, BuildReport]:
+    """Build (or extend) a graph from one or more FHIR R4 bundles.
+
+    Pass the patient bundle together with any practitioner/organisation bundles so that
+    references between them resolve; unresolved references become stub nodes flagged
+    ``unresolved=True`` and are counted in the report. When ``graph`` is given, references to
+    resources already in it resolve to the existing nodes.
+    """
+    if isinstance(bundles, dict):
+        bundles = [bundles]
+    g = graph if graph is not None else Graph()
+    b = _Builder(g, frozenset(exclude))
+    for res in b.index(bundles):
+        if res["resourceType"] == "Medication":  # folded into CODED_AS of the orders that use it
+            b.report.resources_seen["Medication"] += 1
+            continue
+        b.lift(res)
+    g.meta.setdefault("build_reports", []).append(b.report.to_dict())
+    return g, b.report

@@ -1,0 +1,784 @@
+{
+ "resourceType": "Bundle",
+ "type": "transaction",
+ "entry": [
+  {
+   "fullUrl": "urn:uuid:00000000-0000-4000-8000-000000000001",
+   "resource": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "resourceType": "Patient",
+    "gender": "female",
+    "birthDate": "1956-04-02",
+    "name": [
+     {
+      "family": "Synthetic",
+      "given": [
+       "Test"
+      ]
+     }
+    ]
+   },
+   "request": {
+    "method": "POST",
+    "url": "Patient"
+   }
+  },
+  {
+   "fullUrl": "urn:uuid:00000000-0000-4000-8000-000000000010",
+   "resource": {
+    "id": "00000000-0000-4000-8000-000000000010",
+    "resourceType": "Encounter",
+    "status": "finished",
+    "class": {
+     "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+     "code": "AMB"
+    },
+    "type": [
+     {
+      "coding": [
+       {
+        "system": "http://snomed.info/sct",
+        "code": "185349003",
+        "display": "Encounter for check up"
+       }
+      ],
+      "text": "Encounter for check up"
+     }
+    ],
+    "subject": {
+     "reference": "urn:uuid:00000000-0000-4000-8000-000000000001"
+    },
+    "participant": [
+     {
+      "individual": {
+       "reference": "Practitioner?identifier=http://hl7.org/fhir/sid/us-npi|9999990001",
+       "display": "Dr. Test Practitioner"
+      }
+     }
+    ],
+    "period": {
+     "start": "2021-03-01T09:00:00-05:00",
+     "end": "2021-03-01T09:30:00-05:00"
+    }
+   },
+   "request": {
+    "method": "POST",
+    "url": "Encounter"
+   }
+  },
+  {
+   "fullUrl": "urn:uuid:00000000-0000-4000-8000-000000000011",
+   "resource": {
+    "id": "00000000-0000-4000-8000-000000000011",
+    "resourceType": "Encounter",
+    "status": "finished",
+    "class": {
+     "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+     "code": "AMB"
+    },
+    "type": [
+     {
+      "coding": [
+       {
+        "system": "http://snomed.info/sct",
+        "code": "183452005",
+        "display": "Emergency hospital admission"
+       }
+      ],
+      "text": "Emergency hospital admission"
+     }
+    ],
+    "subject": {
+     "reference": "urn:uuid:00000000-0000-4000-8000-000000000001"
+    },
+    "participant": [
+     {
+      "individual": {
+       "reference": "Practitioner?identifier=http://hl7.org/fhir/sid/us-npi|9999990001",
+       "display": "Dr. Test Practitioner"
+      }
+     }
+    ],
+    "period": {
+     "start": "2022-05-10T14:00:00-04:00",
+     "end": "2022-05-13T10:00:00-04:00"
+    }
+   },
+   "request": {
+    "method": "POST",
+    "url": "Encounter"
+   }
+  },
+  {
+   "fullUrl": "urn:uuid:00000000-0000-4000-8000-000000000012",
+   "resource": {
+    "id": "00000000-0000-4000-8000-000000000012",
+    "resourceType": "Encounter",
+    "status": "finished",
+    "class": {
+     "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+     "code": "AMB"
+    },
+    "type": [
+     {
+      "coding": [
+       {
+        "system": "http://snomed.info/sct",
+        "code": "185389009",
+        "display": "Follow-up visit"
+       }
+      ],
+      "text": "Follow-up visit"
+     }
+    ],
+    "subject": {
+     "reference": "urn:uuid:00000000-0000-4000-8000-000000000001"
+    },
+    "participant": [
+     {
+      "individual": {
+       "reference": "Practitioner?identifier=http://hl7.org/fhir/sid/us-npi|9999990001",
+       "display": "Dr. Test Practitioner"
+      }
+     }
+    ],
+    "period": {
+     "start": "2022-06-14T10:00:00-04:00",
+     "end": "2022-06-14T10:40:00-04:00"
+    }
+   },
+   "request": {
+    "method": "POST",
+    "url": "Encounter"
+   }
+  },
+  {
+   "fullUrl": "urn:uuid:00000000-0000-4000-8000-000000000013",
+   "resource": {
+    "id": "00000000-0000-4000-8000-000000000013",
+    "resourceType": "Encounter",
+    "status": "finished",
+    "class": {
+     "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+     "code": "AMB"
+    },
+    "type": [
+     {
+      "coding": [
+       {
+        "system": "http://snomed.info/sct",
+        "code": "185349003",
+        "display": "Encounter for check up"
+       }
+      ],
+      "text": "Encounter for check up"
+     }
+    ],
+    "subject": {
+     "reference": "urn:uuid:00000000-0000-4000-8000-000000000001"
+    },
+    "participant": [
+     {
+      "individual": {
+       "reference": "Practitioner?identifier=http://hl7.org/fhir/sid/us-npi|9999990001",
+       "display": "Dr. Test Practitioner"
+      }
+     }
+    ],
+    "period": {
+     "start": "2023-02-20T11:00:00-05:00",
+     "end": "2023-02-20T11:30:00-05:00"
+    }
+   },
+   "request": {
+    "method": "POST",
+    "url": "Encounter"
+   }
+  },
+  {
+   "fullUrl": "urn:uuid:00000000-0000-4000-8000-000000000020",
+   "resource": {
+    "id": "00000000-0000-4000-8000-000000000020",
+    "resourceType": "Condition",
+    "clinicalStatus": {
+     "coding": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/condition-clinical",
+       "code": "active",
+       "display": "Active"
+      }
+     ],
+     "text": "Active"
+    },
+    "verificationStatus": {
+     "coding": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/condition-ver-status",
+       "code": "confirmed",
+       "display": "Confirmed"
+      }
+     ],
+     "text": "Confirmed"
+    },
+    "code": {
+     "coding": [
+      {
+       "system": "http://snomed.info/sct",
+       "code": "38341003",
+       "display": "Hypertensive disorder"
+      }
+     ],
+     "text": "Hypertensive disorder"
+    },
+    "subject": {
+     "reference": "urn:uuid:00000000-0000-4000-8000-000000000001"
+    },
+    "encounter": {
+     "reference": "urn:uuid:00000000-0000-4000-8000-000000000010"
+    },
+    "onsetDateTime": "2021-03-01T09:00:00-05:00",
+    "recordedDate": "2021-03-01T09:00:00-05:00"
+   },
+   "request": {
+    "method": "POST",
+    "url": "Condition"
+   }
+  },
+  {
+   "fullUrl": "urn:uuid:00000000-0000-4000-8000-000000000021",
+   "resource": {
+    "id": "00000000-0000-4000-8000-000000000021",
+    "resourceType": "Condition",
+    "clinicalStatus": {
+     "coding": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/condition-clinical",
+       "code": "resolved",
+       "display": "Resolved"
+      }
+     ],
+     "text": "Resolved"
+    },
+    "code": {
+     "coding": [
+      {
+       "system": "http://snomed.info/sct",
+       "code": "230690007",
+       "display": "Cerebrovascular accident"
+      }
+     ],
+     "text": "Cerebrovascular accident"
+    },
+    "subject": {
+     "reference": "urn:uuid:00000000-0000-4000-8000-000000000001"
+    },
+    "encounter": {
+     "reference": "urn:uuid:00000000-0000-4000-8000-000000000011"
+    },
+    "onsetDateTime": "2022-05-10T14:00:00-04:00",
+    "abatementDateTime": "2022-05-13T10:00:00-04:00"
+   },
+   "request": {
+    "method": "POST",
+    "url": "Condition"
+   }
+  },
+  {
+   "fullUrl": "urn:uuid:00000000-0000-4000-8000-000000000030",
+   "resource": {
+    "id": "00000000-0000-4000-8000-000000000030",
+    "resourceType": "MedicationRequest",
+    "status": "active",
+    "intent": "order",
+    "medicationCodeableConcept": {
+     "coding": [
+      {
+       "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+       "code": "314076",
+       "display": "lisinopril 10 MG Oral Tablet"
+      }
+     ],
+     "text": "lisinopril 10 MG Oral Tablet"
+    },
+    "subject": {
+     "reference": "urn:uuid:00000000-0000-4000-8000-000000000001"
+    },
+    "encounter": {
+     "reference": "urn:uuid:00000000-0000-4000-8000-000000000010"
+    },
+    "authoredOn": "2021-03-01T09:00:00-05:00",
+    "requester": {
+     "reference": "Practitioner?identifier=http://hl7.org/fhir/sid/us-npi|9999990001",
+     "display": "Dr. Test Practitioner"
+    },
+    "reasonReference": [
+     {
+      "reference": "urn:uuid:00000000-0000-4000-8000-000000000020"
+     }
+    ]
+   },
+   "request": {
+    "method": "POST",
+    "url": "MedicationRequest"
+   }
+  },
+  {
+   "fullUrl": "urn:uuid:00000000-0000-4000-8000-000000000031",
+   "resource": {
+    "id": "00000000-0000-4000-8000-000000000031",
+    "resourceType": "MedicationRequest",
+    "status": "active",
+    "intent": "order",
+    "medicationCodeableConcept": {
+     "coding": [
+      {
+       "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+       "code": "309362",
+       "display": "clopidogrel 75 MG Oral Tablet"
+      }
+     ],
+     "text": "clopidogrel 75 MG Oral Tablet"
+    },
+    "subject": {
+     "reference": "urn:uuid:00000000-0000-4000-8000-000000000001"
+    },
+    "encounter": {
+     "reference": "urn:uuid:00000000-0000-4000-8000-000000000011"
+    },
+    "authoredOn": "2022-05-12T09:00:00-04:00",
+    "reasonReference": [
+     {
+      "reference": "urn:uuid:00000000-0000-4000-8000-000000000021"
+     }
+    ]
+   },
+   "request": {
+    "method": "POST",
+    "url": "MedicationRequest"
+   }
+  },
+  {
+   "fullUrl": "urn:uuid:00000000-0000-4000-8000-000000000032",
+   "resource": {
+    "id": "00000000-0000-4000-8000-000000000032",
+    "resourceType": "MedicationRequest",
+    "status": "active",
+    "intent": "order",
+    "medicationReference": {
+     "reference": "urn:uuid:00000000-0000-4000-8000-000000000033"
+    },
+    "subject": {
+     "reference": "urn:uuid:00000000-0000-4000-8000-000000000001"
+    },
+    "encounter": {
+     "reference": "urn:uuid:00000000-0000-4000-8000-000000000013"
+    },
+    "authoredOn": "2023-02-20T11:15:00-05:00"
+   },
+   "request": {
+    "method": "POST",
+    "url": "MedicationRequest"
+   }
+  },
+  {
+   "fullUrl": "urn:uuid:00000000-0000-4000-8000-000000000033",
+   "resource": {
+    "id": "00000000-0000-4000-8000-000000000033",
+    "resourceType": "Medication",
+    "code": {
+     "coding": [
+      {
+       "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+       "code": "197806",
+       "display": "Ibuprofen 600 MG Oral Tablet"
+      }
+     ],
+     "text": "Ibuprofen 600 MG Oral Tablet"
+    }
+   },
+   "request": {
+    "method": "POST",
+    "url": "Medication"
+   }
+  },
+  {
+   "fullUrl": "urn:uuid:00000000-0000-4000-8000-000000000040",
+   "resource": {
+    "id": "00000000-0000-4000-8000-000000000040",
+    "resourceType": "Observation",
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "code": "laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "2160-0",
+       "display": "Creatinine [Mass/volume] in Serum or Plasma"
+      }
+     ],
+     "text": "Creatinine [Mass/volume] in Serum or Plasma"
+    },
+    "subject": {
+     "reference": "urn:uuid:00000000-0000-4000-8000-000000000001"
+    },
+    "encounter": {
+     "reference": "urn:uuid:00000000-0000-4000-8000-000000000010"
+    },
+    "effectiveDateTime": "2021-03-01T09:10:00-05:00",
+    "issued": "2021-03-01T09:10:00-05:00",
+    "valueQuantity": {
+     "value": 0.9,
+     "unit": "mg/dL",
+     "system": "http://unitsofmeasure.org",
+     "code": "mg/dL"
+    }
+   },
+   "request": {
+    "method": "POST",
+    "url": "Observation"
+   }
+  },
+  {
+   "fullUrl": "urn:uuid:00000000-0000-4000-8000-000000000041",
+   "resource": {
+    "id": "00000000-0000-4000-8000-000000000041",
+    "resourceType": "Observation",
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "code": "laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "2160-0",
+       "display": "Creatinine [Mass/volume] in Serum or Plasma"
+      }
+     ],
+     "text": "Creatinine [Mass/volume] in Serum or Plasma"
+    },
+    "subject": {
+     "reference": "urn:uuid:00000000-0000-4000-8000-000000000001"
+    },
+    "encounter": {
+     "reference": "urn:uuid:00000000-0000-4000-8000-000000000012"
+    },
+    "effectiveDateTime": "2022-06-14T10:10:00-04:00",
+    "issued": "2022-06-14T10:10:00-04:00",
+    "valueQuantity": {
+     "value": 1.2,
+     "unit": "mg/dL",
+     "system": "http://unitsofmeasure.org",
+     "code": "mg/dL"
+    }
+   },
+   "request": {
+    "method": "POST",
+    "url": "Observation"
+   }
+  },
+  {
+   "fullUrl": "urn:uuid:00000000-0000-4000-8000-000000000042",
+   "resource": {
+    "id": "00000000-0000-4000-8000-000000000042",
+    "resourceType": "Observation",
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "code": "laboratory"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "2160-0",
+       "display": "Creatinine [Mass/volume] in Serum or Plasma"
+      }
+     ],
+     "text": "Creatinine [Mass/volume] in Serum or Plasma"
+    },
+    "subject": {
+     "reference": "urn:uuid:00000000-0000-4000-8000-000000000001"
+    },
+    "encounter": {
+     "reference": "urn:uuid:00000000-0000-4000-8000-000000000013"
+    },
+    "effectiveDateTime": "2023-02-20T11:10:00-05:00",
+    "issued": "2023-02-20T11:10:00-05:00",
+    "valueQuantity": {
+     "value": 1.6,
+     "unit": "mg/dL",
+     "system": "http://unitsofmeasure.org",
+     "code": "mg/dL"
+    }
+   },
+   "request": {
+    "method": "POST",
+    "url": "Observation"
+   }
+  },
+  {
+   "fullUrl": "urn:uuid:00000000-0000-4000-8000-000000000043",
+   "resource": {
+    "id": "00000000-0000-4000-8000-000000000043",
+    "resourceType": "Observation",
+    "status": "final",
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "85354-9",
+       "display": "Blood pressure panel with all children optional"
+      }
+     ],
+     "text": "Blood pressure panel with all children optional"
+    },
+    "subject": {
+     "reference": "urn:uuid:00000000-0000-4000-8000-000000000001"
+    },
+    "encounter": {
+     "reference": "urn:uuid:00000000-0000-4000-8000-000000000010"
+    },
+    "effectiveDateTime": "2021-03-01T09:05:00-05:00",
+    "component": [
+     {
+      "code": {
+       "coding": [
+        {
+         "system": "http://loinc.org",
+         "code": "8480-6",
+         "display": "Systolic blood pressure"
+        }
+       ],
+       "text": "Systolic blood pressure"
+      },
+      "valueQuantity": {
+       "value": 152,
+       "unit": "mm[Hg]"
+      }
+     },
+     {
+      "code": {
+       "coding": [
+        {
+         "system": "http://loinc.org",
+         "code": "8462-4",
+         "display": "Diastolic blood pressure"
+        }
+       ],
+       "text": "Diastolic blood pressure"
+      },
+      "valueQuantity": {
+       "value": 96,
+       "unit": "mm[Hg]"
+      }
+     }
+    ]
+   },
+   "request": {
+    "method": "POST",
+    "url": "Observation"
+   }
+  },
+  {
+   "fullUrl": "urn:uuid:00000000-0000-4000-8000-000000000044",
+   "resource": {
+    "id": "00000000-0000-4000-8000-000000000044",
+    "resourceType": "Observation",
+    "status": "final",
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "72166-2",
+       "display": "Tobacco smoking status"
+      }
+     ],
+     "text": "Tobacco smoking status"
+    },
+    "subject": {
+     "reference": "urn:uuid:00000000-0000-4000-8000-000000000001"
+    },
+    "encounter": {
+     "reference": "urn:uuid:00000000-0000-4000-8000-000000000010"
+    },
+    "effectiveDateTime": "2021-03-01T09:05:00-05:00",
+    "valueCodeableConcept": {
+     "coding": [
+      {
+       "system": "http://snomed.info/sct",
+       "code": "266919005",
+       "display": "Never smoked tobacco"
+      }
+     ],
+     "text": "Never smoked tobacco"
+    }
+   },
+   "request": {
+    "method": "POST",
+    "url": "Observation"
+   }
+  },
+  {
+   "fullUrl": "urn:uuid:00000000-0000-4000-8000-000000000050",
+   "resource": {
+    "id": "00000000-0000-4000-8000-000000000050",
+    "resourceType": "DiagnosticReport",
+    "status": "final",
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "24323-8",
+       "display": "Comprehensive metabolic 2000 panel - Serum or Plasma"
+      }
+     ],
+     "text": "Comprehensive metabolic 2000 panel - Serum or Plasma"
+    },
+    "subject": {
+     "reference": "urn:uuid:00000000-0000-4000-8000-000000000001"
+    },
+    "encounter": {
+     "reference": "urn:uuid:00000000-0000-4000-8000-000000000013"
+    },
+    "effectiveDateTime": "2023-02-20T11:10:00-05:00",
+    "result": [
+     {
+      "reference": "urn:uuid:00000000-0000-4000-8000-000000000042"
+     },
+     {
+      "reference": "urn:uuid:ffffffff-0000-4000-8000-000000000999"
+     }
+    ]
+   },
+   "request": {
+    "method": "POST",
+    "url": "DiagnosticReport"
+   }
+  },
+  {
+   "fullUrl": "urn:uuid:00000000-0000-4000-8000-000000000060",
+   "resource": {
+    "id": "00000000-0000-4000-8000-000000000060",
+    "resourceType": "Procedure",
+    "status": "completed",
+    "code": {
+     "coding": [
+      {
+       "system": "http://snomed.info/sct",
+       "code": "77477000",
+       "display": "Computed tomography of head"
+      }
+     ],
+     "text": "Computed tomography of head"
+    },
+    "subject": {
+     "reference": "urn:uuid:00000000-0000-4000-8000-000000000001"
+    },
+    "encounter": {
+     "reference": "urn:uuid:00000000-0000-4000-8000-000000000011"
+    },
+    "performedPeriod": {
+     "start": "2022-05-10T15:00:00-04:00",
+     "end": "2022-05-10T15:30:00-04:00"
+    },
+    "reasonReference": [
+     {
+      "reference": "urn:uuid:00000000-0000-4000-8000-000000000021"
+     }
+    ]
+   },
+   "request": {
+    "method": "POST",
+    "url": "Procedure"
+   }
+  },
+  {
+   "fullUrl": "urn:uuid:00000000-0000-4000-8000-000000000070",
+   "resource": {
+    "id": "00000000-0000-4000-8000-000000000070",
+    "resourceType": "DocumentReference",
+    "status": "current",
+    "type": [
+     {
+      "coding": [
+       {
+        "system": "http://loinc.org",
+        "code": "34117-2",
+        "display": "History and physical note"
+       }
+      ],
+      "text": "History and physical note"
+     }
+    ],
+    "subject": {
+     "reference": "urn:uuid:00000000-0000-4000-8000-000000000001"
+    },
+    "date": "2022-06-14T10:40:00-04:00",
+    "author": [
+     {
+      "reference": "Practitioner?identifier=http://hl7.org/fhir/sid/us-npi|9999990001",
+      "display": "Dr. Test Practitioner"
+     }
+    ],
+    "content": [
+     {
+      "attachment": {
+       "contentType": "text/plain; charset=utf-8",
+       "data": "MjAyMi0wNi0xNCBOZXVyb2xvZ3kgZm9sbG93LXVwLgpIaXN0b3J5IG9mIGh5cGVydGVuc2lvbi4gQWRtaXR0ZWQgbGFzdCBtb250aCBmb3IgaXNjaGVtaWMgc3Ryb2tlOyBzdGFydGVkIGNsb3BpZG9ncmVsLgpQYXRpZW50IGRlbmllcyBjaGVzdCBwYWluLiBObyBoaXN0b3J5IG9mIGRpYWJldGVzLgpQbGFuOiBjb250aW51ZSBjbG9waWRvZ3JlbCA3NSBtZyBkYWlseSwgcmVjaGVjayBjcmVhdGluaW5lIGluIDMgbW9udGhzLgo="
+      }
+     }
+    ],
+    "context": {
+     "encounter": [
+      {
+       "reference": "urn:uuid:00000000-0000-4000-8000-000000000012"
+      }
+     ],
+     "period": {
+      "start": "2022-06-14T10:00:00-04:00"
+     }
+    }
+   },
+   "request": {
+    "method": "POST",
+    "url": "DocumentReference"
+   }
+  },
+  {
+   "fullUrl": "urn:uuid:00000000-0000-4000-8000-000000000080",
+   "resource": {
+    "id": "00000000-0000-4000-8000-000000000080",
+    "resourceType": "Claim",
+    "status": "active",
+    "patient": {
+     "reference": "urn:uuid:00000000-0000-4000-8000-000000000001"
+    },
+    "created": "2021-03-01T09:30:00-05:00"
+   },
+   "request": {
+    "method": "POST",
+    "url": "Claim"
+   }
+  }
+ ]
+}
