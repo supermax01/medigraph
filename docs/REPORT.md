@@ -1,6 +1,6 @@
 # Overnight report: M3 to M8
 
-Branch `night/m3-m8`, head `72ab8be` (2026-12-11 10:46 EST). Draft PR:
+Branch `night/m3-m8`, head `f57eb55` (2026-12-11). Draft PR:
 https://github.com/supermax01/medigraph/pull/1 (not merged; merging is yours).
 
 **All data is synthetic** (Synthea, plus notes medigraph wrote itself). Nothing here is clinically
@@ -32,12 +32,16 @@ and neo4j. Status and figures are from [PLAN.md](PLAN.md) "Milestones" and `resu
 | M7 v2 runs | done; F1 target **missed** | `3cef25a` | [48792660602](https://github.com/supermax01/medigraph/actions/runs/48792660602) | success | 0 / 0 |
 | M8 extras | **partial**: HeteroData loader not run, PrimeKG precision not measured | `c9c32d2` | [48801780342](https://github.com/supermax01/medigraph/actions/runs/48801780342) | success | 3 / 45 |
 | post-hoc evals (labelled) | done | `72ab8be` | [48817385681](https://github.com/supermax01/medigraph/actions/runs/48817385681) | success | 4 / 51 |
+| this report | done | `5649a22` | [48825004921](https://github.com/supermax01/medigraph/actions/runs/48825004921) | success | 0 / 0 |
+| Gemini audit fixes | done: 24 of 24 findings confirmed; 19 fixed, 4 disclosed, 1 fixed in part | `f57eb55` | [48842036640](https://github.com/supermax01/medigraph/actions/runs/48842036640) | success | 4 / 40 |
 
 - **M3 CI failure.** Job test (3.12) failed and test (3.13) was cancelled. The `--basetemp` folder
   `.cache/pytest` does not exist on a fresh checkout. `178f932` creates it in `tests/conftest.py`.
 - **Tests now** **(not in a committed file:** `pytest --collect-only` at `72ab8be`**)**: 1,127 tests,
   915 outside the `neo4j` marker and 212 in it. There are 49 test files with 608 test functions. At
   `ef0e820` there were 5 files and 57 functions, so the night added 44 files and 551 functions.
+- **Tests after the audit** **(not in a committed file:** `pytest` at `f57eb55`**)**: 1,219 tests,
+  1,006 outside the `neo4j` marker (1 skipped: real torch_geometric is not installed) and 213 in it.
 - Nothing was cut or blocked.
 
 ### What each milestone delivered
@@ -177,6 +181,28 @@ Found while building, not by review: the `//` step-parser bug,
 | relationships next to unreadable node patterns left out of the total | `test_unreadable_node_patterns_keep_their_relationships_counted` |
 | name table not frozen before the runs, and docs said it was | `test_name_table_is_locked_and_recorded_by_runs` |
 | new post-hoc CLI commands untested | `test_posthoc_cli_commands` |
+
+**Gemini audit, summary.** After the night's work, Gemini (`gemini-4-neon-xhigh`, xhigh effort)
+audited the branch at `5649a22` in a read-only clone with no remote. It raised 24 findings. Each
+went to a separate verifier told to refute it, and all 24 held, most at a lower severity than
+claimed. Its verdict on the results: the headline F1 numbers and the missed targets stand; the
+long-context truncation diagnostics and the claim that v2 few-shot examples share no patient with a
+test question did not. What changed:
+
+- **One scoring correction.** A prompt denser than the calibrated characters-per-token ratio was
+  counted as truncated, though none reached `num_ctx`. Recomputed from the recorded token counts:
+  long context v1 truncated 34 of 58 (was 42), untruncated F1 0.329 on 24 (was 0.302 on 16); RAG v1
+  overflow 0 (was 3). No headline F1 changed. Logged in [runs.md](runs.md) Deviations.
+- **Disclosed, not changed** (changing them would alter frozen files): few-shot example `dev-D2-06`
+  uses the patient of v2-004 and v2-005 (sensitivity without v2-004 in section 2); the raw-FHIR
+  render prints dates only. Lock checks were tightened and the rest of what `PROMPTS.lock` leaves out
+  is documented.
+- **Code fixes with no effect on the cohort results:** converter edge cases (G7 to G9 below), the
+  Cypher checker's write gate, PyG export order, PrimeKG checks, test replay strength, and
+  reproducibility scripts. Both graph hashes and every committed prediction, cache, lock, prompt and
+  gold file are unchanged.
+
+Every fix has a `test_audit_*` regression test:
 
 **Gemini audit, converter and graph** (2026-12-11; all in `test_audit_converter_graph.py`, docstrings
 start "Gemini audit"). None of these shapes is in the cohort: both recorded graph hashes (`728dc7dc…`,
@@ -830,8 +856,10 @@ versions is not claimed.
 | M7 v2 runs | `3cef25a` | 08:30 | 14 min (model time 10.2 min) |
 | M8 | `c9c32d2` | 09:23 | 53 min |
 | post-hoc | `72ab8be` | 10:46 | 83 min |
+| report | `5649a22` | 11:26 | 40 min |
+| Gemini audit and fixes | `f57eb55` | 12:57 | 91 min |
 
-Total: 10 h 46 min.
+Total: 12 h 57 min.
 
 **Per LLM system** (totals, mean and median from `llm.calls` in each metrics.json; first-call and
 per-patient splits from each run's predictions.jsonl):
