@@ -245,7 +245,7 @@ def test_vocabulary_codes_come_from_synthea_module_json() -> None:
     import zipfile
 
     if not JAR.is_file():
-        pytest.skip("the Synthea jar is not downloaded (tools/fetch.sh); CI has no jar")
+        pytest.skip("the Synthea jar is not downloaded (scripts/fetch_tools.sh); CI has no jar")
     systems = {"http://snomed.info/sct": "SNOMED-CT", "http://www.nlm.nih.gov/research/umls/rxnorm": "RxNorm",
                "http://loinc.org": "LOINC"}  # fmt: skip
     with zipfile.ZipFile(JAR) as z:

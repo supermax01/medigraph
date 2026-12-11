@@ -17,7 +17,7 @@ The plan follows the [proposal](https://chandravikram.com/papers/16-medigraph), 
 | Graph database | Neo4j Community 5.x (GPLv3) in Docker, optional | Named in the proposal, standard Cypher. Kùzu was archived in Oct 2025, and the LadybugDB wheel fails to load on macOS without Homebrew OpenSSL |
 | Other exports | RDF (Turtle, N-Triples) from a hand-written writer, rdflib in tests only; CSV files for PyG `HeteroData` | For SPARQL and GNN users, as the proposal says; no new runtime dependency |
 | Terminology | Bind to source codes (SNOMED CT, RxNorm, LOINC, CVX). UMLS CUI mapping is an optional plug-in for licensed users | UMLS licences are personal, so the repo can't ship UMLS |
-| Note extraction | Plug-in interface. The default is an open dictionary + NegEx-style extractor. MedCAT v2 (`medcat>=2`) is an optional extra that uses your own model pack. An LLM extractor is optional | CI has to run without licensed models |
+| Note extraction | Plug-in interface. The default is an open dictionary + NegEx-style extractor. A MedCAT v2 adapter (`medigraph build --extractor medcat`) works with your own installed `medcat>=2` and model pack; it is not a packaged extra and has not been run against a real pack. An LLM extractor is optional | CI has to run without licensed models |
 | NL → Cypher | LLM translation (Claude by default, any provider through one interface), then a check against the schema before running | The proposal's hallucination metric needs that check |
 | Licence | Apache-2.0 | Same as Synthea and MedCAT; allows reuse |
 
@@ -49,7 +49,7 @@ When the same resource appears twice, the copy with the newer `meta.lastUpdated`
 | `NEXT_IN_SERIES` | event → next event with the same label and code (same patient) | start times | derived |
 | `MENTIONED_IN`, `REFERS_TO` | Mention → Note, Mention → Concept | note extraction (M5) | extracted |
 | `CONTRAINDICATES` | Concept → Concept (RxNorm drug → SNOMED CT condition) | PrimeKG contraindication rows, exact-name link (M8) | knowledge |
-| `SUGGESTS` | event → event | rule, e.g. a drug start followed by a rising lab (M6) | inferred, soft |
+| `SUGGESTS` | event → event | rule, e.g. a drug start followed by a rising lab; **deferred, not built** | inferred, soft |
 | `CROSS_REF` | Concept → `PrimeKG` node | optional exact-name linking (M8), in a separate output file | knowledge |
 
 The two time chains give the full order by following them (transitive closure) without storing every pair of
@@ -94,7 +94,7 @@ reading the converter and, where this plan was silent, mostly follows the conver
   25 patients. Loading the
   cohort with `--wipe` took 5.2 to 5.6 s over 3 runs on the repo-local tarball. The CI `neo4j` job runs the same
   tests against the digest-pinned container; see [neo4j.md](neo4j.md).)*
-- **M5, notes:** generator for injected note-only facts, an open dictionary + negation extractor, a MedCAT v2 adapter (optional extra).
+- **M5, notes:** generator for injected note-only facts, an open dictionary + negation extractor, a MedCAT v2 adapter (bring your own `medcat>=2` and model pack; not a packaged extra).
   *(works on medigraph's own injected synthetic notes: 75 templated notes for the 25 synthetic cohort
   patients, 179 note-only facts (codes the patient's structured record lacks), 53 of them (about 30%) negated, from 27
   concepts whose codes come from Synthea's module JSON; the family-history group has no concepts, because

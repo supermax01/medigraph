@@ -9,7 +9,7 @@ Without it, `medigraph neo4j load` stops with a message that says how to install
 
 ## Run Neo4j
 
-**Repo-local tarball (what the author uses, no Docker).** `tools/fetch.sh` downloads and checks the
+**Repo-local tarball (what the author uses, no Docker).** `scripts/fetch_tools.sh` downloads and checks the
 Neo4j Community 5.26.35 tarball into `tools/neo4j/`. Then:
 
 ```bash

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Repo-local Neo4j Community 5.26 for development and the `-m neo4j` tests. No Docker.
 #
-# Runs the tarball unpacked at tools/neo4j/current (fetched by tools/fetch.sh) with the Java that
+# Runs the tarball unpacked at tools/neo4j/current (fetched by scripts/fetch_tools.sh) with the Java that
 # mise.toml pins. Data, logs and temp files stay inside tools/neo4j/current (gitignored).
 #
 #   scripts/neo4j_local.sh start     configure, set the initial password once, start, wait for bolt
@@ -29,7 +29,7 @@ END_MARK="# <<< medigraph local settings <<<"
 
 die() { echo "neo4j_local: $*" >&2; exit 1; }
 
-[ -x "$NEO4J_DIR/bin/neo4j" ] || die "no Neo4j at $NEO4J_DIR; run tools/fetch.sh first"
+[ -x "$NEO4J_DIR/bin/neo4j" ] || die "no Neo4j at $NEO4J_DIR; run scripts/fetch_tools.sh first"
 cd "$ROOT"  # so mise picks up the repo's mise.toml (Java temurin-21)
 
 mkdir -p "$NEO4J_DIR/tmp"

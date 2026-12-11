@@ -107,6 +107,10 @@ See [docs/PLAN.md](docs/PLAN.md#graph-schema-v01) for the full node and edge lis
 
 ## Evaluation
 
+The overnight report for M3 to M8 (milestones, Table 1 as measured, caveats, missed targets, what needs
+you) is [docs/REPORT.md](docs/REPORT.md); its key facts are in
+[results/final/summary.json](results/final/summary.json).
+
 The metrics follow the proposal: structured completeness ≥ 0.95, code-binding accuracy ≥ 0.90,
 multi-hop F1 ≥ 0.75 on 100 questions, and a Cypher hallucination rate ≤ 0.05. Gold answers are computed from the raw
 FHIR by separate code (`src/medigraph/gold/`) that never reads the graph. The rules that code follows,

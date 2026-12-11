@@ -1,0 +1,724 @@
+{
+ "data_label": "synthetic",
+ "about": "Key facts of the overnight M3-M8 report (docs/REPORT.md). Every value names its source; 'not_committed' marks values measured outside committed files.",
+ "report": "docs/REPORT.md",
+ "branch": "night/m3-m8",
+ "head": "72ab8be",
+ "draft_pr": "https://github.com/supermax01/medigraph/pull/1",
+ "merged": false,
+ "milestones": [
+  {
+   "id": "plan",
+   "status": "done",
+   "commit": "ef0e820",
+   "ci_run": 48718829539,
+   "ci": "success",
+   "tests_added": {
+    "files": 0,
+    "functions": 0
+   }
+  },
+  {
+   "id": "M3+M3e",
+   "status": "done",
+   "commit": "3a14e67",
+   "ci_run": 48727989605,
+   "ci": "failure",
+   "tests_added": {
+    "files": 8,
+    "functions": 95
+   }
+  },
+  {
+   "id": "M3 CI fix",
+   "status": "done",
+   "commit": "178f932",
+   "ci_run": 48728352378,
+   "ci": "success",
+   "tests_added": {
+    "files": 0,
+    "functions": 0
+   }
+  },
+  {
+   "id": "M4",
+   "status": "done",
+   "commit": "ee47106",
+   "ci_run": 48735828796,
+   "ci": "success",
+   "tests_added": {
+    "files": 3,
+    "functions": 66
+   }
+  },
+  {
+   "id": "M6a",
+   "status": "partial",
+   "note": "58 of 80 questions",
+   "commit": "519d25f",
+   "ci_run": 48749002667,
+   "ci": "success",
+   "tests_added": {
+    "files": 8,
+    "functions": 72
+   }
+  },
+  {
+   "id": "M7 code",
+   "status": "done",
+   "commit": "b4dc817",
+   "ci_run": 48760444250,
+   "ci": "success",
+   "tests_added": {
+    "files": 7,
+    "functions": 86
+   }
+  },
+  {
+   "id": "M7 v1 runs",
+   "status": "done",
+   "note": "F1 target missed",
+   "commit": "62e9021",
+   "ci_run": 48768488085,
+   "ci": "success",
+   "tests_added": {
+    "files": 0,
+    "functions": 0
+   }
+  },
+  {
+   "id": "M5",
+   "status": "done",
+   "commit": "53a743b",
+   "ci_run": 48778058383,
+   "ci": "success",
+   "tests_added": {
+    "files": 6,
+    "functions": 86
+   }
+  },
+  {
+   "id": "M6b",
+   "status": "partial",
+   "note": "10 of 20 questions",
+   "commit": "7a4590c",
+   "ci_run": 48790340423,
+   "ci": "success",
+   "tests_added": {
+    "files": 5,
+    "functions": 50
+   }
+  },
+  {
+   "id": "M7 v2 runs",
+   "status": "done",
+   "note": "F1 target missed",
+   "commit": "3cef25a",
+   "ci_run": 48792660602,
+   "ci": "success",
+   "tests_added": {
+    "files": 0,
+    "functions": 0
+   }
+  },
+  {
+   "id": "M8",
+   "status": "partial",
+   "note": "HeteroData loader not run; PrimeKG precision not measured",
+   "commit": "c9c32d2",
+   "ci_run": 48801780342,
+   "ci": "success",
+   "tests_added": {
+    "files": 3,
+    "functions": 45
+   }
+  },
+  {
+   "id": "post-hoc",
+   "status": "done",
+   "note": "labelled post-hoc, added after the frozen runs",
+   "commit": "72ab8be",
+   "ci_run": 48817385681,
+   "ci": "success",
+   "tests_added": {
+    "files": 4,
+    "functions": 51
+   }
+  }
+ ],
+ "milestones_source": "git log; CI from gh run list (not_committed)",
+ "tests": {
+  "collected": 1127,
+  "not_neo4j": 915,
+  "neo4j": 212,
+  "test_files": 49,
+  "test_functions": 608,
+  "added_files": 44,
+  "added_functions": 551,
+  "source": "pytest --collect-only at 72ab8be and an AST count of tests/ (not_committed)"
+ },
+ "structural": {
+  "source": "results/structural/metrics.json; first runs from docs/eval-disagreements.md",
+  "graph_sha256": "728dc7dc31337acf94c856deb6bc9604fa2c94318c15cc93ee75d3b09c597ff1",
+  "structured_completeness": {
+   "first_run_A": 1.0,
+   "final": 1.0,
+   "matched": 142411,
+   "total": 142411,
+   "target_min": 0.95,
+   "met": true
+  },
+  "code_binding_exact": {
+   "first_run_A": 1.0,
+   "final": 1.0,
+   "matched": 24474,
+   "total": 24474,
+   "target_min": 0.9,
+   "met": true
+  },
+  "code_binding_lenient": {
+   "final": 1.0,
+   "matched": 24474,
+   "total": 24474
+  },
+  "retroactive_run_B_exact_binding": {
+   "value": 0.99571,
+   "matched": 24369,
+   "total": 24474,
+   "converter": "ef0e820",
+   "note": "later retroactive run; G0 was fixed before gold existed; no converter fix was made in response to gold on the cohort"
+  },
+  "crafted_run_C": {
+   "completeness": 0.946,
+   "completeness_matched": 53,
+   "completeness_total": 56,
+   "exact_binding": 0.889,
+   "exact_binding_matched": 8,
+   "exact_binding_total": 9
+  },
+  "by_type": {
+   "CODED_AS": [
+    27649,
+    27649
+   ],
+   "DURING": [
+    22973,
+    22973
+   ],
+   "EVENT": [
+    24669,
+    24669
+   ],
+   "PATIENT_LINK": [
+    24474,
+    24474
+   ],
+   "PERFORMED_BY": [
+    7689,
+    7689
+   ],
+   "REASON": [
+    1988,
+    1988
+   ],
+   "RESULT_OF": [
+    8495,
+    8495
+   ],
+   "START_TIME": [
+    24474,
+    24474
+   ],
+   "DIAGNOSIS": "0 in cohort",
+   "MEMBER_OF": "0 in cohort"
+  },
+  "graph_coverage": {
+   "checked": 93268,
+   "asserted_edges": 97139,
+   "share": 0.96015
+  }
+ },
+ "notes": {
+  "source": "results/structural/metrics.json notes",
+  "label": "design check on templated synthetic text",
+  "graph_sha256": "922512214d81cc997e54d1215ab75d848ef0f67a68b9386091c5b3be2adf59d7",
+  "seeds": 179,
+  "present": 126,
+  "negated": 53,
+  "notes": 75,
+  "detection_present": {
+   "display": [
+    40,
+    40
+   ],
+   "synonym": [
+    45,
+    45
+   ],
+   "held_out": [
+    0,
+    41
+   ],
+   "overall": [
+    85,
+    126
+   ],
+   "value": 0.6746
+  },
+  "detection_negated": {
+   "display": [
+    12,
+    12
+   ],
+   "synonym": [
+    23,
+    23
+   ],
+   "held_out": [
+    0,
+    18
+   ],
+   "overall": [
+    35,
+    53
+   ],
+   "value": 0.6604
+  },
+  "negation_accuracy": {
+   "value": 1.0,
+   "n": 35,
+   "label": "1 by construction"
+  },
+  "mention_precision": {
+   "value": 1.0,
+   "n": 120,
+   "with_assertion": 1.0,
+   "label": "near 1 by construction"
+  }
+ },
+ "multihop": {
+  "source": "results/<run>/metrics.json",
+  "headline": "macro F1 on discriminative questions; every question is discriminative, so overall equals headline",
+  "bootstrap": "patient cluster bootstrap, 10,000 resamples, seed 1603",
+  "v1": {
+   "n": 58,
+   "patients": 16,
+   "graph_sha256": "728dc7dc",
+   "oracle-python": {
+    "f1": 1.0,
+    "ci_cluster": [
+     1.0,
+     1.0
+    ],
+    "ci_iid": [
+     1.0,
+     1.0
+    ]
+   },
+   "oracle-cypher": {
+    "f1": 1.0,
+    "ci_cluster": [
+     1.0,
+     1.0
+    ],
+    "ci_iid": [
+     1.0,
+     1.0
+    ]
+   },
+   "nl2cypher": {
+    "f1": 0.169792,
+    "ci_cluster": [
+     0.069288,
+     0.264245
+    ],
+    "ci_iid": [
+     0.080935,
+     0.268966
+    ],
+    "target_min": 0.75,
+    "met": false
+   },
+   "rag": {
+    "f1": 0.221416,
+    "ci_cluster": [
+     0.152857,
+     0.300808
+    ],
+    "ci_iid": [
+     0.13777,
+     0.311101
+    ]
+   },
+   "longctx": {
+    "f1": 0.331261,
+    "ci_cluster": [
+     0.203332,
+     0.465173
+    ],
+    "ci_iid": [
+     0.229613,
+     0.435501
+    ],
+    "truncated_prompts": 42,
+    "f1_untruncated": 0.30228,
+    "n_untruncated": 16
+   },
+   "best_shortcut_reference": 0.548727
+  },
+  "v2": {
+   "n": 10,
+   "patients": 7,
+   "template": "R7",
+   "graph_sha256": "922512214d81",
+   "oracle-python": {
+    "f1": 0.866667,
+    "ci_cluster": [
+     0.625,
+     1.0
+    ],
+    "ci_iid": [
+     0.666667,
+     1.0
+    ],
+    "misses": [
+     "v2-003",
+     "v2-008"
+    ],
+    "misses_reason": "held-out surface forms, by design (D17)"
+   },
+   "oracle-cypher": {
+    "f1": 0.866667,
+    "ci_cluster": [
+     0.625,
+     1.0
+    ],
+    "ci_iid": [
+     0.666667,
+     1.0
+    ]
+   },
+   "nl2cypher": {
+    "f1": 0.0,
+    "ci_cluster": [
+     0.0,
+     0.0
+    ],
+    "ci_iid": [
+     0.0,
+     0.0
+    ],
+    "target_min": 0.75,
+    "met": false
+   },
+   "rag": {
+    "f1": 0.0,
+    "ci_cluster": [
+     0.0,
+     0.0
+    ],
+    "ci_iid": [
+     0.0,
+     0.0
+    ],
+    "fair_test": false
+   },
+   "longctx": {
+    "f1": 0.0,
+    "ci_cluster": [
+     0.0,
+     0.0
+    ],
+    "ci_iid": [
+     0.0,
+     0.0
+    ],
+    "truncated_prompts": 1,
+    "fair_test": false
+   },
+   "best_shortcut_reference": 0.693334,
+   "design_flaw": "v2 answers are scored as codes and the injected notes hold no codes, so RAG and long context could score only by recalling exact codes (docs/runs.md; found after the run)"
+  }
+ },
+ "nl2cypher_llm": {
+  "source": "results/nl2cypher-v{1,2}/metrics.json llm.nl2cypher",
+  "v1": {
+   "hallucination_first_attempt": 0.0,
+   "hallucination_after_repair": 0.0,
+   "repairs": 6,
+   "strict_rate": 0.017241,
+   "no_query_rate": 0.0,
+   "syntax_error_rate": 0.103448,
+   "runtime_error_rate": 0.0,
+   "empty_result_rate": 0.741379,
+   "ran": 52,
+   "checker_coverage": 1.0,
+   "explain_agreement": {
+    "rate": 1.0,
+    "queries": 55
+   },
+   "hallucination_target_max": 0.05,
+   "hallucination_met": true
+  },
+  "v2": {
+   "hallucination_first_attempt": 0.0,
+   "hallucination_after_repair": 0.0,
+   "repairs": 4,
+   "strict_rate": 0.0,
+   "no_query_rate": 0.0,
+   "syntax_error_rate": 0.4,
+   "runtime_error_rate": 0.0,
+   "empty_result_rate": 0.2,
+   "ran": 6,
+   "checker_coverage": 1.0,
+   "explain_agreement": {
+    "rate": 1.0,
+    "queries": 10
+   },
+   "hallucination_target_max": 0.05,
+   "hallucination_met": true
+  }
+ },
+ "posthoc": {
+  "label": "post-hoc, added after the frozen runs; not results of record",
+  "join_shape": {
+   "source": "results/nl2cypher-v{1,2}/posthoc.json",
+   "v1": {
+    "error_rate_first_attempt": 0.586207,
+    "errors": 34,
+    "n": 58,
+    "wrong_direction": 11,
+    "wrong_endpoints": 33,
+    "empty_with_error": [
+     32,
+     43
+    ],
+    "patterns_checked": [
+     370,
+     371
+    ]
+   },
+   "v2": {
+    "error_rate_first_attempt": 1.0,
+    "errors": 10,
+    "n": 10,
+    "wrong_direction": 10,
+    "wrong_endpoints": 10,
+    "empty_with_error": [
+     2,
+     2
+    ],
+    "patterns_checked": [
+     72,
+     110
+    ]
+   }
+  },
+  "v2_by_name": {
+   "source": "results/rag-v2-names/metrics.json, results/longctx-v2-names/metrics.json, results/nl2cypher-v2/posthoc.json",
+   "rag-names": {
+    "f1": 0.427143,
+    "ci_cluster": [
+     0.222222,
+     0.647143
+    ],
+    "ci_iid": [
+     0.18,
+     0.67
+    ]
+   },
+   "longctx-names": {
+    "f1": 0.2,
+    "ci_cluster": [
+     0.0,
+     0.454545
+    ],
+    "ci_iid": [
+     0.0,
+     0.433333
+    ]
+   },
+   "nl2cypher_concept_basis": {
+    "f1": 0.0,
+    "equal_to_code_score": true
+   },
+   "names_table_locked_after_runs": true
+  }
+ },
+ "llm_provenance": {
+  "source": "llm.system_config in each metrics.json",
+  "model": "qwen3:30b-a3b-instruct-2507-q4_K_M",
+  "digest": "19e422b0231392335cfc49cfd172de7034bb1aeabb08aa307cce745c60b272fe",
+  "ollama_version": "0.40.17",
+  "temperature": 0.0,
+  "seed": 16,
+  "num_ctx": {
+   "nl2cypher": 16384,
+   "rag": 16384,
+   "longctx": 65536
+  },
+  "graph_sha256": {
+   "v1": "728dc7dc31337acf94c856deb6bc9604fa2c94318c15cc93ee75d3b09c597ff1",
+   "v2": "922512214d81cc997e54d1215ab75d848ef0f67a68b9386091c5b3be2adf59d7"
+  },
+  "prompts_lock_sha256": "e39d5932847dcaac553631d03457c8c4882e11f20529b26f022fad30052dc6e7",
+  "prompts_posthoc_lock_sha256": "682b477de7a3cdd9cc1fa36feb811fb4a61c5674dad989a512028463f690fc15"
+ },
+ "targets": [
+  {
+   "name": "structured completeness",
+   "target": ">= 0.95",
+   "value": 1.0,
+   "met": true
+  },
+  {
+   "name": "code binding (exact)",
+   "target": ">= 0.90",
+   "value": 1.0,
+   "met": true
+  },
+  {
+   "name": "NL->Cypher macro F1, v1",
+   "target": ">= 0.75",
+   "value": 0.169792,
+   "met": false
+  },
+  {
+   "name": "NL->Cypher macro F1, v2",
+   "target": ">= 0.75",
+   "value": 0.0,
+   "met": false
+  },
+  {
+   "name": "Cypher hallucination rate, v1 and v2",
+   "target": "<= 0.05",
+   "value": 0.0,
+   "met": true
+  },
+  {
+   "name": "multi-hop suite size (proposal)",
+   "target": 100,
+   "value": 68,
+   "met": false
+  },
+  {
+   "name": "suite v1 size",
+   "target": 80,
+   "value": 58,
+   "met": false
+  },
+  {
+   "name": "suite v2 size",
+   "target": 20,
+   "value": 10,
+   "met": false
+  },
+  {
+   "name": "discriminative questions over v1 and v2",
+   "target": ">= 62",
+   "value": 68,
+   "met": true
+  }
+ ],
+ "locks": {
+  "source": "git log --diff-filter=A; sha256 of the committed files",
+  "SUITE_v1.lock": {
+   "commit": "519d25f",
+   "sha256": "d4f091ca12a30b4b28b0a5c524b5ee581b3a8becbfbc20880bda7ab44fe71443"
+  },
+  "PROMPTS.lock": {
+   "commit": "b4dc817",
+   "sha256": "e39d5932847dcaac553631d03457c8c4882e11f20529b26f022fad30052dc6e7"
+  },
+  "SUITE_v2.lock": {
+   "commit": "7a4590c",
+   "sha256": "ffbcbb617dac77ebe959dbe1a1192be727faa06d12918fcf7351baebe869143e"
+  },
+  "PROMPTS_posthoc.lock": {
+   "commit": "72ab8be",
+   "sha256": "682b477de7a3cdd9cc1fa36feb811fb4a61c5674dad989a512028463f690fc15",
+   "note": "same commit as the post-hoc runs"
+  },
+  "NAMES_v2.lock": {
+   "commit": "72ab8be",
+   "sha256": "f67b54ad18aa1515c9d6519fec581b929f6a8e1d2f956251b37d1c63b2a65f46",
+   "note": "written after the post-hoc runs"
+  }
+ },
+ "spot_check_sample": {
+  "method": "random.Random(1611).sample(sorted(68 test qids), 10)",
+  "qids": [
+   "v1-037",
+   "v1-036",
+   "v1-035",
+   "v1-015",
+   "v1-034",
+   "v1-006",
+   "v1-005",
+   "v1-003",
+   "v1-017",
+   "v1-013"
+  ]
+ },
+ "reproducibility": {
+  "synthea_regeneration_identical": true,
+  "source": "data/cohort/README.md",
+  "gap": null,
+  "download_script": "scripts/fetch_tools.sh (moved from the gitignored tools/fetch.sh; docs/neo4j.md, scripts/neo4j_local.sh, docs/IMPLEMENTATION.md and tests/test_notes_injector.py point to it)"
+ },
+ "llm_time_seconds": {
+  "source": "llm.calls in each metrics.json",
+  "nl2cypher-v1": {
+   "total": 160.77,
+   "mean": 2.772,
+   "median": 1.777
+  },
+  "nl2cypher-v2": {
+   "total": 56.328,
+   "mean": 5.633,
+   "median": 5.2
+  },
+  "rag-v1": {
+   "total": 586.558,
+   "mean": 10.113,
+   "median": 10.255
+  },
+  "rag-v2": {
+   "total": 51.697,
+   "mean": 5.17,
+   "median": 4.781
+  },
+  "rag-v2-names": {
+   "total": 46.433,
+   "mean": 4.643,
+   "median": 4.264
+  },
+  "longctx-v1": {
+   "total": 2093.82,
+   "mean": 36.1,
+   "median": 3.211
+  },
+  "longctx-v2": {
+   "total": 502.856,
+   "mean": 50.286,
+   "median": 41.626
+  },
+  "longctx-v2-names": {
+   "total": 518.996,
+   "mean": 51.9,
+   "median": 47.876
+  }
+ },
+ "llm_tokens": {
+  "source": "llm.calls in each metrics.json",
+  "frozen_runs": {
+   "calls": 214,
+   "prompt": 4321122,
+   "completion": 23427
+  },
+  "posthoc_names_runs": {
+   "prompt": 426063,
+   "completion": 409
+  }
+ }
+}
