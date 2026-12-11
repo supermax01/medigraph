@@ -4,8 +4,8 @@
 
 This page records the configuration the three M7 systems (NL→Cypher, the RAG baseline, the long-context
 baseline) run with on the test split of suite v1, and what the dev-question smoke runs measured before
-it was frozen. **No test question has been sent to a model yet**: the numbers below come from dev
-questions only, and the test-split runs are pending.
+it was frozen, and what the test-split runs then measured. The configuration was frozen before any test
+question was sent to the model and was not changed afterwards.
 
 ## Frozen configuration
 
@@ -134,3 +134,23 @@ real Anthropic call has been made (there is no key, and it costs money).
 
 None so far. Any change to the model, a `num_ctx`, an option or a prompt after the first test-split call
 is logged here as a deviation.
+
+## Test-split runs (suite v1, 58 questions)
+
+Run once each with the frozen configuration above, in the plan's order, by `scripts/run_llm_suite.sh`.
+Full tables: `results/<system>-v1/TABLE1.md`.
+
+| system | macro F1, discriminative (95% CI, cluster bootstrap by patient) | other | model time |
+|---|---|---|---|
+| NL→Cypher | 0.170 (0.069–0.264); target ≥ 0.75 **not met** | first-attempt hallucination 0.000 (target ≤ 0.05 met), no query missing; syntax errors 0.103, empty results 0.741 | 2.7 min |
+| RAG | 0.221 (0.153–0.301) | 3 unreadable replies | 9.8 min |
+| long context | 0.331 (0.203–0.465) | 42 of 58 prompts truncated; 0.302 on the 16 untruncated | 34.9 min |
+| best shortcut (reference, no system) | 0.549 | | |
+
+**Why NL→Cypher scores low with no hallucinations.** The hallucination metric only asks whether every
+label, relationship type and property in the query exists in the schema. In this run the model almost
+always used real names but wired them wrongly: for example `(enc)-[:PRESCRIBED]->(rx)` where the graph has
+`(p)-[:PRESCRIBED]->(rx)-[:DURING]->(enc)`, or the report's own code where the question asked for the
+observations in it. Those queries pass the checker and return nothing. So a 0.000 hallucination rate here
+does not mean the queries were right; the F1 is the measure that matters. No prompt was changed after
+these runs; any later prompt change would be a new, labelled run.

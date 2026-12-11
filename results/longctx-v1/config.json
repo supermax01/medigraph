@@ -1,0 +1,289 @@
+{
+ "data_label": "synthetic",
+ "graph_sha256": "728dc7dc31337acf94c856deb6bc9604fa2c94318c15cc93ee75d3b09c597ff1",
+ "lock_files": {
+  "coding_map_v1.json": "c0f8a2ad93723daf2c6f923b2ecd943efaf94d39745bc3b9a33cac3b1bee252e",
+  "dev_answers_v1.jsonl": "36a770500ab1a2257e09d19f023808e77fb2ed2b3fb8dcd1f051a0a177d8621f",
+  "dev_questions_v1.jsonl": "b6eb0994c820c64f06dc8fd559e37a2cfeb4a0475417312fbfd5a76bc6b01950",
+  "gold/gold_answers_v1.jsonl": "5e422830bcff14fe727d71255adbe13fae9bd3818e926c9ca46fdd389e2ed572",
+  "questions_v1.jsonl": "3b5e638412dcbaab101d86552c222b962f95491f76a19d96ad7906238dc105c4",
+  "selection_v1.json": "85dae95cf702cb5217972a22cac723278b2e1f708f19ceabc27d9d9fe98fb5e1"
+ },
+ "locks": {
+  "PROMPTS.lock": "e39d5932847dcaac553631d03457c8c4882e11f20529b26f022fad30052dc6e7",
+  "SUITE_v1.lock": "d4f091ca12a30b4b28b0a5c524b5ee581b3a8becbfbc20880bda7ab44fe71443"
+ },
+ "max_minutes": 150.0,
+ "medigraph_version": "0.1.0.dev0",
+ "note": "baseline: the whole raw-FHIR render in context (oldest lines dropped to fit), one local LLM",
+ "options": {},
+ "plan": {
+  "v1-001": {
+   "lines_dropped": 126,
+   "truncated": true
+  },
+  "v1-002": {
+   "lines_dropped": 126,
+   "truncated": true
+  },
+  "v1-003": {
+   "lines_dropped": 1350,
+   "truncated": true
+  },
+  "v1-004": {
+   "lines_dropped": 1212,
+   "truncated": true
+  },
+  "v1-005": {
+   "lines_dropped": 1212,
+   "truncated": true
+  },
+  "v1-006": {
+   "lines_dropped": 0,
+   "truncated": false
+  },
+  "v1-007": {
+   "lines_dropped": 94,
+   "truncated": true
+  },
+  "v1-008": {
+   "lines_dropped": 94,
+   "truncated": true
+  },
+  "v1-009": {
+   "lines_dropped": 0,
+   "truncated": false
+  },
+  "v1-010": {
+   "lines_dropped": 0,
+   "truncated": false
+  },
+  "v1-011": {
+   "lines_dropped": 0,
+   "truncated": false
+  },
+  "v1-012": {
+   "lines_dropped": 483,
+   "truncated": true
+  },
+  "v1-013": {
+   "lines_dropped": 483,
+   "truncated": true
+  },
+  "v1-014": {
+   "lines_dropped": 1212,
+   "truncated": true
+  },
+  "v1-015": {
+   "lines_dropped": 1212,
+   "truncated": true
+  },
+  "v1-016": {
+   "lines_dropped": 24,
+   "truncated": true
+  },
+  "v1-017": {
+   "lines_dropped": 24,
+   "truncated": true
+  },
+  "v1-018": {
+   "lines_dropped": 0,
+   "truncated": false
+  },
+  "v1-019": {
+   "lines_dropped": 0,
+   "truncated": false
+  },
+  "v1-020": {
+   "lines_dropped": 126,
+   "truncated": true
+  },
+  "v1-021": {
+   "lines_dropped": 126,
+   "truncated": true
+  },
+  "v1-022": {
+   "lines_dropped": 1350,
+   "truncated": true
+  },
+  "v1-023": {
+   "lines_dropped": 24,
+   "truncated": true
+  },
+  "v1-024": {
+   "lines_dropped": 0,
+   "truncated": false
+  },
+  "v1-025": {
+   "lines_dropped": 94,
+   "truncated": true
+  },
+  "v1-026": {
+   "lines_dropped": 0,
+   "truncated": false
+  },
+  "v1-027": {
+   "lines_dropped": 0,
+   "truncated": false
+  },
+  "v1-028": {
+   "lines_dropped": 0,
+   "truncated": false
+  },
+  "v1-029": {
+   "lines_dropped": 2123,
+   "truncated": true
+  },
+  "v1-030": {
+   "lines_dropped": 0,
+   "truncated": false
+  },
+  "v1-031": {
+   "lines_dropped": 483,
+   "truncated": true
+  },
+  "v1-032": {
+   "lines_dropped": 483,
+   "truncated": true
+  },
+  "v1-033": {
+   "lines_dropped": 24,
+   "truncated": true
+  },
+  "v1-034": {
+   "lines_dropped": 0,
+   "truncated": false
+  },
+  "v1-035": {
+   "lines_dropped": 94,
+   "truncated": true
+  },
+  "v1-036": {
+   "lines_dropped": 0,
+   "truncated": false
+  },
+  "v1-037": {
+   "lines_dropped": 0,
+   "truncated": false
+  },
+  "v1-038": {
+   "lines_dropped": 0,
+   "truncated": false
+  },
+  "v1-039": {
+   "lines_dropped": 0,
+   "truncated": false
+  },
+  "v1-040": {
+   "lines_dropped": 126,
+   "truncated": true
+  },
+  "v1-041": {
+   "lines_dropped": 0,
+   "truncated": false
+  },
+  "v1-042": {
+   "lines_dropped": 1212,
+   "truncated": true
+  },
+  "v1-043": {
+   "lines_dropped": 1212,
+   "truncated": true
+  },
+  "v1-044": {
+   "lines_dropped": 0,
+   "truncated": false
+  },
+  "v1-045": {
+   "lines_dropped": 0,
+   "truncated": false
+  },
+  "v1-046": {
+   "lines_dropped": 0,
+   "truncated": false
+  },
+  "v1-047": {
+   "lines_dropped": 0,
+   "truncated": false
+  },
+  "v1-048": {
+   "lines_dropped": 0,
+   "truncated": false
+  },
+  "v1-049": {
+   "lines_dropped": 0,
+   "truncated": false
+  },
+  "v1-050": {
+   "lines_dropped": 126,
+   "truncated": true
+  },
+  "v1-051": {
+   "lines_dropped": 2123,
+   "truncated": true
+  },
+  "v1-052": {
+   "lines_dropped": 2123,
+   "truncated": true
+  },
+  "v1-053": {
+   "lines_dropped": 1350,
+   "truncated": true
+  },
+  "v1-054": {
+   "lines_dropped": 483,
+   "truncated": true
+  },
+  "v1-055": {
+   "lines_dropped": 24,
+   "truncated": true
+  },
+  "v1-056": {
+   "lines_dropped": 24,
+   "truncated": true
+  },
+  "v1-057": {
+   "lines_dropped": 94,
+   "truncated": true
+  },
+  "v1-058": {
+   "lines_dropped": 0,
+   "truncated": false
+  }
+ },
+ "python": "3.13.18",
+ "questions": 58,
+ "run_id": "longctx-v1",
+ "sessions": [
+  {
+   "answered": 58,
+   "seconds": 2093.82
+  }
+ ],
+ "split": "test",
+ "stopped_by_budget": false,
+ "suite": "v1",
+ "system": "longctx",
+ "system_config": {
+  "backend": "ollama",
+  "budget_chars": 124554,
+  "chars_per_token": 2.12,
+  "digest": "19e422b0231392335cfc49cfd172de7034bb1aeabb08aa307cce745c60b272fe",
+  "headroom": 0.1,
+  "model": "qwen3:30b-a3b-instruct-2507-q4_K_M",
+  "num_ctx": 65536,
+  "num_predict": 256,
+  "ollama_version": "0.40.17",
+  "options": {
+   "num_ctx": 65536,
+   "num_predict": 256
+  },
+  "prompts_lock_sha256": "e39d5932847dcaac553631d03457c8c4882e11f20529b26f022fad30052dc6e7",
+  "question_allowance_chars": 500,
+  "reads": "raw FHIR bundles (baselines/render.py), not the graph",
+  "records_sha256": "1a8e156087cd8553a4713e5617c0c999f839655aa7e1a65f7638b52e5b3a4f63",
+  "seed": 16,
+  "temperature": 0.0
+ },
+ "system_kind": "baseline"
+}
