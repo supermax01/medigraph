@@ -22,7 +22,13 @@ steps (D25); the counts must equal the declared counts on the gold side, and the
 docs/questions.md must equal both (tests/test_suite.py, tests/test_m6a_review.py).
 
 Templates whose parameter cannot be named in words the graph can resolve have no entry (D3: the graph
-has no organization names). The note templates T05 and T10 (suite v2) are added in M6b.
+has no organization names).
+
+The note templates (suite v2: T05, T10 and the note reserves R7, R8) read the graph built with the
+injected notes (``medigraph build data/cohort data/cohort/notes``): the patient's ``Note`` nodes tagged
+``injected-note-fact``, the ``Mention`` nodes ``MENTIONED_IN`` them, and each Mention's ``REFERS_TO``
+edge to a Concept, whose ``negated`` flag says whether the finding was documented as present or denied
+(eval-spec N8 reads negation from that edge). They answer with the REFERS_TO concepts.
 """
 
 from __future__ import annotations
@@ -34,6 +40,7 @@ ANSWER = "RETURN DISTINCT {v}.system_uri + '|' + {v}.code AS answer"
 PRIMARY = "CODED_AS {primary: true}"  # the edge to an event's primary coding
 REASON_FOR = "-[:REASON]->({x})-[:CODED_AS*0..1 {{primary: true}}]->"  # a reasonCode, or a target's primary
 LAB = "'laboratory' IN {v}.categories"
+INJECTED = "'https://github.com/supermax01/medigraph/synthetic|injected-note-fact' IN {v}.tags"
 QUANTITY = "{v}.value_type = 'Quantity' AND {v}.value IS :: INTEGER | FLOAT AND {v}.value IS NOT NULL"
 
 
@@ -74,6 +81,35 @@ FIRST_DX = (  # the patient's first diagnosis of $condition (S19): the Condition
     "WITH p, c, t_dx",
     "WHERE c.start_ms = t_dx",
 )
+
+
+def _note_findings(negated: bool) -> tuple[str, ...]:
+    """The REFERS_TO concepts of the Mentions in note ``n``, present (False) or denied (True)."""
+    return (
+        "MATCH (mn:Mention)-[:MENTIONED_IN]->(n)",
+        "MATCH (mn)-[r:REFERS_TO]->(a:Concept)",
+        f"WHERE r.negated = {'true' if negated else 'false'}",
+    )
+
+
+def _reason_notes(negated: bool) -> str:  # T05 (present) and R7 (denied)
+    return _q(
+        f"MATCH {PATIENT}-[:HAS_ENCOUNTER]->(e:Encounter){REASON_FOR.format(x='x')}"
+        "(kc:Concept {id: $reason})",
+        "MATCH (p)-[:HAS_NOTE]->(n:Note)-[:DURING]->(e)",
+        f"WHERE {INJECTED.format(v='n')}",
+        *_note_findings(negated),
+    )
+
+
+def _notes_after_first_dx(negated: bool) -> str:  # T10 (denied) and R8 (present)
+    return _q(
+        CONDITION,
+        "WITH p, min(c.start_ms) AS t_dx",
+        "MATCH (p)-[:HAS_NOTE]->(n:Note)",
+        f"WHERE n.start_ms > t_dx AND {INJECTED.format(v='n')}",
+        *_note_findings(negated),
+    )
 
 
 def _last_before(label: str, edge: str, var: str) -> str:
@@ -157,6 +193,13 @@ TEMPLATES: dict[str, CypherTemplate] = {
             ),
         ),
         CypherTemplate(
+            "T05",
+            "Which findings or medications were documented as present in medigraph-injected notes at "
+            'encounters for "{reason}"?',
+            (("reason", "condition"),),
+            _reason_notes(negated=False),
+        ),
+        CypherTemplate(
             "T06",
             'Which vaccines were given at encounters after "{condition}" was first diagnosed?',
             C,
@@ -217,6 +260,13 @@ TEMPLATES: dict[str, CypherTemplate] = {
                 "WHERE all(v IN vb WHERE v = vb[0]) AND all(v IN va WHERE v = va[0]) AND va[0] > vb[0]",
                 answer="k",
             ),
+        ),
+        CypherTemplate(
+            "T10",
+            "Which findings or medications were explicitly denied in medigraph-injected notes written "
+            'after "{condition}" was first diagnosed?',
+            C,
+            _notes_after_first_dx(negated=True),
         ),
         CypherTemplate(
             "R1",
@@ -286,6 +336,20 @@ TEMPLATES: dict[str, CypherTemplate] = {
                 f"MATCH (p)-[:PRESCRIBED]->(m:MedicationRequest){REASON_FOR.format(x='y')}(k)",
                 "MATCH (m)-[:CODED_AS]->(a:Concept)",
             ),
+        ),
+        CypherTemplate(
+            "R7",
+            "Which findings or medications were explicitly denied in medigraph-injected notes at "
+            'encounters for "{reason}"?',
+            (("reason", "condition"),),
+            _reason_notes(negated=True),
+        ),
+        CypherTemplate(
+            "R8",
+            "Which findings or medications were documented as present in medigraph-injected notes written "
+            'after "{condition}" was first diagnosed?',
+            C,
+            _notes_after_first_dx(negated=False),
         ),
         CypherTemplate(
             "D1",

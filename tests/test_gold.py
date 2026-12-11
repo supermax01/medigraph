@@ -85,6 +85,7 @@ GOLD_MODULES = {
     "medigraph.gold.raw",
     "medigraph.gold.facts",
     "medigraph.gold.feasibility",
+    "medigraph.gold.notes",  # the note seeds' checks (M5); the templates read seeds through it (M6b)
     "medigraph.gold.templates",
     "medigraph.gold.suite",
 }

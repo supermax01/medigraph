@@ -29,12 +29,17 @@ ASSERTIONS = ("present", "negated")
 
 
 def read_seeds(path: str | Path) -> list[dict[str, Any]]:
+    return parse_seeds(Path(path).read_text(encoding="utf-8"), str(path))
+
+
+def parse_seeds(text: str, where: str = "seeds") -> list[dict[str, Any]]:
+    """The rows of a seeds file's text (one JSON object per line, exactly the N2 fields)."""
     rows = []
-    for i, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), start=1):
+    for i, line in enumerate(text.splitlines(), start=1):
         if line.strip():
             row = json.loads(line)
             if not isinstance(row, dict) or set(row) != SEED_FIELDS:
-                raise GoldShapeError(f"{path}:{i}: a seed has exactly the fields {sorted(SEED_FIELDS)}")
+                raise GoldShapeError(f"{where}:{i}: a seed has exactly the fields {sorted(SEED_FIELDS)}")
             rows.append(row)
     return rows
 

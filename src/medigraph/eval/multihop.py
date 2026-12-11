@@ -6,7 +6,8 @@ needs at least 3 steps, at least 2 of them traversals.
 
 How the text is read (``parse``):
 
-* string literals and ``//`` comments are removed first;
+* string literals and ``//`` comments are removed first, in one left-to-right scan, so a ``//`` inside
+  a string (``'https://...'``) is part of the string, not a comment;
 * every relationship pattern between two node patterns, ``(a:A)-[:T]->(b:B)`` or ``<-[:T]-``, is a hop,
   with or without a property map (``-[:CODED_AS {primary: true}]->``);
   a variable's label comes from any node pattern that names one, ``*`` if none does; ``UNWIND xs AS y``
@@ -29,8 +30,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-_STRING = re.compile(r"'(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\"")
-_COMMENT = re.compile(r"//[^\n]*")
+_LITERAL_OR_COMMENT = re.compile(r"'(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\"|//[^\n]*")
 _NODE = re.compile(r"\(\s*(?P<var>[A-Za-z_]\w*)?\s*(?::\s*(?P<label>[A-Za-z_]\w*))?\s*(?:\{[^{}]*\})?\s*\)")
 _REL = re.compile(
     r"\s*(?P<left><)?-\[\s*(?:[A-Za-z_]\w*)?\s*:\s*(?P<type>[A-Z_]+)(?P<len>\*\d*(?:\.\.\d*)?)?\s*"
@@ -82,7 +82,8 @@ class Shape:
 
 
 def clean(cypher: str) -> str:
-    return _STRING.sub("''", _COMMENT.sub("", cypher))
+    """The query with each string literal replaced by ``''`` and each ``//`` comment removed."""
+    return _LITERAL_OR_COMMENT.sub(lambda m: "" if m.group().startswith("//") else "''", cypher)
 
 
 def _aliases(text: str) -> dict[str, str]:

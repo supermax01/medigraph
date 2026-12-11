@@ -220,30 +220,45 @@ def test_system_errors_score_zero_and_are_recorded(eval_dir, tmp_path) -> None:
 
 
 # ---- F1 sensitivity ------------------------------------------------------------------------------
-def _score(answers: dict[str, list]) -> list[dict]:
-    questions = runner.load_questions(EVAL, "v1", "test")
+# Both suites, each scored with its own questions, gold and coding map (review finding "F1 sensitivity
+# checks exist only for suite v1, not for v2 and its coding map").
+SUITES = ("v1", "v2")
+
+
+def _score(answers: dict[str, list], suite: str = "v1") -> list[dict]:
+    questions = runner.load_questions(EVAL, suite, "test")
     preds = {q: {"answer": a, "error": None} for q, a in answers.items()}
-    return runner.score_rows(questions, _gold(), preds, runner.load_coding_map(EVAL, "v1"))
+    gold = runner.load_answers(EVAL, suite, "test")
+    return runner.score_rows(questions, gold, preds, runner.load_coding_map(EVAL, suite))
 
 
-def test_gold_scores_one_and_empty_scores_zero() -> None:
-    gold = _gold()
-    assert all(r["f1"] == 1.0 and r["exact"] for r in _score({k: v["gold"] for k, v in gold.items()}))
-    rows = _score({k: [] for k in gold})
+@pytest.mark.parametrize("suite", SUITES)
+def test_gold_scores_one_and_empty_scores_zero(suite) -> None:
+    """Review finding "F1 sensitivity checks exist only for suite v1, not for v2 and its coding map": gold
+    scores 1.0 on every question of each suite through that suite's coding map (an item the map
+    normalised away would score below 1.0), and an empty or missing answer scores 0."""
+    gold = runner.load_answers(EVAL, suite, "test")
+    rows = _score({k: v["gold"] for k, v in gold.items()}, suite)
+    assert len(rows) == len(gold) and all(r["f1"] == 1.0 and r["exact"] for r in rows)
+    rows = _score({k: [] for k in gold}, suite)
     assert all(r["f1"] == 0.0 and r["status"] == "empty" for r in rows)
-    assert all(r["f1"] == 0.0 and r["status"] == "unanswered" for r in _score({}))
+    assert all(r["f1"] == 0.0 and r["status"] == "unanswered" for r in _score({}, suite))
 
 
-def test_each_shortcut_scores_its_precomputed_f1() -> None:
-    gold = _gold()
+@pytest.mark.parametrize("suite", SUITES)
+def test_each_shortcut_scores_its_precomputed_f1(suite) -> None:
+    """Review finding "F1 sensitivity checks exist only for suite v1, not for v2 and its coding map": each
+    shortcut answer, scored through the suite's coding map, gets exactly its set-F1 against gold."""
+    gold = runner.load_answers(EVAL, suite, "test")
     names = sorted({n for g in gold.values() for n in g["shortcuts"]})
+    assert names
     for name in names:
         answers = {k: g["shortcuts"][name] for k, g in gold.items() if name in g["shortcuts"]}
-        for r in _score(answers):
+        for r in _score(answers, suite):
             if r["qid"] in answers:
                 expect = stats.set_f1(answers[r["qid"]], gold[r["qid"]]["gold"])
-                assert r["f1"] == round(expect, 6), (name, r["qid"])
-                assert r["f1"] < 1.0  # every v1 question is discriminative: no shortcut reaches gold
+                assert r["f1"] == round(expect, 6), (suite, name, r["qid"])
+                assert r["f1"] < 1.0  # every v1 and v2 question is discriminative: no shortcut reaches gold
 
 
 def test_primary_coding_normalisation_with_an_icd10_translation() -> None:

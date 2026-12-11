@@ -20,7 +20,16 @@ that each trap listed in docs/IMPLEMENTATION.md 4.4 changes some template answer
   T09 compares ``valueQuantity`` values only, so a reader that took it would drop glucose from T09 for
   metformin;
 * a note (DocumentReference text) with "denies dizziness" and "dizziness, but no chest pain" (for the
-  note templates of suite v2; no v1 template reads it).
+  note templates of suite v2; no v1 template reads it). It is tagged as a medigraph-injected note, so
+  dizziness is both denied and documented as present in one note; "chest pain" has no code in the
+  cohort or in Synthea's module JSON (D18), so it is not a fact and has no seed;
+* more injected notes for the note templates (T05, T10, R7, R8): one at E1 at exactly hypertension's
+  first diagnosis (not "after" it), one at E5, and one at E2 whose only fact is written in a held-out
+  form ("nausia"), which the extractor's lexicon leaves out by design (D17); and an untagged,
+  Synthea-like note at E2 ("Reports nausea.") that the note templates must never read (it is extracted
+  only with ``--extract-synthea-notes``). ``seeds()`` gives the hand-written seeds of the injected
+  notes (docs/eval-spec.md N2); the finding codes are copied from src/medigraph/synth/note_vocab.tsv
+  (Synthea module JSON, D18), and a test checks them against it.
 
 Timeline in UTC (E = encounter, type, practitioner, organization):
 
@@ -30,6 +39,14 @@ Timeline in UTC (E = encounter, type, practitioner, organization):
     E4 2020-06-01 12:00  follow-up Dr B  Trap Lung Center
     E5 2020-09-01 03:00  follow-up Dr A  Trap General Clinic   (written 08:00+05:00)
     E6 2020-09-01 05:00  check up  Dr A  Trap General Clinic   (written 05:00+00:00)
+
+Notes (N = DocumentReference resource number; all dated at their encounter's start):
+
+    N90 E2 injected  "Patient denies dizziness. / Reports dizziness, but no chest pain."
+    N91 E5 injected  "Reports headache. / No cough."
+    N92 E1 injected  "Denies fatigue."
+    N93 E2 untagged  "Reports nausea."              (Synthea-like; never a note-template fact)
+    N94 E2 injected  "Denies nausia."               (nausea, held-out form)
 
 ``variant()`` adds one more Condition (99, at E2, onset 2019-06-01) whose primary coding is ICD-10-CM
 I10 and whose second coding is the SNOMED hypertension code, which is the primary coding of Conditions
@@ -45,6 +62,8 @@ from __future__ import annotations
 import base64
 import json
 from pathlib import Path
+
+from medigraph.synth.notes import DESCRIPTION, INJECTED_TAG, NOTE_TYPE
 
 HERE = Path(__file__).parent
 OUT = HERE / "trap" / "eval_trap.json"  # a subfolder: builds of tests/fixtures/ must not read it
@@ -80,7 +99,32 @@ CHECKUP = (SCT, "185349003", "Encounter for check up (procedure)")
 SYMPTOM = (SCT, "185345009", "Encounter for symptom (procedure)")
 FOLLOW = (SCT, "390906007", "Follow-up encounter (procedure)")
 
+# Finding codes for the injected notes, copied from src/medigraph/synth/note_vocab.tsv (D18).
+DIZZ = (SCT, "404640003", "Dizziness (finding)")
+NAUSEA = (SCT, "422587007", "Nausea (finding)")
+COUGH = (SCT, "49727002", "Cough (finding)")
+FATIGUE = (SCT, "84229001", "Fatigue (finding)")
+HEADACHE = (SCT, "25064002", "Headache (finding)")
+
 NOTE_TEXT = "Patient denies dizziness.\nReports dizziness, but no chest pain.\n"
+# note number -> (encounter number, injected?, text)
+NOTES = {
+    90: (2, True, NOTE_TEXT),
+    91: (5, True, "Reports headache.\nNo cough.\n"),
+    92: (1, True, "Denies fatigue.\n"),
+    93: (2, False, "Reports nausea.\n"),
+    94: (2, True, "Denies nausia.\n"),
+}
+# The facts of the injected notes: (note, surface, nth occurrence in the text, concept, bucket,
+# assertion, frame). Written by hand from the texts above.
+FACTS = (
+    (90, "dizziness", 0, DIZZ, "display", "negated", "Patient denies {X}."),
+    (90, "dizziness", 1, DIZZ, "display", "present", "Reports {X}, but no {Y}."),
+    (91, "headache", 0, HEADACHE, "display", "present", "Reports {X}."),
+    (91, "cough", 0, COUGH, "display", "negated", "No {X}."),
+    (92, "fatigue", 0, FATIGUE, "display", "negated", "Denies {X}."),
+    (94, "nausia", 0, NAUSEA, "held_out", "negated", "Denies {X}."),
+)
 
 
 def uid(n: int) -> str:
@@ -262,6 +306,56 @@ def careplan(n: int, k: int, code: tuple, addresses: int) -> dict:
     )
 
 
+def note(n: int) -> dict:
+    k, injected, body = NOTES[n]
+    res = {
+        "resourceType": "DocumentReference",
+        "status": "current",
+        "type": [cc(NOTE)] if not injected else {"coding": [dict(NOTE_TYPE)]},
+        "subject": ref(PAT),
+        "date": START[k],
+        "content": [
+            {"attachment": {"contentType": "text/plain", "data": base64.b64encode(body.encode()).decode()}}
+        ],
+        "context": {"encounter": [ref(E[k])], "period": {"start": START[k]}},
+    }
+    if injected:
+        res["description"] = DESCRIPTION
+    out = entry(n, res)
+    if injected:
+        out["resource"]["meta"]["tag"] = [dict(INJECTED_TAG)]
+    return out
+
+
+def seeds() -> list[dict]:
+    """The seeds of the injected notes (docs/eval-spec.md N2), in the order of ``FACTS``."""
+    out = []
+    count: dict[int, int] = {}
+    for n, surface, nth, concept, bucket, assertion, frame in FACTS:
+        k, injected, body = NOTES[n]
+        assert injected
+        start = -1
+        for _ in range(nth + 1):
+            start = body.index(surface, start + 1)
+        count[n] = count.get(n, 0) + 1
+        out.append(
+            {
+                "seed_id": f"trap/note/{n}/fact/{count[n]}",
+                "patient": f"Patient/{uid(PAT)}",
+                "note": f"DocumentReference/{uid(n)}",
+                "encounter": f"Encounter/{uid(E[k])}",
+                "date": START[k],
+                "concept": f"{concept[0]}|{concept[1]}",
+                "surface": surface,
+                "bucket": bucket,
+                "assertion": assertion,
+                "span": [start, start + len(surface)],
+                "frame": frame,
+            }
+        )
+    return out
+
+
 def bundle() -> dict:
     entries = [
         entry(PAT, {"resourceType": "Patient", "gender": "male", "birthDate": "1960-02-03",
@@ -286,6 +380,7 @@ def bundle() -> dict:
         report(40, 1, [30, 31]),
         careplan(50, 1, HTN_EDU, addresses=20),
         immunization(60, 1, FLU, START[1]),
+        note(92),
         # E2
         med(70, 2, DR_B, drug=LIS, reasonReference=[ref(20)]),
         med(71, 2, DR_B, drug=MET, doNotPerform=True, reasonReference=[ref(20)]),
@@ -294,21 +389,9 @@ def bundle() -> dict:
         procedure(80, 2, RESP, "2020-03-01T10:20:00Z", reason=22),
         observation(39, 2, GLU, 130, "mg/dL", integer=True),  # a lab, but not a valueQuantity (T09)
         careplan(51, 2, RESP_CARE, addresses=22),
-        entry(
-            90,
-            {
-                "resourceType": "DocumentReference",
-                "status": "current",
-                "type": [cc(NOTE)],
-                "subject": ref(PAT),
-                "date": START[2],
-                "content": [
-                    {"attachment": {"contentType": "text/plain",
-                                    "data": base64.b64encode(NOTE_TEXT.encode()).decode()}}
-                ],
-                "context": {"encounter": [ref(E[2])], "period": {"start": START[2]}},
-            },
-        ),
+        note(90),
+        note(93),
+        note(94),
         # E3 and E4, same start
         observation(33, 3, GLU, 100, "mg/dL"),
         observation(34, 3, CRE, 1.3, "mg/dL"),
@@ -323,6 +406,7 @@ def bundle() -> dict:
         observation(37, 5, K, 0.9, "mmol/L", last_updated="2020-09-01T00:00:00Z"),
         med(74, 5, DR_A, drug=LIS, reasonReference=[ref(20)]),
         observation(37, 5, CRE, 1.1, "mg/dL", last_updated="2020-09-02T00:00:00Z"),
+        note(91),
         # E6
         observation(38, 6, GLU, 120, "mg/dL"),
         immunization(62, 6, FLU, START[6]),

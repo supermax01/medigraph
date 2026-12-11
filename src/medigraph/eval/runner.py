@@ -53,6 +53,68 @@ TARGETED_SYSTEMS = ("nl2cypher",)  # the baselines are reported, with no target
 SPLITS = ("test", "dev")
 
 
+# Where each suite's gold comes from, and what its data is. Suite v1's gold is a reading of the raw FHIR;
+# suite v2 asks about facts medigraph injected into its own synthetic notes, so its gold comes from the
+# injector's seeds plus the raw FHIR, and an oracle there can only return what the note extractor found.
+NOTE_SUITES = frozenset({"v2"})
+
+
+def note_suite(suite: str | None) -> bool:
+    return suite in NOTE_SUITES
+
+
+def gold_from(suite: str | None) -> str:
+    """What the suite's gold is computed from, as a phrase ("the raw FHIR", or the seeds plus it)."""
+    return "medigraph's injected-note seeds plus the raw FHIR" if note_suite(suite) else "the raw FHIR"
+
+
+def data_line(suite: str | None) -> str:
+    """The synthetic-data sentence of one run's files."""
+    if note_suite(suite):
+        return (
+            "All data is synthetic (Synthea, plus notes medigraph wrote itself); nothing here is clinically "
+            "validated."
+        )
+    return "All data is synthetic (Synthea); nothing here is clinically validated."
+
+
+def below_one(m: dict[str, Any]) -> list[str]:
+    """The questions of a scored run whose set-F1 is under 1.0, in file order."""
+    return [r["qid"] for r in m.get("per_question") or [] if r["f1"] < 1.0]
+
+
+def oracle_gold_sentence(m: dict[str, Any]) -> str:
+    """What an oracle run's agreement with gold shows, true for its suite and its scores.
+
+    "The same answers as gold" is said only when every question is exact. On a note suite the oracle can
+    only return what the note extractor found, and the extractor misses facts written in held-out forms
+    by design (D17), so the sentence says so and lists the questions below F1 1.0.
+    """
+    suite = m.get("suite")
+    misses = below_one(m)
+    if note_suite(suite):
+        head = (
+            " On this suite gold is computed by separate code by the same author from "
+            f"{gold_from(suite)}; it never runs the note extractor. The oracle can only return what the "
+            "extractor found, and the extractor misses facts written in held-out forms by design (D17)."
+        )
+        if not misses:
+            return head + " Here it gives the same answers as gold on every question."
+        return (
+            head + f" It does not give gold's answer on every question: below F1 1.0 here are "
+            f"{', '.join(misses)} (docs/eval-disagreements.md explains each miss)."
+        )
+    if not misses:
+        return (
+            " It shows that the graph gives the same answers as gold, a separate reading of the raw FHIR by "
+            "the same author."
+        )
+    return (
+        " Gold is a separate reading of the raw FHIR by the same author; the graph does not give gold's "
+        f"answer on every question: below F1 1.0 here are {', '.join(misses)}."
+    )
+
+
 class RunError(ValueError):
     pass
 
@@ -197,6 +259,7 @@ def run(
     done = {r["qid"] for r in previous_rows if not model_failure(r)}  # model errors are asked again
 
     ctx.run_dir = out
+    ctx.notes_required = any(q.get("needs_notes") for q in questions)  # suite v2: the injected notes
     sys_obj = factory(system, ctx)
     try:
         graph_sha = sys_obj.graph_sha256() if hasattr(sys_obj, "graph_sha256") else None
@@ -318,15 +381,33 @@ def partial_label(m: dict[str, Any]) -> str | None:
 
 def results_readme(config: dict[str, Any], metrics: dict[str, Any] | None = None) -> str:
     oracle = config.get("system_kind") == "oracle"
+    suite = config.get("suite")
     lines = [
         f"# {config['run_id']}: {config['system']} on suite {config['suite']} ({config['split']} split)",
         "",
-        "All data is synthetic (Synthea); nothing here is clinically validated.",
+        data_line(suite),
     ]
     label = partial_label(metrics or {})
     if label:
         lines += ["", f"**{label[0].upper()}{label[1:]}.** The unanswered questions score 0 and are counted."]
-    if oracle:
+    if oracle and note_suite(suite):
+        misses = below_one(metrics or {})
+        lines += [
+            "",
+            "This is an oracle run: a graph construction check, not question answering. The oracle reads the "
+            "question text, resolves the quoted displays in the graph and answers from the graph, so on "
+            "these note questions it can only return what the note extractor found. Gold is computed by "
+            f"separate code by the same author from {gold_from(suite)}, and never runs the extractor. A "
+            "fact written in a held-out form has no Mention by design (D17), so the oracle misses it"
+            + (
+                f": it does not give gold's answer on every question (below F1 1.0: {', '.join(misses)}; "
+                "docs/eval-disagreements.md explains each miss)."
+                if misses
+                else "; on this run it gives gold's answer on every question."
+            )
+            + " Agreement shows that two implementations agree, not that either is right.",
+        ]
+    elif oracle:
         lines += [
             "",
             "This is an oracle run: a graph construction check, not question answering. The oracle reads the "
@@ -448,6 +529,33 @@ def _partial_run(rows: list[dict[str, Any]], status: Counter[str], config: dict[
     }
 
 
+def about_metrics(suite: str | None, oracle: bool) -> str:
+    """The ``about`` text of ``metrics.json``: what gold is on this suite and how the run is scored."""
+    if note_suite(suite):
+        source = (
+            f"Set-F1 per question against gold computed from {gold_from(suite)} (synthetic Synthea data "
+            "plus notes medigraph wrote itself; nothing here is clinically validated)."
+        )
+    else:
+        source = (
+            "Set-F1 per question against gold computed from raw FHIR (synthetic Synthea data; nothing "
+            "here is clinically validated)."
+        )
+    text = (
+        source + " Headline: macro F1 on discriminative questions (gold differs from every shortcut, D26) "
+        "with a 95% cluster bootstrap CI by patient (10,000 resamples, seed 1603); the iid CI is next to "
+        "it. Per-template F1 is indicative (n of 10 or fewer)."
+    )
+    if oracle:
+        text += " Oracle rows are a graph construction check, not question answering."
+        if note_suite(suite):
+            text += (
+                " On this suite they can only return what the note extractor found, which misses facts "
+                "written in held-out forms by design (D17), so they need not give gold's answers."
+            )
+    return text
+
+
 def metrics_from_rows(rows: list[dict[str, Any]], config: dict[str, Any]) -> dict[str, Any]:
     disc = [r for r in rows if r["discriminative"]]
     by_template: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -471,13 +579,7 @@ def metrics_from_rows(rows: list[dict[str, Any]], config: dict[str, Any]) -> dic
         "split": config.get("split"),
         "graph_sha256": config.get("graph_sha256"),
         "lock_files": config.get("lock_files"),
-        "about": (
-            "Set-F1 per question against gold computed from raw FHIR (synthetic Synthea data; nothing "
-            "here is clinically validated). Headline: macro F1 on discriminative questions (gold differs "
-            "from every shortcut, D26) with a 95% cluster bootstrap CI by patient (10,000 resamples, "
-            "seed 1603); the iid CI is next to it. Per-template F1 is indicative (n of 10 or fewer)."
-            + (" Oracle rows are a graph construction check, not question answering." if oracle else "")
-        ),
+        "about": about_metrics(config.get("suite"), oracle),
         "n": {
             "questions": len(rows),
             "discriminative": len(disc),
@@ -714,10 +816,10 @@ def table1(m: dict[str, Any]) -> str:
     lines = [
         f"# Table 1: {m['system']} on suite {m['suite']} ({m['split']} split)",
         "",
-        "All data is synthetic (Synthea); nothing here is clinically validated."
+        data_line(m.get("suite"))
         + (
-            " This is an oracle run: a graph construction check, not question answering. It shows that the "
-            "graph gives the same answers as gold, a separate reading of the raw FHIR by the same author."
+            " This is an oracle run: a graph construction check, not question answering."
+            + oracle_gold_sentence(m)
             if oracle
             else ""
         ),

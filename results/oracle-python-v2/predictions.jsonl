@@ -1,0 +1,10 @@
+{"answer": ["http://www.nlm.nih.gov/research/umls/rxnorm|997501"], "data_label": "synthetic", "error": null, "info": {"template": "R7"}, "qid": "v2-001", "seconds": 0.0027, "system": "oracle-python"}
+{"answer": ["http://snomed.info/sct|56018004"], "data_label": "synthetic", "error": null, "info": {"template": "R7"}, "qid": "v2-002", "seconds": 0.0022, "system": "oracle-python"}
+{"answer": ["http://snomed.info/sct|386661006"], "data_label": "synthetic", "error": null, "info": {"template": "R7"}, "qid": "v2-003", "seconds": 0.0001, "system": "oracle-python"}
+{"answer": ["http://snomed.info/sct|25064002"], "data_label": "synthetic", "error": null, "info": {"template": "R7"}, "qid": "v2-004", "seconds": 0.0014, "system": "oracle-python"}
+{"answer": ["http://snomed.info/sct|56018004"], "data_label": "synthetic", "error": null, "info": {"template": "R7"}, "qid": "v2-005", "seconds": 0.0001, "system": "oracle-python"}
+{"answer": ["http://snomed.info/sct|36955009", "http://www.nlm.nih.gov/research/umls/rxnorm|997501"], "data_label": "synthetic", "error": null, "info": {"template": "R7"}, "qid": "v2-006", "seconds": 0.0012, "system": "oracle-python"}
+{"answer": ["http://snomed.info/sct|56018004"], "data_label": "synthetic", "error": null, "info": {"template": "R7"}, "qid": "v2-007", "seconds": 0.003, "system": "oracle-python"}
+{"answer": [], "data_label": "synthetic", "error": null, "info": {"template": "R7"}, "qid": "v2-008", "seconds": 0.0012, "system": "oracle-python"}
+{"answer": ["http://snomed.info/sct|84229001"], "data_label": "synthetic", "error": null, "info": {"template": "R7"}, "qid": "v2-009", "seconds": 0.0013, "system": "oracle-python"}
+{"answer": ["http://snomed.info/sct|68235000"], "data_label": "synthetic", "error": null, "info": {"template": "R7"}, "qid": "v2-010", "seconds": 0.0001, "system": "oracle-python"}

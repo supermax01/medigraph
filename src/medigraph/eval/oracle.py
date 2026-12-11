@@ -13,6 +13,12 @@ only (the ``CODED_AS`` edge marked ``primary: true``), a lab on any ``laboratory
 name every coding of the answer events; scoring maps secondary codings to the gold item they belong to
 (``medigraph.eval.normalize``). Agreement between the three is a consistency check of the graph and of
 two implementations by one author (D13): it is a graph construction check, not question answering.
+
+The note templates (suite v2: T05, T10, R7, R8) read the graph built with the injected notes: the
+patient's ``Note`` nodes tagged ``injected-note-fact``, the ``Mention`` nodes ``MENTIONED_IN`` them, and
+the ``negated`` flag of each Mention's ``REFERS_TO`` edge. Their answers can only hold what the
+extractor found, so on note questions agreement with gold (from the injector's seeds) measures the
+graph's note extraction too: a fact written in a held-out form has no Mention by design (D17).
 All data is synthetic.
 """
 
@@ -257,6 +263,54 @@ def py_t09(v: PatientView, p: Mapping[str, Any]) -> set[str]:
     return out
 
 
+INJECTED_TAG = "https://github.com/supermax01/medigraph/synthetic|injected-note-fact"
+
+
+def _injected(v: PatientView, notes: Iterable[E]) -> list[E]:
+    return [n for n in notes if INJECTED_TAG in (v.g.node(n.id).props.get("tags") or ())]
+
+
+def _findings(v: PatientView, notes: Iterable[E], *, negated: bool) -> set[str]:
+    """The concepts Mentions in these notes refer to, read as denied (``negated``) or present. A Mention's
+    negation is read from its REFERS_TO edge (eval-spec N8)."""
+    out: set[str] = set()
+    for n in notes:
+        for m in v.g.in_edges(n.id, "MENTIONED_IN"):
+            if v.label_of(m.src) != "Mention":
+                continue
+            refs = v.g.out_edges(m.src, "REFERS_TO")
+            out |= {r.dst for r in refs if bool(r.props.get("negated")) is negated}
+    return out
+
+
+def _reason_notes(v: PatientView, reason: str) -> list[E]:
+    encs = [e.id for e in v.of("Encounter") if reason in v.for_codes(e)]
+    return _injected(v, v.during(encs, "Note"))
+
+
+def _notes_after_first_dx(v: PatientView, condition: str) -> list[E]:
+    got = _first(v, condition)
+    if got is None:
+        return []
+    return _injected(v, [n for n in v.of("Note") if n.start is not None and n.start > got[0]])
+
+
+def py_t05(v: PatientView, p: Mapping[str, Any]) -> set[str]:
+    return _findings(v, _reason_notes(v, p["reason"]), negated=False)
+
+
+def py_t10(v: PatientView, p: Mapping[str, Any]) -> set[str]:
+    return _findings(v, _notes_after_first_dx(v, p["condition"]), negated=True)
+
+
+def py_r7(v: PatientView, p: Mapping[str, Any]) -> set[str]:
+    return _findings(v, _reason_notes(v, p["reason"]), negated=True)
+
+
+def py_r8(v: PatientView, p: Mapping[str, Any]) -> set[str]:
+    return _findings(v, _notes_after_first_dx(v, p["condition"]), negated=False)
+
+
 def py_r1(v: PatientView, p: Mapping[str, Any]) -> set[str]:
     encs = {e for c in v.coded("Condition", p["condition"]) for e in c.during}
     docs = {
@@ -324,16 +378,20 @@ PYTHON: dict[str, Callable[[PatientView, Mapping[str, Any]], set[str]]] = {
     "T02": py_t02,
     "T03": py_t03,
     "T04": py_t04,
+    "T05": py_t05,
     "T06": py_t06,
     "T07": py_t07,
     "T08": py_t08,
     "T09": py_t09,
+    "T10": py_t10,
     "R1": py_r1,
     "R2": py_r2,
     "R3": py_r3,
     "R4": py_r4,
     "R5": py_r5,
     "R6": py_r6,
+    "R7": py_r7,
+    "R8": py_r8,
     "D1": lambda v, p: _last_before(v, p["date"], "MedicationRequest"),
     "D2": lambda v, p: _typed(v, p["encounter_type"], "Condition"),
     "D4": lambda v, p: _typed(v, p["encounter_type"], "CarePlan"),
@@ -417,7 +475,25 @@ class CypherOracle:
 
     @classmethod
     def from_context(cls, ctx: Any) -> CypherOracle:
-        return cls(ctx.neo4j_driver(), owns_driver=True)
+        oracle = cls(ctx.neo4j_driver(), owns_driver=True)
+        if getattr(ctx, "notes_required", False) and not oracle.has_injected_notes():
+            oracle.close()
+            from .systems import NOTES_HINT, NotesMissing
+
+            raise NotesMissing(
+                f"these questions need the injected notes, but the Neo4j database holds a graph without "
+                f"them: {NOTES_HINT}, then `medigraph neo4j load out/cohort_notes.json --wipe`"
+            )
+        return oracle
+
+    def has_injected_notes(self) -> bool:
+        rows = self._io.run_read(
+            self.driver,
+            "MATCH (n:Note) WHERE $tag IN n.tags RETURN count(n) AS k",
+            {"tag": INJECTED_TAG},
+            quiet=True,
+        )
+        return bool(rows and rows[0]["k"])
 
     def graph_sha256(self) -> str | None:
         rows = self._io.run_read(

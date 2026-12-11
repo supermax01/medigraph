@@ -369,32 +369,76 @@ def cohort_manifest(cohort: Sequence[str], manifest: Path | None, no_manifest: b
     return found
 
 
+def v2_inputs(
+    cohort: Sequence[str], notes: Sequence[str] | None, seeds: Path | None
+) -> tuple[list[Path], Path]:
+    """The injected-note inputs and the seeds file of suite v2.
+
+    Defaults: the ``notes`` folder inside the first ``--cohort`` folder (``data/cohort/notes``) and
+    ``eval/gold/notes_seeds.jsonl`` next to it (``data/eval/gold/notes_seeds.jsonl``), wherever the
+    command runs from. Both must exist.
+    """
+    first = Path(cohort[0])
+    folder = first if first.is_dir() else first.parent
+    note_inputs = [Path(n) for n in notes] if notes else [folder / "notes"]
+    seeds_path = seeds if seeds is not None else folder.parent / "eval" / "gold" / "notes_seeds.jsonl"
+    for path in note_inputs:
+        if not path.exists():
+            raise FileNotFoundError(f"no injected notes at {path}; pass --notes PATH")
+    if not seeds_path.is_file():
+        raise FileNotFoundError(f"no note seeds at {seeds_path}; pass --seeds PATH")
+    return note_inputs, seeds_path
+
+
 def cmd_gold(args: argparse.Namespace) -> int:
-    """Write the question suite: questions, gold answers, dev questions, coding map, selection, lock."""
+    """Write the question suite: questions, gold answers, dev questions, coding map, selection, lock.
+
+    ``--suite v1`` writes the structured suite from ``--cohort``. ``--suite v2`` writes the note suite
+    from ``--cohort`` plus the injected notes (``--notes``) and their seeds (``--seeds``); it rebuilds
+    suite v1 in memory (v2 shares its per-patient cap) and never writes a v1 file or the seeds.
+    """
     import hashlib
 
     from .gold import suite as gold_suite
     from .gold.raw import read_inputs
 
-    if args.suite != gold_suite.SUITE:
-        raise ValueError(f"suite {args.suite} is not built yet (v2, the note questions, comes with M5/M6b)")
+    if args.suite not in (gold_suite.SUITE, gold_suite.SUITE_V2):
+        raise ValueError(f"unknown suite {args.suite}")
+    if args.suite == gold_suite.SUITE and (args.notes or args.seeds):
+        raise ValueError("--notes and --seeds are for --suite v2 only")
     manifest = cohort_manifest(args.cohort, args.manifest, args.no_manifest)
     raw, skipped = read_inputs(args.cohort)
     manifest_sha = hashlib.sha256(manifest.read_bytes()).hexdigest() if manifest else None
-    texts = gold_suite.suite_texts(raw, manifest_sha)
+    extra: dict = {}
+    if args.suite == gold_suite.SUITE_V2:
+        note_inputs, seeds_path = v2_inputs(args.cohort, args.notes, args.seeds)
+        notes, notes_skipped = read_inputs(note_inputs)
+        texts = gold_suite.suite_texts_v2(raw, notes, seeds_path.read_text(encoding="utf-8"), manifest_sha)
+        selection = json.loads(texts[gold_suite.SELECTION_V2])
+        extra = {
+            "notes": [str(p) for p in note_inputs],
+            "note_bundles": len(notes),
+            "skipped_non_bundle_note_files": len(notes_skipped),
+            "seeds": str(seeds_path),
+            "combined_with_v1": selection["combined_with_v1"],
+        }
+    else:
+        texts = gold_suite.suite_texts(raw, manifest_sha)
+        selection = json.loads(texts[gold_suite.SELECTION])
     written = gold_suite.write_suite(args.out, texts)
-    selection = json.loads(texts[gold_suite.SELECTION])
     _print(
         {
             "out": str(args.out),
+            "suite": args.suite,
             "files": [str(p) for p in written],
             "cohort_manifest": str(manifest) if manifest else None,
             "bundles": len(raw),
             "skipped_non_bundle_files": len(skipped),
+            **extra,
             "questions": selection["questions"],
             "discriminative": selection["discriminative"],
             "test_templates": selection["final_test_templates"],
-            "dev_templates": selection["final_dev_templates"],
+            "dev_templates": selection.get("final_dev_templates", []),
             "replaced": {
                 t: v.get("replaced_by")
                 for t, v in selection["templates"].items()
@@ -405,13 +449,20 @@ def cmd_gold(args: argparse.Namespace) -> int:
     return 0
 
 
+SUITE_INPUTS = {  # what `medigraph eval run --suite` builds or renders from when --cohort is not given
+    "v1": ["data/cohort"],
+    "v2": ["data/cohort", "data/cohort/notes"],  # the note questions need the injected notes
+}
+
+
 def _run_context(args: argparse.Namespace):
     from .eval.systems import RunContext
 
     options = {k: v for k, v in (("llm", args.llm), ("backend", args.backend)) if v}
+    cohort = list(args.cohort) if args.cohort else list(SUITE_INPUTS.get(args.suite, SUITE_INPUTS["v1"]))
     return RunContext(
         graph_path=args.graph,
-        cohort=list(args.cohort),
+        cohort=cohort,
         env_file=args.env_file,
         neo4j_uri=args.uri,
         neo4j_user=args.user,
@@ -774,7 +825,12 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument(
         "--graph", type=Path, help="graph JSON for systems that read a graph (default: build --cohort)"
     )
-    run.add_argument("--cohort", nargs="+", default=["data/cohort"], help="bundles to build the graph from")
+    run.add_argument(
+        "--cohort",
+        nargs="+",
+        help="bundles or folders the graph is built from and the baselines render (default: data/cohort; "
+        "for --suite v2, data/cohort data/cohort/notes)",
+    )
     run.add_argument("--resume", action="store_true", help="continue an interrupted run in --out")
     run.add_argument("--max-minutes", type=float, help="stop starting new questions after this many minutes")
     run.add_argument("--out", type=Path, required=True, help="results folder, e.g. results/oracle-python-v1")
@@ -805,6 +861,17 @@ def build_parser() -> argparse.ArgumentParser:
     gd.add_argument("--cohort", nargs="+", required=True, help="bundle files or folders, as for build")
     gd.add_argument("--out", type=Path, default=Path("data/eval"))
     gd.add_argument("--suite", default="v1", choices=["v1", "v2"])
+    gd.add_argument(
+        "--notes",
+        nargs="+",
+        help="v2 only: injected-note bundles or folders (default: notes/ inside the --cohort folder)",
+    )
+    gd.add_argument(
+        "--seeds",
+        type=Path,
+        help="v2 only: the note seeds, which are gold "
+        "(default: eval/gold/notes_seeds.jsonl next to the --cohort folder)",
+    )
     mf = gd.add_mutually_exclusive_group()
     mf.add_argument(
         "--manifest",

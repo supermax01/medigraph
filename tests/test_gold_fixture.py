@@ -4,7 +4,10 @@ gold code's output or the graph. The comments give the reasoning for each answer
 
 The same expectations are checked three ways: gold from raw FHIR (``medigraph.gold.templates``), the
 Python oracle over the converter's graph (here), and the canonical Cypher on Neo4j
-(``tests/test_suite_neo4j.py``). All data is synthetic.
+(``tests/test_suite_neo4j_fixture.py``). The note templates (T05, T10, R7, R8; suite v2) read gold from
+the fixture's hand-written seeds (``fx.seeds()``) and the oracles from the graph ``medigraph build``
+makes of the fixture, Mentions included; where a fact is written in a held-out form the oracles cannot
+see it, and ``ORACLE_EXPECTED`` says so case by case. All data is synthetic.
 """
 
 from __future__ import annotations
@@ -13,6 +16,7 @@ import json
 
 import pytest
 
+from medigraph.cli import build
 from medigraph.cypher.templates import TEMPLATES as CYPHER
 from medigraph.eval import runner
 from medigraph.eval.normalize import normalize
@@ -39,6 +43,7 @@ GLU, CRE, K = c(fx.GLU), c(fx.CRE), c(fx.K)
 FLU, TD, RESP, MEDREC = c(fx.FLU), c(fx.TD), c(fx.RESP), c(fx.MEDREC)
 HTN_EDU, RESP_CARE = c(fx.HTN_EDU), c(fx.RESP_CARE)
 CHECKUP, SYMPTOM, FOLLOW = c(fx.CHECKUP), c(fx.SYMPTOM), c(fx.FOLLOW)
+DIZZ, NAUSEA, COUGH, FATIGUE, HEADACHE = c(fx.DIZZ), c(fx.NAUSEA), c(fx.COUGH), c(fx.FATIGUE), c(fx.HEADACHE)
 ORG_1, ORG_2 = f"Organization/{fx.uid(fx.ORG_1)}", f"Organization/{fx.uid(fx.ORG_2)}"
 
 # (template, params) -> the answer, by hand. Resource numbers are the fixture's (Observation 37 = uid 37).
@@ -146,7 +151,50 @@ EXPECTED: dict[tuple[str, tuple[str, ...]], frozenset[str]] = {
     # with respiratory function 80.
     ("D6", ("2020-06-02",)): frozenset({MEDREC}),
     ("D6", ("2020-03-02",)): frozenset({RESP}),
+    # ---- note templates (suite v2). Injected notes: N90 at E2 (dizziness denied, then dizziness reported
+    # "but no chest pain"; chest pain has no code, so no fact), N91 at E5 (headache present, cough
+    # denied), N92 at E1 (fatigue denied), N94 at E2 (nausea denied, written "nausia", a held-out form).
+    # N93 at E2 is untagged ("Reports nausea.") and never counts.
+    # E2 is the only encounter for hypertension (its reasonCode). Injected notes DURING E2: N90 and N94.
+    # Present there: dizziness (N90's second sentence). That dizziness is also denied in N90 does not
+    # undo it: "documented as present" means present somewhere. N93's nausea is not in an injected note.
+    ("T05", (HTN,)): frozenset({DIZZ}),
+    # No encounter's stated reason is bronchitis (only procedure 80 and amoxicillin 72 are for it). A
+    # reader that took "encounters where bronchitis was diagnosed" (E2) would answer dizziness.
+    ("T05", (BRON,)): frozenset(),
+    # Hypertension is first diagnosed at E1, 2020-01-10 14:00Z (Condition 20). Injected notes written
+    # strictly after: N90 and N94 (2020-03-01 10:00Z) and N91 (2020-09-01 03:00Z); N92 is dated exactly
+    # 14:00Z on 2020-01-10, not after. Denied: dizziness (N90), nausea (N94), cough (N91).
+    ("T10", (HTN,)): frozenset({DIZZ, NAUSEA, COUGH}),
+    # Bronchitis is first diagnosed at 2020-03-01 10:00Z (Condition 22); N90 and N94 are dated at that
+    # same instant, so only N91 is after: cough.
+    ("T10", (BRON,)): frozenset({COUGH}),
+    # Condition 21 (prediabetes, 2019-06-01) is entered in error; the first valid diagnosis is Condition
+    # 23, onset "2020-05" (2020-05-01T00:00Z). Only N91 is after: cough. Keeping Condition 21 would add
+    # dizziness, nausea and fatigue.
+    ("T10", (PREDIAB,)): frozenset({COUGH}),
+    # Denied in the injected notes DURING E2 (N90, N94): dizziness and nausea.
+    ("R7", (HTN,)): frozenset({DIZZ, NAUSEA}),
+    # No encounter is for bronchitis.
+    ("R7", (BRON,)): frozenset(),
+    # Present in the injected notes written after hypertension's first diagnosis (N90, N94, N91):
+    # dizziness (N90) and headache (N91). N93's nausea (untagged) does not count.
+    ("R8", (HTN,)): frozenset({DIZZ, HEADACHE}),
+    # After bronchitis's first diagnosis (2020-03-01 10:00Z, not strictly after for N90): N91, headache.
+    ("R8", (BRON,)): frozenset({HEADACHE}),
+    # After prediabetes's first valid diagnosis (2020-05-01): N91, headache.
+    ("R8", (PREDIAB,)): frozenset({HEADACHE}),
 }
+
+# Where the oracles answer from the graph and cannot equal gold: nausea in N94 is written "nausia", a
+# held-out form that the dictionary extractor's lexicon leaves out by design (D17), so the graph has no
+# Mention for it. Everything else the oracles must answer exactly as gold.
+ORACLE_EXPECTED: dict[tuple[str, tuple[str, ...]], frozenset[str]] = {
+    **EXPECTED,
+    ("T10", (HTN,)): frozenset({DIZZ, COUGH}),
+    ("R7", (HTN,)): frozenset({DIZZ}),
+}
+NOTE_TEMPLATES = frozenset(t for t in TEMPLATES if TEMPLATES[t].needs_notes)
 
 
 @pytest.fixture(scope="module")
@@ -156,7 +204,7 @@ def trap() -> dict:
 
 @pytest.fixture(scope="module")
 def record(trap):
-    recs = records([trap])
+    recs = records([trap], seeds=fx.seeds())  # the seeds only feed the note templates
     assert list(recs) == [PAT]
     return recs[PAT]
 
@@ -187,11 +235,15 @@ def test_gold_evidence_on_two_traps(record) -> None:
     assert TEMPLATES["T02"].answer(record, (PREDIAB,)) == {CRE: obs(37)}
 
 
+def trap_graph(*, extract_synthea_notes: bool = False):
+    """The trap fixture as `medigraph build tests/fixtures/trap` builds it: Mentions from the injected
+    notes (and, with ``extract_synthea_notes``, from the untagged note too)."""
+    return build([TRAP], extract_synthea_notes=extract_synthea_notes).graph
+
+
 @pytest.fixture(scope="module")
-def oracle(trap) -> PythonOracle:
-    g, _ = build_graph([trap])
-    add_time_edges(g)
-    return PythonOracle(g)
+def oracle() -> PythonOracle:
+    return PythonOracle(trap_graph())
 
 
 @pytest.fixture(scope="module")
@@ -233,7 +285,52 @@ def test_coding_map_maps_the_icd10_translation(coding_map) -> None:
 def test_python_oracle_equals_hand_written(oracle, coding_map, tid, params) -> None:
     ans = oracle.answer(question(tid, params))
     assert ans.info["template"] == tid
-    assert normalize(ans.items, coding_map).items == EXPECTED[(tid, params)]
+    assert normalize(ans.items, coding_map).items == ORACLE_EXPECTED[(tid, params)]
+
+
+# ---- note templates: the extra traps ----------------------------------------------------------------
+def test_trap_finding_codes_come_from_the_note_vocabulary() -> None:
+    """D18: no code typed from memory. The fixture's finding codes and displays are rows of note_vocab.tsv."""
+    from medigraph.synth.notes import load_vocab
+
+    vocab = {(x.system, x.code): x.display for x in load_vocab()}
+    for code in (fx.DIZZ, fx.NAUSEA, fx.COUGH, fx.FATIGUE, fx.HEADACHE):
+        assert vocab.get((code[0], code[1])) == code[2], code
+    held = {f.surface for x in load_vocab() for f in x.forms if f.bucket == "held_out"}
+    assert {s["surface"] for s in fx.seeds() if s["bucket"] == "held_out"} == {"nausia"} <= held
+
+
+def test_note_evidence_is_the_injected_notes(record) -> None:
+    """T10 for hypertension: dizziness rests on N90, nausea on N94, cough on N91 (never on N92 or N93)."""
+    doc = lambda *ns: {f"DocumentReference/{fx.uid(n)}" for n in ns}  # noqa: E731
+    assert TEMPLATES["T10"].answer(record, (HTN,)) == {DIZZ: doc(90), NAUSEA: doc(94), COUGH: doc(91)}
+    assert set(record.notes) == doc(90, 91, 92, 94)  # N93 is not injected: no seeds, never read
+
+
+def test_note_template_shortcuts_on_the_trap(record) -> None:
+    """The shortcuts by hand: T05's every-affirmed-finding (dizziness, headache) and T10's every denied
+    finding, ignoring time (dizziness, nausea, cough and fatigue: N92's fatigue is dated at the first
+    diagnosis, not after it)."""
+    sc = lambda t, p: {n: fn(record, p) for n, fn in TEMPLATES[t].shortcuts}  # noqa: E731
+    assert sc("T05", (HTN,)) == {
+        "all_affirmed_findings": {DIZZ, HEADACHE},
+        "ignore_assertion": {DIZZ, NAUSEA},
+    }
+    assert sc("T10", (HTN,))["all_denied_findings"] == {DIZZ, NAUSEA, COUGH, FATIGUE}
+    assert sc("T10", (HTN,))["ignore_assertion"] == {DIZZ, NAUSEA, COUGH, HEADACHE}
+
+
+@pytest.mark.parametrize(
+    ("tid", "params"), sorted(k for k in ORACLE_CASES if k[0] in NOTE_TEMPLATES), ids=lambda x: str(x)
+)
+def test_note_oracle_reads_only_injected_notes(coding_map, tid, params) -> None:
+    """With ``--extract-synthea-notes`` the untagged N93 ("Reports nausea.", at E2) gets a Mention too; the
+    note templates read only notes tagged injected-note-fact, so every answer stays the same."""
+    g = trap_graph(extract_synthea_notes=True)
+    note93 = f"DocumentReference/{fx.uid(93)}"
+    assert any(e.dst == note93 for e in g.edges if e.type == "MENTIONED_IN")
+    ans = PythonOracle(g).answer(question(tid, params))
+    assert normalize(ans.items, coding_map).items == ORACLE_EXPECTED[(tid, params)]
 
 
 def test_icd10_translation_reaches_the_raw_oracle_answer(oracle, coding_map) -> None:

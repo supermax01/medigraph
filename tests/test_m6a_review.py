@@ -253,6 +253,8 @@ def test_best_shortcut_f1_is_reported_per_template_and_overall(selection) -> Non
     assert sel["per_template"]["R3"]["min"] > 0.88  # the reviewer's example: R3 is close to its shortcut
     for name in COMMITTED_RUNS:
         m = json.loads((ROOT / "results" / name / "metrics.json").read_text(encoding="utf-8"))
+        if m["suite"] != "v1":
+            continue  # suite v2's reference row: tests/test_suite_v2_docs.py
         assert m["shortcut_reference"]["macro_f1_all"] == round(sum(allf) / len(allf), 6)
         assert "Reference, not a system: best shortcut" in (ROOT / "results" / name / "TABLE1.md").read_text()
     assert "reference, not a system: each question's best shortcut" in report.readme_block(README)
@@ -442,7 +444,10 @@ def test_questions_doc_tables_match_templates_and_selection(selection) -> None:
     doc = QUESTIONS_MD.read_text(encoding="utf-8")
     final, per_t = selection["final_test_templates"], selection["per_template"]
     steps = _table(doc, "| id | question (the patient is given separately) |")
-    assert {r[0] for r in steps} == {t for t in TEMPLATES if TEMPLATES[t].role in ("test", "reserve")}
+    # suite v1's tables cover the structured templates; the note templates (suite v2) have their own
+    # tables in the doc's suite-v2 section (tests/test_suite_v2_docs.py)
+    v1_templates = {t for t, x in TEMPLATES.items() if x.role in ("test", "reserve") and not x.needs_notes}
+    assert {r[0] for r in steps} == v1_templates
     for tid, _, trav, temp, total, in_v1 in steps:
         t = TEMPLATES[tid]
         assert (int(trav), int(temp), int(total)) == (t.traversals, t.temporal_joins, t.steps), tid

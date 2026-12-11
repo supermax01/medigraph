@@ -19,9 +19,11 @@ EVAL = ROOT / "data" / "eval"
 # README's examples write to out/) must not change what these tests compare. The M7 test-split runs
 # join once they are committed (scripts/run_llm_suite.sh writes exactly these folders); sorted by name,
 # the order `medigraph eval report --readme README.md` uses.
-LLM_RUNS = ("longctx-v1", "nl2cypher-v1", "rag-v1")
+# Suite v2 (the note questions) has the two oracle runs; its LLM runs join the same way once committed.
+LLM_RUNS = ("longctx-v1", "nl2cypher-v1", "rag-v1", "longctx-v2", "nl2cypher-v2", "rag-v2")
 _LLM_COMMITTED = [n for n in LLM_RUNS if committed_file(ROOT / "results" / n / "metrics.json")]
-COMMITTED_RUNS = tuple(sorted(["oracle-cypher-v1", "oracle-python-v1", *_LLM_COMMITTED]))
+ORACLE_RUNS = ("oracle-cypher-v1", "oracle-python-v1", "oracle-cypher-v2", "oracle-python-v2")
+COMMITTED_RUNS = tuple(sorted([*ORACLE_RUNS, *_LLM_COMMITTED]))
 
 
 @pytest.fixture
@@ -52,12 +54,14 @@ def test_committed_metrics_and_table_rescore_identically(runs, tmp_path) -> None
             )
 
 
-def test_results_are_labelled_and_name_the_graph(runs, cohort) -> None:
-    sha = cohort.graph.content_sha256()
+def test_results_are_labelled_and_name_the_graph(runs, cohort, cohort_notes) -> None:
+    """Suite v1 runs name the cohort graph; suite v2 runs the graph built with the injected notes."""
+    shas = {"v1": cohort.graph.content_sha256(), "v2": cohort_notes.graph.content_sha256()}
     for run in runs:
+        suite = json.loads((ROOT / run / "config.json").read_text(encoding="utf-8"))["suite"]
         for name in ("config.json", "metrics.json"):
             d = json.loads((ROOT / run / name).read_text(encoding="utf-8"))
-            assert d["data_label"] == "synthetic" and d["graph_sha256"] == sha, (run, name)
+            assert d["data_label"] == "synthetic" and d["graph_sha256"] == shas[suite], (run, name)
         m = json.loads((ROOT / run / "metrics.json").read_text(encoding="utf-8"))
         if m["system_kind"] == "oracle":
             assert m["note"] == "graph construction check, not question answering"

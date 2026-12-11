@@ -57,6 +57,11 @@ must name its own `--seeds`, and a `--cohort` that is not one folder needs `--ou
 - Around the facts: a fixed header line ("SYNTHETIC NOTE: made-up test text ...") and filler sentences
   from a fixed list. A test checks that the header, the filler and the frames give zero lexicon hits.
 - The result: 75 notes for 25 patients, 179 facts: 52 display, 68 synonym and 59 held-out forms.
+- Suite v2 (M6b) uses neither T05 nor T10 in the end: on these notes both failed the selection rules,
+  partly because of the design above. For T05, most reason-encounter note sets hold no denied fact: on
+  35 of the 58 T05 candidates they hold none, so ignoring negation gives the gold answer (the other 23
+  do hold one). Its 10 questions come from the note reserve R7
+  ([questions.md](questions.md#suite-v2-the-note-questions)).
 
 ## Extractor
 

@@ -11,7 +11,12 @@ for. M7 registered ``nl2cypher`` (kind ``system``), and ``rag`` and ``longctx`` 
 A system may also offer ``describe()`` (recorded in ``config.json`` as ``system_config`` and compared
 on ``--resume``), ``row_fields()`` (merged into every prediction row: model digest, graph sha256, lock
 hashes) and ``order_by_patient`` (questions are then answered grouped by patient, so a prompt prefix
-can be reused). Synthetic data only.
+can be reused).
+
+The runner sets ``RunContext.notes_required`` when the suite's questions need the injected notes
+(suite v2). A graph without injected notes then raises (``graph()``), and so do the Cypher oracle on a
+database without them and a baseline whose rendered records hold no injected note, because every
+answer would be empty. Synthetic data only.
 """
 
 from __future__ import annotations
@@ -23,6 +28,15 @@ from pathlib import Path
 from typing import Any
 
 ORACLE_NOTE = "graph construction check, not question answering"
+INJECTED_TAG = "https://github.com/supermax01/medigraph/synthetic|injected-note-fact"
+NOTES_HINT = (
+    "build the graph with the injected notes (`medigraph build data/cohort data/cohort/notes -o "
+    "out/cohort_notes.json`) and pass it with --graph, or give --cohort data/cohort data/cohort/notes"
+)
+
+
+class NotesMissing(ValueError):
+    """Note questions (suite v2) asked of a graph, database or record without the injected notes."""
 
 
 @dataclass(frozen=True)
@@ -99,6 +113,7 @@ class RunContext:
     neo4j_password_env: str = "MEDIGRAPH_NEO4J_PASSWORD"
     options: dict[str, Any] = field(default_factory=dict)
     run_dir: Path | None = None  # the results folder of the run (set by the runner; LLM caches go there)
+    notes_required: bool = False  # set by the runner when the questions need the injected notes (v2)
     _graph: Any = None
 
     def graph(self) -> Any:
@@ -112,6 +127,9 @@ class RunContext:
                 from ..cli import build
 
                 self._graph = build(self.cohort).graph
+        if self.notes_required and not has_injected_notes(self._graph):
+            where = self.graph_path or " ".join(map(str, self.cohort))
+            raise NotesMissing(f"these questions need the injected notes, but {where} has none: {NOTES_HINT}")
         return self._graph
 
     def neo4j_driver(self) -> Any:
@@ -125,3 +143,8 @@ class RunContext:
         driver = neo4j_io.connect(settings)
         driver.verify_connectivity()
         return driver
+
+
+def has_injected_notes(g: Any) -> bool:
+    """Whether the graph holds a Note tagged ``injected-note-fact`` (what the note questions read)."""
+    return any(INJECTED_TAG in (n.props.get("tags") or ()) for n in g.nodes_by_label("Note"))

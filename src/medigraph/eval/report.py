@@ -2,7 +2,10 @@
 
 ``report --readme README.md`` replaces everything between ``<!-- results:start -->`` and
 ``<!-- results:end -->`` with :func:`block`; a test checks that the README holds exactly that text, so
-the README numbers cannot drift from the committed results. Synthetic data only.
+the README numbers cannot drift from the committed results. When the runs cover both suites, the block
+also compares each system on the structured questions (v1) and the note questions (v2), pools the two,
+and states the plan's combined discriminative floor (at least 62 over v1 and v2) as met or not met.
+Synthetic data only.
 """
 
 from __future__ import annotations
@@ -13,9 +16,20 @@ from pathlib import Path
 from typing import Any
 
 from . import stats
-from .runner import fmt, fmt_ci, hallucination_verdict, model_note, partial_label
+from .runner import (
+    below_one,
+    fmt,
+    fmt_ci,
+    gold_from,
+    hallucination_verdict,
+    model_note,
+    note_suite,
+    partial_label,
+)
 
 START, END = "<!-- results:start -->", "<!-- results:end -->"
+COMBINED_DISCRIMINATIVE_FLOOR = 62  # docs/IMPLEMENTATION.md 4.4: >= 50 in v1, >= 62 with v2 (a floor)
+SUITE_NAMES = {"v1": "structured", "v2": "notes"}
 
 
 def find_runs(results: Path = Path("results")) -> list[Path]:
@@ -77,20 +91,21 @@ def table(runs: list[Path]) -> str:
         disc = [q for q in common if fa[q]["discriminative"]]
         d = stats.paired_cluster_bootstrap([(fa[q]["patient"], fa[q]["f1"], fb[q]["f1"]) for q in disc])
         if d is not None:
-            pairs.append((ma["system"], mb["system"], d))
+            pairs.append((ma["system"], mb["system"], f"{ma['suite']} ({ma['split']})", d))
+    pairs.sort(key=lambda x: (x[2], x[0], x[1]))
     if pairs:
         lines += [
             "",
             f"Paired differences in macro F1 on discriminative questions (cluster bootstrap by patient, "
             f"{stats.RESAMPLES:,} resamples, seed {stats.SEED}):",
             "",
-            "| a minus b | mean difference | 95% CI | questions (patients) |",
-            "|---|---|---|---|",
+            "| a minus b | suite (split) | mean difference | 95% CI | questions (patients) |",
+            "|---|---|---|---|---|",
         ]
         lines += [
-            f"| {a} minus {b} | {d['mean_difference']:.3f} | {fmt_ci(d['ci95_cluster'])} "
+            f"| {a} minus {b} | {suite} | {d['mean_difference']:.3f} | {fmt_ci(d['ci95_cluster'])} "
             f"| {d['n']} ({d['clusters']}) |"
-            for a, b, d in pairs
+            for a, b, suite, d in pairs
         ]
     return "\n".join(lines)
 
@@ -158,22 +173,110 @@ def llm_tables(runs: list[Path]) -> list[str]:
     return out
 
 
+def suites_table(runs: list[Path]) -> list[str]:
+    """Structured (v1) against notes (v2) per system, both pooled, and the combined floor (test split)."""
+    ms = [_load(r) for r in runs]
+    test = [m for m in ms if m["split"] == "test"]
+    suites = sorted({m["suite"] for m in test})
+    if len(suites) < 2:
+        return []
+    by = {(m["system"], m["suite"]): m for m in test}
+    disc_n = {m["suite"]: m["n"]["discriminative"] for m in test}
+    names = [f"{s}, {SUITE_NAMES.get(s, s)}" for s in suites]
+    out = [
+        "",
+        "Structured (v1) against notes (v2), test split: macro F1 on discriminative questions, with n. "
+        '"Both" pools the discriminative questions of both suites for systems that ran both (95% CI, '
+        "cluster bootstrap by patient). On v2 the oracles can only return what the note extractor found.",
+        "",
+        "| system | " + " | ".join(names) + " | both (95% CI) |",
+        "|---|" + "---|" * len(names) + "---|",
+    ]
+    for system in sorted({m["system"] for m in test}):
+        cells, rows = [], []
+        for suite in suites:
+            m = by.get((system, suite))
+            h = m["headline_macro_f1_discriminative"] if m else None
+            cells.append(f"{fmt(h['value'])} ({h['n']})" if h else "not run")
+            rows.append([r for r in m["per_question"] if r["discriminative"]] if m else None)
+        if all(r is not None for r in rows):
+            pooled = stats.summary([r for rs in rows if rs for r in rs])
+            both = f"{fmt(pooled['value'])} ({fmt_ci(pooled['ci95_cluster'])}), n {pooled['n']}"
+        else:
+            both = "not run on both"
+        out.append(f"| {system} | " + " | ".join(cells) + f" | {both} |")
+    total = sum(disc_n.values())
+    met = "met" if total >= COMBINED_DISCRIMINATIVE_FLOOR else "not met"
+    parts = " + ".join(f"{disc_n[s]} ({s})" for s in suites)
+    out += [
+        "",
+        f"Discriminative test questions over the suites: {parts} = {total}; the plan's floor for v1 and v2 "
+        f"together is at least {COMBINED_DISCRIMINATIVE_FLOOR}: {met}.",
+    ]
+    return out
+
+
+def oracle_header(ms: list[dict[str, Any]]) -> str:
+    """What the oracle rows show, suite by suite, true for the scores in the block.
+
+    "The same answers as gold" is said only for a suite where every oracle run is exact on every
+    question. On a note suite gold comes from the injector's seeds plus the raw FHIR, and the oracles can
+    only return what the note extractor found, so the sentence says that and lists the questions below
+    F1 1.0.
+    """
+    by_suite: dict[str, list[dict[str, Any]]] = {}
+    for m in ms:
+        if m["system_kind"] == "oracle":
+            by_suite.setdefault(m["suite"], []).append(m)
+    parts = ["Oracle rows are a graph construction check, not question answering."]
+    for suite, group in sorted(by_suite.items()):
+        exact = all(m["exact_match_rate"] == 1.0 for m in group)
+        misses = ", ".join(sorted({q for m in group for q in below_one(m)}))
+        if note_suite(suite):
+            parts.append(
+                f"On suite {suite} gold comes from {gold_from(suite)} (separate code by the same author, "
+                "which never runs the note extractor), and the oracles can only return what the extractor "
+                "found, which misses facts written in held-out forms by design (D17)"
+                + (
+                    "; here they give the same answers as gold on every question."
+                    if exact
+                    else f": they do not give gold's answer on every question (below F1 1.0: {misses}; "
+                    "docs/eval-disagreements.md explains each miss)."
+                )
+            )
+        elif exact:
+            parts.append(
+                f"On suite {suite} they show that the graph, queried in Python or with Cypher, gives the "
+                "same answers as gold computed from the raw FHIR by separate code (same author, same spec, "
+                "same session)."
+            )
+        else:
+            parts.append(
+                f"On suite {suite} the graph does not give gold's answer (gold computed from the raw FHIR by "
+                f"separate code by the same author) on every question (below F1 1.0: {misses})."
+            )
+    return " ".join(parts)
+
+
 def block(runs: list[Path]) -> str:
     """The README results block, markers included."""
-    kinds = {_load(r)["system_kind"] for r in runs}
+    ms = [_load(r) for r in runs]
+    notes = sorted({m["suite"] for m in ms if note_suite(m["suite"])})
     lines = [
         START,
         "<!-- generated by `medigraph eval report --readme README.md`; do not edit by hand -->",
         "",
-        "All data is synthetic (Synthea); nothing here is clinically validated.",
+        (
+            "All data is synthetic (Synthea, plus notes medigraph wrote itself for suite "
+            f"{', '.join(notes)}); nothing here is clinically validated."
+            if notes
+            else "All data is synthetic (Synthea); nothing here is clinically validated."
+        ),
     ]
-    if "oracle" in kinds:
-        lines.append(
-            "Oracle rows are a graph construction check, not question answering: they show that the graph, "
-            "queried in Python or with Cypher, gives the same answers as gold computed from the raw FHIR by "
-            "separate code (same author, same spec, same session)."
-        )
+    if any(m["system_kind"] == "oracle" for m in ms):
+        lines.append(oracle_header(ms))
     lines += ["", table(runs) if runs else "No question-suite results yet."]
+    lines += suites_table(runs)
     lines += llm_tables(runs)
     refs = [_load(r).get("shortcut_reference") for r in runs]
     if any(refs):

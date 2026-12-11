@@ -1,6 +1,7 @@
 """medigraph.cypher_check against the schema of the committed synthetic cohort: every canonical query is
 ok, 25 crafted bad queries are flagged, literals are not read as names, and map literals and aliases
-are skipped and counted rather than misread. No Neo4j needed."""
+are skipped and counted rather than misread. The note templates (suite v2) are checked against the
+schema of the graph built with the injected notes, the graph they run on. No Neo4j needed."""
 
 from __future__ import annotations
 
@@ -8,7 +9,10 @@ import pytest
 
 from medigraph.cypher.templates import TEMPLATES
 from medigraph.cypher_check import Schema, check, describe, strip_literals
+from medigraph.gold.templates import TEMPLATES as GOLD_TEMPLATES
 from medigraph.neo4j_io import schema_from_graph
+
+NOTE_TIDS = frozenset(t for t, x in GOLD_TEMPLATES.items() if x.needs_notes)  # run on the notes graph
 
 P = "MATCH (p:Patient {id: $patient})"
 ANSWER = (
@@ -82,11 +86,27 @@ def test_bad_set_has_25_queries() -> None:
     assert len(BAD) == 25
 
 
+@pytest.fixture(scope="module")
+def notes_schema(cohort_notes) -> Schema:
+    return Schema.from_dict(schema_from_graph(cohort_notes.graph))
+
+
 @pytest.mark.parametrize("tid", sorted(TEMPLATES))
-def test_every_canonical_query_is_ok(schema, tid) -> None:
-    r = check(TEMPLATES[tid].cypher, schema)
+def test_every_canonical_query_is_ok(request, schema, tid) -> None:
+    s = request.getfixturevalue("notes_schema") if tid in NOTE_TIDS else schema
+    r = check(TEMPLATES[tid].cypher, s)
     assert r.verdict == "ok", (tid, r.unknown)
     assert not r.strict_unknown, (tid, r.strict_unknown)
+
+
+def test_note_templates_need_the_notes_graph(schema) -> None:
+    """On the plain cohort graph (no injected notes) Mention, MENTIONED_IN and REFERS_TO do not exist."""
+    assert sorted(NOTE_TIDS) == ["R7", "R8", "T05", "T10"]
+    for tid in sorted(NOTE_TIDS):
+        r = check(TEMPLATES[tid].cypher, schema)
+        assert r.verdict == "hallucinated" and {"label Mention", "type REFERS_TO"} <= {
+            f"{u['kind']} {u['name']}" for u in r.unknown
+        }, (tid, r.unknown)
 
 
 @pytest.mark.parametrize(("q", "verdict", "names"), BAD, ids=[f"bad{i:02d}" for i in range(len(BAD))])

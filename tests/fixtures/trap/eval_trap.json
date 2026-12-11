@@ -735,6 +735,55 @@
    }
   },
   {
+   "fullUrl": "urn:uuid:00000000-0000-4000-a000-000000000092",
+   "resource": {
+    "content": [
+     {
+      "attachment": {
+       "contentType": "text/plain",
+       "data": "RGVuaWVzIGZhdGlndWUuCg=="
+      }
+     }
+    ],
+    "context": {
+     "encounter": [
+      {
+       "reference": "urn:uuid:00000000-0000-4000-a000-000000000011"
+      }
+     ],
+     "period": {
+      "start": "2020-01-10T09:00:00-05:00"
+     }
+    },
+    "date": "2020-01-10T09:00:00-05:00",
+    "description": "SYNTHETIC injected note-only fact (medigraph)",
+    "id": "00000000-0000-4000-a000-000000000092",
+    "meta": {
+     "lastUpdated": "2026-01-01T00:00:00Z",
+     "tag": [
+      {
+       "code": "injected-note-fact",
+       "system": "https://github.com/supermax01/medigraph/synthetic"
+      }
+     ]
+    },
+    "resourceType": "DocumentReference",
+    "status": "current",
+    "subject": {
+     "reference": "urn:uuid:00000000-0000-4000-a000-000000000001"
+    },
+    "type": {
+     "coding": [
+      {
+       "code": "70006-2",
+       "display": "Medication management note",
+       "system": "http://loinc.org"
+      }
+     ]
+    }
+   }
+  },
+  {
    "fullUrl": "urn:uuid:00000000-0000-4000-a000-000000000070",
    "resource": {
     "authoredOn": "2020-03-01T10:00:00+00:00",
@@ -1040,7 +1089,56 @@
      }
     },
     "date": "2020-03-01T10:00:00+00:00",
+    "description": "SYNTHETIC injected note-only fact (medigraph)",
     "id": "00000000-0000-4000-a000-000000000090",
+    "meta": {
+     "lastUpdated": "2026-01-01T00:00:00Z",
+     "tag": [
+      {
+       "code": "injected-note-fact",
+       "system": "https://github.com/supermax01/medigraph/synthetic"
+      }
+     ]
+    },
+    "resourceType": "DocumentReference",
+    "status": "current",
+    "subject": {
+     "reference": "urn:uuid:00000000-0000-4000-a000-000000000001"
+    },
+    "type": {
+     "coding": [
+      {
+       "code": "70006-2",
+       "display": "Medication management note",
+       "system": "http://loinc.org"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "fullUrl": "urn:uuid:00000000-0000-4000-a000-000000000093",
+   "resource": {
+    "content": [
+     {
+      "attachment": {
+       "contentType": "text/plain",
+       "data": "UmVwb3J0cyBuYXVzZWEuCg=="
+      }
+     }
+    ],
+    "context": {
+     "encounter": [
+      {
+       "reference": "urn:uuid:00000000-0000-4000-a000-000000000012"
+      }
+     ],
+     "period": {
+      "start": "2020-03-01T10:00:00+00:00"
+     }
+    },
+    "date": "2020-03-01T10:00:00+00:00",
+    "id": "00000000-0000-4000-a000-000000000093",
     "meta": {
      "lastUpdated": "2026-01-01T00:00:00Z"
     },
@@ -1061,6 +1159,55 @@
       "text": "History and physical note"
      }
     ]
+   }
+  },
+  {
+   "fullUrl": "urn:uuid:00000000-0000-4000-a000-000000000094",
+   "resource": {
+    "content": [
+     {
+      "attachment": {
+       "contentType": "text/plain",
+       "data": "RGVuaWVzIG5hdXNpYS4K"
+      }
+     }
+    ],
+    "context": {
+     "encounter": [
+      {
+       "reference": "urn:uuid:00000000-0000-4000-a000-000000000012"
+      }
+     ],
+     "period": {
+      "start": "2020-03-01T10:00:00+00:00"
+     }
+    },
+    "date": "2020-03-01T10:00:00+00:00",
+    "description": "SYNTHETIC injected note-only fact (medigraph)",
+    "id": "00000000-0000-4000-a000-000000000094",
+    "meta": {
+     "lastUpdated": "2026-01-01T00:00:00Z",
+     "tag": [
+      {
+       "code": "injected-note-fact",
+       "system": "https://github.com/supermax01/medigraph/synthetic"
+      }
+     ]
+    },
+    "resourceType": "DocumentReference",
+    "status": "current",
+    "subject": {
+     "reference": "urn:uuid:00000000-0000-4000-a000-000000000001"
+    },
+    "type": {
+     "coding": [
+      {
+       "code": "70006-2",
+       "display": "Medication management note",
+       "system": "http://loinc.org"
+      }
+     ]
+    }
    }
   },
   {
@@ -1605,6 +1752,55 @@
      "system": "http://unitsofmeasure.org",
      "unit": "mg/dL",
      "value": 1.1
+    }
+   }
+  },
+  {
+   "fullUrl": "urn:uuid:00000000-0000-4000-a000-000000000091",
+   "resource": {
+    "content": [
+     {
+      "attachment": {
+       "contentType": "text/plain",
+       "data": "UmVwb3J0cyBoZWFkYWNoZS4KTm8gY291Z2guCg=="
+      }
+     }
+    ],
+    "context": {
+     "encounter": [
+      {
+       "reference": "urn:uuid:00000000-0000-4000-a000-000000000015"
+      }
+     ],
+     "period": {
+      "start": "2020-09-01T08:00:00+05:00"
+     }
+    },
+    "date": "2020-09-01T08:00:00+05:00",
+    "description": "SYNTHETIC injected note-only fact (medigraph)",
+    "id": "00000000-0000-4000-a000-000000000091",
+    "meta": {
+     "lastUpdated": "2026-01-01T00:00:00Z",
+     "tag": [
+      {
+       "code": "injected-note-fact",
+       "system": "https://github.com/supermax01/medigraph/synthetic"
+      }
+     ]
+    },
+    "resourceType": "DocumentReference",
+    "status": "current",
+    "subject": {
+     "reference": "urn:uuid:00000000-0000-4000-a000-000000000001"
+    },
+    "type": {
+     "coding": [
+      {
+       "code": "70006-2",
+       "display": "Medication management note",
+       "system": "http://loinc.org"
+      }
+     ]
     }
    }
   },

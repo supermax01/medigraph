@@ -1,8 +1,10 @@
-# Question suite v1: templates, steps and selection
+# Question suites v1 and v2: templates, steps and selection
 
 Suite v1 is the structured part of the multi-hop evaluation (M6a in
-[IMPLEMENTATION.md](IMPLEMENTATION.md), decisions D9 to D26). **All data is synthetic** (the 25-patient
-Synthea cohort in [`data/cohort/`](../data/cohort/README.md)); nothing here is clinically validated.
+[IMPLEMENTATION.md](IMPLEMENTATION.md), decisions D9 to D26); suite v2 asks about medigraph's injected
+note facts (M6b, [below](#suite-v2-the-note-questions)). **All data is synthetic** (the 25-patient
+Synthea cohort in [`data/cohort/`](../data/cohort/README.md), plus notes medigraph wrote itself);
+nothing here is clinically validated.
 
 - **58 test questions** from 6 templates, **all 58 discriminative**, over 16 of the 25 patients:
   [`data/eval/questions_v1.jsonl`](../data/eval/questions_v1.jsonl) (no answers) and
@@ -15,7 +17,10 @@ Synthea cohort in [`data/cohort/`](../data/cohort/README.md)); nothing here is c
 - The plan's target was 80 questions from 8 templates. It was **missed**: five of the eight planned
   templates failed the selection rules, and only three reserves passed (see "Selection").
 - 30 dev questions (3 templates) for few-shot examples: `data/eval/dev_*_v1.jsonl`.
-- The note templates T05 and T10 (suite v2) come after M5.
+- Suite v2 (the note questions) has **10 questions, all discriminative**, from one template, R7, a note
+  reserve: both planned note templates, T05 and T10, failed the same selection rules. The plan's target
+  was 20. Over v1 and v2 together, 68 questions are discriminative, above the plan's floor of 62. See
+  [Suite v2](#suite-v2-the-note-questions).
 
 Gold is computed from raw FHIR by `src/medigraph/gold/` (standard library only, never the graph). It is
 separate code, but written by the same author from the same rules in the same session, so its
@@ -258,6 +263,169 @@ is a **graph construction check, not question answering**: it shows that two imp
 author agree (D13), not that either is right. Results and the record of disagreements are in
 [eval-disagreements.md](eval-disagreements.md).
 
+## Suite v2: the note questions
+
+Suite v2 asks about the facts medigraph injected into its own synthetic notes (M5,
+[notes.md](notes.md)): facts that exist only in note text, whose seeds are gold. It was built after M5
+with the rules of suite v1 and frozen by `data/eval/SUITE_v2.lock` before any LLM was asked a v2
+question. Gold comes from the seeds (`data/eval/gold/notes_seeds.jsonl`, checked against the raw note
+bundles, eval-spec N2) plus the raw encounters, conditions and DocumentReferences; it never runs the
+extractor and never reads the graph (a test checks that building v2 loads neither).
+
+- **10 test questions**, all from **R7**, **all 10 discriminative**, over 7 patients:
+  [`data/eval/questions_v2.jsonl`](../data/eval/questions_v2.jsonl) and
+  [`data/eval/gold/gold_answers_v2.jsonl`](../data/eval/gold/gold_answers_v2.jsonl). There are no v2 dev
+  questions: the few-shot examples are suite v1's, frozen in `PROMPTS.lock`.
+- The plan's target was **20 questions from T05 and T10. It was missed**: both failed the 50%
+  discriminative rule (see "Selection, v2"). T05 was replaced by the note reserve R7; T10 was dropped.
+- **v2 has no temporal join**: R7 has 3 traversals and none. T10 and R8, the note templates with one,
+  failed selection.
+- The closest shortcut scores a mean set-F1 of 0.693 on the 10 questions (lowest 0.667, highest 0.800).
+- **Combined floor.** The plan asks for at least 50 discriminative questions in v1 and at least 62 over
+  v1 and v2 together. v1 has 58 and v2 has 10, so **68: met**.
+
+### Rules for the note questions
+
+These add to the common rules above.
+
+- **Medigraph-injected notes** are the `DocumentReference`s tagged `injected-note-fact` (eval-spec N1).
+  In the graph they are the `Note` nodes with that tag in `tags`; Synthea's own notes never count.
+- **"Documented as present"** means a seed with assertion `present` in one of those notes;
+  **"explicitly denied"** means a seed with assertion `negated`. In the graph: the Concept that a
+  `Mention` in such a note `REFERS_TO`, with that edge's `negated` false or true (eval-spec N8 reads
+  negation from that edge). A finding reported in one sentence and denied in another counts as both
+  (the trap fixture has one; in the cohort no concept is seeded twice for one patient, N4).
+- **"Encounters for X"** uses the "for X" rule above on the encounter's `reasonCode` and
+  `reasonReference`. **"Notes written after X was first diagnosed"** compares the note's `date` (S16)
+  with the first diagnosis (S19), strictly.
+- **Answers** are the concepts of the injected facts (`system_uri|code` from the vocabulary, D18): 20
+  symptoms (SNOMED CT findings) and 7 over-the-counter medications (RxNorm). A medication is reported
+  ("Takes X at home.", "Reports using X.") or denied ("Not taking X.", "Denies taking X.") like a
+  finding, and it is an answer the same way, so the questions ask for "findings or medications"; a
+  system that leaves the drugs out misses part of gold. In suite v2, 2 of the 10 questions have a
+  medication in their gold answer: v2-001 (its only item) and v2-006 (one of two). The note text holds
+  no codes, so a system has to map the words to codes (the graph's extractor does this with its
+  lexicon).
+- **What the oracles can see.** The oracles answer from the graph, so on note questions they return
+  only what the dictionary extractor found. A fact written in a held-out form (lay term, abbreviation,
+  misspelling, brand name) has no `Mention` by design (D17), so the oracles miss it and agreement with
+  gold is below 1 for that reason alone (see "Oracles on suite v2").
+
+### Note templates
+
+| id | note question (the patient is given separately) | traversals | temporal joins | steps | in v2 |
+|---|---|---|---|---|---|
+| T05 | Which findings or medications were documented as present in medigraph-injected notes at encounters for "{reason}"? | 3 | 0 | 3 | no: discriminative rate 0.397 |
+| T10 | Which findings or medications were explicitly denied in medigraph-injected notes written after "{condition}" was first diagnosed? | 2 | 1 | 3 | no: discriminative rate 0.133 |
+| R7 | Which findings or medications were explicitly denied in medigraph-injected notes at encounters for "{reason}"? | 3 | 0 | 3 | **yes** (10), replaces T05 |
+| R8 | Which findings or medications were documented as present in medigraph-injected notes written after "{condition}" was first diagnosed? | 2 | 1 | 3 | no: discriminative rate 0.291 |
+
+- **T05.** Encounters whose stated reason is the code (as T01); the injected notes DURING them; their
+  present findings. Shortcuts: every present finding in any of the patient's injected notes
+  (`all_affirmed_findings`, the plan's); every finding in those notes, denied ones included
+  (`ignore_assertion`).
+- **T10.** The first diagnosis of the condition; the injected notes written strictly after it; their
+  denied findings. Shortcuts: every denied finding in any injected note (`all_denied_findings`, the
+  plan's, D26's "drop the time filter"); every finding in those notes, present ones included
+  (`ignore_assertion`).
+- **R7** is T05's anchor with T10's assertion (denied findings at encounters for the reason), with
+  shortcuts `all_denied_findings` and `ignore_assertion`. **R8** is T10's anchor with T05's assertion
+  (present findings in notes written after the first diagnosis), with shortcuts
+  `all_affirmed_findings` (drop the time filter) and `ignore_assertion`.
+
+D26's second kind, "the encounter's time instead of the event's own time", is not declared for T10 or
+R8: the injector dates each note at its encounter's start (N1), so it would equal gold on every
+candidate. T05 and R7 have no time filter.
+
+### Selection, v2
+
+All counts are from raw FHIR plus the seeds only (`data/eval/selection_v2.json`). The rules are suite
+v1's: a candidate has a gold answer of 1 to 15 codes and quotable displays; a template is replaced by
+the next unused reserve that passes when it fails D25, has fewer than 20 candidates or a discriminative
+rate under 50%; `random.Random(1602)`, discriminative candidates first, at most 2 questions per
+(template, patient). The cap of 6 questions per patient is counted **over v1 and v2 together** (three
+patients already had 6 in v1), and no question may share a (patient, parameters) pair with a v1 dev
+question. `max_per_patient_with_v1` in the selection file is the largest v1-plus-v2 count among the
+patients v2 chose (patients only in v1 are left out, so it shows whether v2's sampling kept the cap): 6,
+reached by two of the 7 v2 patients.
+
+| v2 template | candidates | patients | discriminative | rate | decision |
+|---|---|---|---|---|---|
+| T05 | 58 | 25 | 23 | 0.397 | replaced by R7 (rate under 0.5) |
+| T10 | 617 | 25 | 82 | 0.133 | dropped: R8, the only reserve left, failed too |
+| R7 | 25 | 16 | 19 | 0.760 | used for T05 |
+| R8 | 656 | 25 | 191 | 0.291 | not used: rate under 0.5 |
+
+How often each shortcut gives exactly the gold answer (`shortcut_equals_gold` in the selection file):
+
+| v2 template | first shortcut | second shortcut |
+|---|---|---|
+| T05 | `all_affirmed_findings`: 0 of 58 | `ignore_assertion`: 35 of 58 |
+| T10 | `all_denied_findings`: 535 of 617 | `ignore_assertion`: 7 of 617 |
+| R7 | `all_denied_findings`: 6 of 25 | `ignore_assertion`: 2 of 25 |
+| R8 | `all_affirmed_findings`: 429 of 656 | `ignore_assertion`: 46 of 656 |
+
+Why the planned templates fail on these notes, which medigraph wrote itself:
+
+- **T05:** the injector gives every reason-encounter note one present fact and negates each other fact
+  with probability 0.3 (N4), so most of those notes hold no denied fact, and ignoring negation gives the
+  gold answer on 35 of 58 candidates. Those questions do not test negation. With the plan's shortcut
+  alone T05 would have passed (it never gives the gold answer); the decision rests on the second
+  shortcut, which was declared before any count was computed.
+- **T10:** most conditions are first diagnosed before all three of the patient's notes, so dropping the
+  time filter gives the gold answer on 535 of 617 candidates (the same failure as T03 and T08 in v1).
+
+**Deviations from the plan, in the order they happened:**
+
+1. Each note template got a second, template-specific shortcut, `ignore_assertion`, so that it has two
+   like every v1 template (the plan's table lists one per note template). It was chosen because
+   negation is the one thing note questions add, and declared before any v2 count was computed.
+2. T05 and T10 failed, and the plan names no note reserves. Following suite v1's precedent (R4 to R6,
+   written when the plan's reserves ran out), two note reserves were written **after** T05 and T10
+   failed and **before** their own counts were computed: the other two cells of T05's and T10's
+   anchor-by-assertion grid, with the same kinds of shortcut. Their outcome was predictable from the
+   injector's design, and a reader should know that: every note the injector placed at a reason
+   encounter holds a present fact, so ignoring negation rarely gives R7's gold answer (2 of 25
+   candidates), and dropping the time filter was bound to fail R8 for the same reason as T10 (it gives
+   R8's gold answer on 429 of 656). R7 passed and replaced T05; R8 failed, so T10 was dropped.
+3. Suite v2 has 10 questions from one template instead of 20 from two.
+
+The step parser (`medigraph.eval.multihop`) had a bug that the note Cypher exposed: it removed `//`
+comments before string literals, so the `https://` in the injected-note tag cut off the rest of the
+line. It now reads strings and comments in one pass; no v1 count changed
+(`tests/test_suite_v2.py::test_step_parser_keeps_a_double_slash_inside_a_string`).
+
+### How close the shortcuts come, v2
+
+| v2 template | questions | mean best-shortcut F1 | lowest | highest | questions at 0.75 or above |
+|---|---|---|---|---|---|
+| R7 | 10 | 0.693 | 0.667 | 0.800 | 2 |
+
+### Oracles on suite v2
+
+On the graph built with the injected notes (`medigraph build data/cohort data/cohort/notes`,
+`graph_sha256` `922512214d81…`), the Python oracle and the canonical Cypher give the same answer on
+all 10 questions, and on every candidate of T05, T10, R7 and R8. Against gold they score macro F1
+0.867, 8 of 10 questions exact: they found 10 of the 12 gold items and named nothing else. The 2
+missed items are facts written in held-out forms ("tummy ache", "whistling breath"), which the
+extractor's lexicon leaves out by design (D17); on every candidate of the four note templates the
+oracles' answer is exactly gold minus such items. This is a check of the graph and its note
+extraction on templated synthetic text, not question answering. Details and the first comparison are in
+[eval-disagreements.md](eval-disagreements.md).
+
+### What the frozen prompts mean for v2
+
+`PROMPTS.lock` was frozen for suite v1 and was not changed for v2. Two of its instructions do not fit
+note questions, which matters when the LLM systems run v2:
+
+- the NL→Cypher prompt tells the model to end every query with the answer record's
+  `CODED_AS {primary: true}` concept, but a note finding is a `Mention` whose concept is reached by
+  `REFERS_TO` (the schema block, built from the graph, does list `Mention`, `MENTIONED_IN` and
+  `REFERS_TO`);
+- the baselines' prompt asks for codes "written exactly as they appear in the record", but injected note
+  text holds no codes, so the RAG and long-context baselines can answer a v2 question only with codes
+  they recall.
+
 ## Files, lock and regeneration
 
 ```bash
@@ -266,7 +434,27 @@ uv run medigraph eval run --system oracle-python --graph out/cohort.json --out r
 uv run medigraph eval run --system oracle-cypher --out results/oracle-cypher-v1   # after neo4j load
 uv run medigraph eval report --readme README.md
 uv run medigraph eval explain v1-001
+
+# suite v2 (the note questions): notes and seeds are found next to the cohort folder
+uv run medigraph gold --cohort data/cohort --out data/eval --suite v2
+uv run medigraph build data/cohort data/cohort/notes -o out/cohort_notes.json
+uv run medigraph eval run --system oracle-python --suite v2 --graph out/cohort_notes.json \
+  --out results/oracle-python-v2
+uv run medigraph neo4j load out/cohort_notes.json --wipe
+uv run medigraph eval run --system oracle-cypher --suite v2 --out results/oracle-cypher-v2
+uv run medigraph eval explain v2-001 --suite v2
 ```
+
+`medigraph eval run --suite v2` builds or renders from `data/cohort data/cohort/notes` unless `--cohort`
+says otherwise, and stops before the first question when its graph, its Neo4j database or its rendered
+records hold no injected note. `scripts/run_llm_suite.sh --suite v2` runs the three LLM systems on v2
+the same way (the notes graph loaded into Neo4j with `--wipe` for NL→Cypher), writing
+`results/<system>-v2/`.
+
+`SUITE_v2.lock` holds the sha256 of each v2 suite file (what `medigraph eval` checks), of the cohort
+manifest, of the seeds file, of the injected-note bundles (canonical JSON) and of `SUITE_v1.lock`, since
+v2 shares the per-patient cap with v1. Building v2 rebuilds v1 in memory and writes no v1 file: every
+v1 file is byte for byte as frozen in M6a.
 
 `SUITE_v1.lock` holds the sha256 of each suite file and of the cohort manifest. It holds no hash of the
 gold code: an edit to `src/medigraph/gold/` that leaves the questions and answers the same (a comment, a

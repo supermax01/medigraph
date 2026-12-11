@@ -117,7 +117,16 @@ reading the converter and, where this plan was silent, mostly follows the conver
   by S10 on both sides. A review then found two oracle-side gaps that the cohort does not exercise
   (matching parameters on any coding instead of the primary coding; reading only the first category
   coding and any value type); both are fixed, with trap cases for each (see
-  [eval-disagreements.md](eval-disagreements.md)). M6b, the 20 note questions, is not built yet.)*
+  [eval-disagreements.md](eval-disagreements.md)). M6b, the note questions: suite v2 is frozen with 10
+  questions, all discriminative, about medigraph's own injected synthetic note facts, gold from the note
+  seeds plus raw FHIR. The target was 20 questions from T05 and T10, and it was missed: both failed the
+  50% discriminative rule (ignoring negation gives the gold answer for most T05 candidates, dropping the
+  time filter for most T10 candidates), so T05 was replaced by a note reserve written after they failed (R7, denied
+  findings at encounters for a reason) and T10 was dropped; v2 has no temporal join. Over v1 and v2, 68
+  questions are discriminative, above the floor of 62. On the graph built with the notes, the Python and
+  Cypher oracles agree with each other on every v2 question and every note-template candidate, and
+  score F1 0.867 against gold: they miss exactly the 2 of 12 gold items written in held-out forms, by
+  design (a graph construction check, not question answering). See [questions.md](questions.md).)*
 - **M7, NL → Cypher:** LLM translator, schema checker, hallucination metric, the RAG and long-context baselines.
   *(done for suite v1, one run of one local 4-bit model (`qwen3:30b-a3b-instruct-2507-q4_K_M`) with frozen
   prompts: NL→Cypher macro F1 0.170, target ≥ 0.75 not met; hallucination rate 0.000, target met, but most

@@ -3,7 +3,9 @@
 **Synthetic: computed from the made-up Synthea cohort in [`../../cohort/`](../../cohort/README.md); not
 real people, not clinically validated.**
 
-`gold_answers_v1.jsonl` has one row per question in `../questions_v1.jsonl`:
+`gold_answers_v1.jsonl` has one row per question in `../questions_v1.jsonl`, and
+`gold_answers_v2.jsonl` one per question in `../questions_v2.jsonl` (the note questions, whose
+`evidence` ids are the injected notes holding each fact):
 
 - `gold`: the answer, a set of primary `system_uri|code` strings (D9);
 - `evidence`: for each answer code, the ids of the FHIR resources behind it, for spot checks;

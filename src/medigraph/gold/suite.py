@@ -1,8 +1,9 @@
-"""Suite v1: seeded sampling of structured questions, gold answers, dev questions and the lock.
+"""Suites v1 and v2: seeded sampling of questions, gold answers, dev questions and the locks.
 
-Gold side (D12): raw FHIR only, through ``medigraph.gold.*``. ``build_suite(bundles)`` returns every
-file ``medigraph gold --suite v1`` writes, as Python objects; ``write_suite`` writes them. The rules
-(docs/IMPLEMENTATION.md 4.4, docs/questions.md):
+Gold side (D12): raw FHIR (and, for v2, the note seeds) only, through ``medigraph.gold.*``.
+``build_suite(bundles)`` returns every file ``medigraph gold --suite v1`` writes, as Python objects;
+``build_suite_v2`` does the same for the note questions (see its docstring), and ``write_suite`` writes
+either. The rules (docs/IMPLEMENTATION.md 4.4, docs/questions.md):
 
 * candidates have a gold answer of 1-15 primary codes and no ambiguous display (S22, D10);
 * a planned test template is replaced by the next unused reserve (R1, R2, R3) that passes, when it
@@ -36,13 +37,17 @@ from pathlib import Path
 from typing import Any
 
 from .facts import gold_facts
+from .notes import parse_seeds
 from .raw import RawIndex, as_list
 from .templates import (
     DEV_RESERVES,
     EXTRA_RESERVES,
+    NOTE_RESERVES,
     PLANNED_DEV,
     PLANNED_TEST,
+    PLANNED_TEST_V2,
     RESERVES,
+    STRUCTURED,
     TEMPLATES,
     Answer,
     Params,
@@ -266,71 +271,71 @@ def _pool_stats(p: Pool) -> dict[str, Any]:
     }
 
 
-def select_templates(pools: dict[str, Pool]) -> tuple[list[str], list[str], dict[str, Any]]:
-    """Final test and dev template ids, and the record of every decision."""
+def _choose(
+    pools: dict[str, Pool], planned: Iterable[str], reserves: Iterable[str], problems: Any
+) -> tuple[list[str], dict[str, Any]]:
+    """The final templates: each planned one that passes, else the next unused reserve that passes.
+
+    ``problems(pool)`` lists why a template cannot be used. Every decision is recorded: kept, replaced
+    (with the reasons, the reserves tried and the one chosen, or None), used, unused.
+    """
     decisions: dict[str, Any] = {}
-    final_test: list[str] = []
-    free = [*RESERVES, *EXTRA_RESERVES]
-    for tid in PLANNED_TEST:
-        problems = test_problems(pools[tid])
-        if not problems:
-            final_test.append(tid)
+    final: list[str] = []
+    free = list(reserves)
+    for tid in planned:
+        found = problems(pools[tid])
+        if not found:
+            final.append(tid)
             decisions[tid] = {"status": "kept"}
             continue
         chosen, tried = None, {}
         for r in list(free):
-            r_problems = test_problems(pools[r])
+            r_problems = problems(pools[r])
             if not r_problems:
                 chosen = r
                 free.remove(r)
                 break
             tried[r] = r_problems
-        decisions[tid] = {"status": "replaced", "reasons": problems, "replaced_by": chosen}
+        decisions[tid] = {"status": "replaced", "reasons": found, "replaced_by": chosen}
         if tried:
             decisions[tid]["reserves_skipped"] = tried
         if chosen is not None:
-            final_test.append(chosen)
+            final.append(chosen)
             decisions[chosen] = {"status": "used", "replaces": tid}
     for r in free:
-        decisions[r] = {"status": "unused", "problems": test_problems(pools[r])}
+        decisions[r] = {"status": "unused", "problems": problems(pools[r])}
+    return final, decisions
 
+
+def select_templates(pools: dict[str, Pool]) -> tuple[list[str], list[str], dict[str, Any]]:
+    """Final test and dev template ids, and the record of every decision."""
+    final_test, decisions = _choose(pools, PLANNED_TEST, [*RESERVES, *EXTRA_RESERVES], test_problems)
     tests = [TEMPLATES[t] for t in final_test]
-    final_dev: list[str] = []
-    free_dev = list(DEV_RESERVES)
-    for did in PLANNED_DEV:
-        problems = dev_problems(pools[did], tests)
-        if not problems:
-            final_dev.append(did)
-            decisions[did] = {"status": "kept"}
-            continue
-        chosen, tried = None, {}
-        for r in list(free_dev):
-            r_problems = dev_problems(pools[r], tests)
-            if not r_problems:
-                chosen = r
-                free_dev.remove(r)
-                break
-            tried[r] = r_problems
-        decisions[did] = {"status": "replaced", "reasons": problems, "replaced_by": chosen}
-        if tried:
-            decisions[did]["reserves_skipped"] = tried
-        if chosen is not None:
-            final_dev.append(chosen)
-            decisions[chosen] = {"status": "used", "replaces": did}
-    for r in free_dev:
-        decisions[r] = {"status": "unused", "problems": dev_problems(pools[r], tests)}
-    return final_test, final_dev, decisions
+    final_dev, dev_decisions = _choose(pools, PLANNED_DEV, DEV_RESERVES, lambda p: dev_problems(p, tests))
+    return final_test, final_dev, {**decisions, **dev_decisions}
 
 
 # ---- sampling ------------------------------------------------------------------------------------
-def sample_test(pools: dict[str, Pool], final_test: list[str], rng: random.Random) -> list[Candidate]:
-    """Up to 10 per template under the caps, discriminative first; the most constrained template first."""
-    per_patient: Counter[str] = Counter()
+def sample_test(
+    pools: dict[str, Pool],
+    final_test: list[str],
+    rng: random.Random,
+    *,
+    taken: Counter[str] | None = None,
+    exclude: frozenset[tuple[str, Params]] = frozenset(),
+) -> list[Candidate]:
+    """Up to 10 per template under the caps, discriminative first; the most constrained template first.
+
+    ``taken`` counts questions each patient already has in an earlier suite (suite v2 shares the
+    6-per-patient cap with v1); candidates whose (patient, params) is in ``exclude`` are never picked.
+    """
+    per_patient: Counter[str] = Counter(taken or {})
     chosen: list[Candidate] = []
     order = sorted(final_test, key=lambda t: (pools[t].patients, list(TEMPLATES).index(t)))
     for tid in order:
-        disc = [c for c in pools[tid].candidates if c.discriminative]
-        rest = [c for c in pools[tid].candidates if not c.discriminative]
+        cands = [c for c in pools[tid].candidates if c.key not in exclude]
+        disc = [c for c in cands if c.discriminative]
+        rest = [c for c in cands if not c.discriminative]
         rng.shuffle(disc)
         rng.shuffle(rest)
         per_tp: Counter[str] = Counter()
@@ -465,7 +470,7 @@ def build_suite(bundles: list[dict[str, Any]]) -> dict[str, Any]:
     index = RawIndex(bundles)
     recs = records(bundles, index=index)
     disp = displays(index)
-    pools = {tid: pool(t, recs, disp) for tid, t in TEMPLATES.items()}
+    pools = {tid: pool(t, recs, disp) for tid, t in STRUCTURED.items()}  # the note templates are v2's
     final_test, final_dev, decisions = select_templates(pools)
     rng = random.Random(SEED)
     test = _order(sample_test(pools, final_test, rng))
@@ -505,7 +510,7 @@ def build_suite(bundles: list[dict[str, Any]]) -> dict[str, Any]:
             "dev_per_template": DEV_PER_TEMPLATE,
             "dev_path_run": 3,
         },
-        "templates": {tid: {**_pool_stats(pools[tid]), **decisions.get(tid, {})} for tid in TEMPLATES},
+        "templates": {tid: {**_pool_stats(pools[tid]), **decisions.get(tid, {})} for tid in STRUCTURED},
         "final_test_templates": final_test,
         "final_dev_templates": final_dev,
         "questions": len(questions),
@@ -599,3 +604,203 @@ def write_suite(out_dir: str | Path, texts: dict[str, str]) -> list[Path]:
         path.write_text(text, encoding="utf-8")
         written.append(path)
     return written
+
+
+# ---- suite v2: the note questions (M6b) ----------------------------------------------------------
+SUITE_V2 = "v2"
+QUESTIONS_V2 = f"questions_{SUITE_V2}.jsonl"
+GOLD_V2 = f"gold/gold_answers_{SUITE_V2}.jsonl"
+CODING_MAP_V2 = f"coding_map_{SUITE_V2}.json"
+SELECTION_V2 = f"selection_{SUITE_V2}.json"
+LOCK_V2 = f"SUITE_{SUITE_V2}.lock"
+DATA_FILES_V2 = (QUESTIONS_V2, GOLD_V2, CODING_MAP_V2, SELECTION_V2)
+COMBINED_DISCRIMINATIVE_FLOOR = 62  # the plan: >= 50 discriminative in v1, scaled to >= 62 with v2
+
+
+def _dev_keys(dev_questions: list[dict[str, Any]]) -> frozenset[tuple[str, Params]]:
+    """(patient, params) of each dev question; params as codes or dates, in the template's order."""
+    return frozenset(
+        (q["patient"], tuple(v.get("code") or v.get("date") for v in q["params"].values()))
+        for q in dev_questions
+    )
+
+
+def max_with_earlier(chosen: Counter[str], earlier: Counter[str]) -> int:
+    """The most questions any patient of this suite has over the earlier suite and this one together.
+
+    Only the patients this suite chose count: a patient who is only in the earlier suite says nothing
+    about whether this suite's sampling kept the shared cap (in suite v1, three patients already have
+    6). 0 when this suite chose no question.
+    """
+    return max((chosen[p] + earlier[p] for p in chosen), default=0)
+
+
+def _shortcut_equals_gold(p: Pool) -> dict[str, int]:
+    """Per shortcut, how many of the template's candidates it answers exactly (why a rate is low)."""
+    return {
+        name: sum(1 for c in p.candidates if frozenset(dict(c.shortcuts)[name]) == c.gold)
+        for name, _ in p.template.shortcuts
+    }
+
+
+def build_suite_v2(
+    cohort: list[dict[str, Any]],
+    notes: list[dict[str, Any]],
+    seeds: list[dict[str, Any]],
+    *,
+    v1: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Every suite-v2 file as Python objects (questions, gold, coding map, selection).
+
+    ``cohort`` are the structured bundles (``data/cohort``), ``notes`` the injected-note bundles
+    (``data/cohort/notes``) and ``seeds`` the rows of ``notes_seeds.jsonl``. Gold comes from the seeds,
+    checked against the raw notes, plus the raw encounters, conditions and DocumentReferences
+    (``records(..., seeds=...)``); it never runs the extractor and never reads the graph.
+
+    The rules are suite v1's: candidates with a 1-15 code answer and no ambiguous display; a planned
+    template (T05, T10) is replaced by the next note reserve (R7, R8) that passes when it fails D25,
+    has fewer than 20 candidates or a discriminative rate under 50%; ``Random(1602)``, discriminative
+    candidates first. The caps are shared with suite v1 (``v1``, rebuilt from ``cohort`` when not
+    given): at most 2 questions per (template, patient), at most 6 per patient over v1 and v2
+    together, and no (patient, params) pair of a v1 dev question.
+    """
+    v1 = v1 if v1 is not None else build_suite(cohort)
+    bundles = [*cohort, *notes]
+    index = RawIndex(bundles)
+    recs = records(bundles, index=index, seeds=seeds)
+    disp = displays(index)
+    ids = (*PLANNED_TEST_V2, *NOTE_RESERVES)
+    pools = {tid: pool(TEMPLATES[tid], recs, disp) for tid in ids}
+    final, decisions = _choose(pools, PLANNED_TEST_V2, NOTE_RESERVES, test_problems)
+    taken = Counter(q["patient"] for q in v1[QUESTIONS])
+    rng = random.Random(SEED)
+    test = _order(sample_test(pools, final, rng, taken=taken, exclude=_dev_keys(v1[DEV_QUESTIONS])))
+
+    questions = [_question(f"{SUITE_V2}-{i:03d}", "test", c) for i, c in enumerate(test, 1)]
+    gold = [_gold_row(q["qid"], c) for q, c in zip(questions, test, strict=True)]
+    per_template = Counter(c.template for c in test)
+    disc_template = Counter(c.template for c in test if c.discriminative)
+    per_patient = Counter(c.patient for c in test)
+    v1_disc = sum(r["discriminative"] for r in v1[GOLD])
+    disc = sum(c.discriminative for c in test)
+    evidence = {i for c in test for _, ids_ in c.answer for i in ids_}
+    selection = {
+        "data_label": DATA_LABEL,
+        "suite": SUITE_V2,
+        "seed": SEED,
+        "about": (
+            "How suite v2 (questions about medigraph's injected synthetic note facts) was chosen, from raw "
+            "FHIR plus the note seeds only (D11): per-template feasibility, discriminative counts (gold "
+            "differs from every shortcut, D26), how many candidates each shortcut answers exactly, and "
+            "every replacement with its reason. The plan names no note reserves; R7 and R8 were written "
+            "after T05 and T10 failed, before their own counts were computed (docs/questions.md)."
+        ),
+        "rules": {
+            "answer_size": [ANSWER_MIN, ANSWER_MAX],
+            "min_feasible": MIN_FEASIBLE,
+            "min_discriminative_rate": MIN_DISCRIMINATIVE_RATE,
+            "per_template": PER_TEMPLATE,
+            "per_template_patient": PER_TEMPLATE_PATIENT,
+            "per_patient": PER_PATIENT,
+            "per_patient_counts": "suites v1 and v2 together",
+            "excluded_pairs": "(patient, params) of every suite-v1 dev question",
+            "reserves": list(NOTE_RESERVES),
+            "combined_discriminative_floor": COMBINED_DISCRIMINATIVE_FLOOR,
+        },
+        "inputs": {
+            "note_bundles": len(notes),
+            "injected_notes": sum(len(r.notes) for r in recs.values()),
+            "seeds": len(seeds),
+        },
+        "templates": {
+            tid: {
+                **_pool_stats(pools[tid]),
+                **decisions.get(tid, {}),
+                "shortcut_equals_gold": _shortcut_equals_gold(pools[tid]),
+            }
+            for tid in ids
+        },
+        "final_test_templates": final,
+        "questions": len(questions),
+        "discriminative": disc,
+        "per_template": {t: per_template.get(t, 0) for t in final},
+        "discriminative_per_template": {t: disc_template.get(t, 0) for t in final},
+        "patients": len(per_patient),
+        "max_per_patient": max(per_patient.values(), default=0),
+        "max_per_patient_with_v1": max_with_earlier(per_patient, taken),
+        "best_shortcut_f1": best_shortcut_stats(test, final),
+        "combined_with_v1": {
+            "v1_questions": len(v1[QUESTIONS]),
+            "v1_discriminative": v1_disc,
+            "questions": len(v1[QUESTIONS]) + len(questions),
+            "discriminative": v1_disc + disc,
+            "floor": COMBINED_DISCRIMINATIVE_FLOOR,
+            "met": v1_disc + disc >= COMBINED_DISCRIMINATIVE_FLOOR,
+        },
+    }
+    return {
+        QUESTIONS_V2: questions,
+        GOLD_V2: gold,
+        CODING_MAP_V2: coding_map(bundles, index, evidence=evidence),
+        SELECTION_V2: selection,
+    }
+
+
+def canonical_sha256(bundles: list[dict[str, Any]]) -> str:
+    """sha256 of the bundles' canonical JSON (sorted keys, compact), one per line, in input order (D8)."""
+    text = "".join(
+        json.dumps(b, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n" for b in bundles
+    )
+    return sha256_text(text)
+
+
+def lock_v2(
+    files: dict[str, str],
+    cohort_manifest_sha256: str | None,
+    *,
+    seeds_sha256: str,
+    notes_sha256: str,
+    v1_lock_sha256: str,
+) -> dict[str, Any]:
+    """SUITE_v2.lock: sha256 of every v2 suite file's text, plus what v2 was built from.
+
+    ``files`` is what ``medigraph eval`` checks (it refuses to score when one differs). The other
+    hashes record the inputs: the cohort manifest, the seeds file (gold), the injected-note bundles
+    (canonical JSON) and ``SUITE_v1.lock`` (v2 shares the per-patient cap with v1). Like v1's lock it
+    holds no hash of the gold code.
+    """
+    return {
+        "data_label": DATA_LABEL,
+        "suite": SUITE_V2,
+        "seed": SEED,
+        "files": {name: sha256_text(files[name]) for name in DATA_FILES_V2},
+        "cohort_manifest_sha256": cohort_manifest_sha256,
+        "notes_seeds_sha256": seeds_sha256,
+        "notes_bundles_sha256": notes_sha256,
+        "suite_v1_lock_sha256": v1_lock_sha256,
+    }
+
+
+def suite_texts_v2(
+    cohort: list[dict[str, Any]],
+    notes: list[dict[str, Any]],
+    seeds_text: str,
+    cohort_manifest_sha256: str | None,
+) -> dict[str, str]:
+    """name -> exact file text for every suite-v2 file, the lock included (suite v1 is not written)."""
+    v1 = build_suite(cohort)
+    v1_texts = {name: render(name, content) for name, content in v1.items()}
+    v1_lock = render(LOCK, lock(v1_texts, cohort_manifest_sha256))
+    built = build_suite_v2(cohort, notes, parse_seeds(seeds_text), v1=v1)
+    texts = {name: render(name, content) for name, content in built.items()}
+    texts[LOCK_V2] = render(
+        LOCK_V2,
+        lock_v2(
+            texts,
+            cohort_manifest_sha256,
+            seeds_sha256=sha256_text(seeds_text),
+            notes_sha256=canonical_sha256(notes),
+            v1_lock_sha256=sha256_text(v1_lock),
+        ),
+    )
+    return texts

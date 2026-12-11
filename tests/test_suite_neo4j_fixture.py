@@ -1,8 +1,11 @@
 """-m neo4j: the canonical Cypher of every template on the trap fixture equals the hand-written answers
 of tests/test_gold_fixture.py (two encounters at one start, a timezone pair, partial dates, an
 entered-in-error Condition, a doNotPerform order, a medicationReference, an older duplicate, SNOMED plus
-ICD-10-CM codings, a local category coding before the laboratory one, a valueInteger lab), and on the
-variant whose extra Condition has another Condition's primary coding as its secondary coding.
+ICD-10-CM codings, a local category coding before the laboratory one, a valueInteger lab, injected notes
+with a denied-and-reported finding, a note at exactly a first diagnosis and a held-out form), and on the
+variant whose extra Condition has another Condition's primary coding as its secondary coding. The note
+templates run on the graph ``medigraph build`` makes of the fixture (Mentions included), and also on the
+one built with ``--extract-synthea-notes``, where the untagged note must still be ignored.
 Synthetic data only."""
 
 from __future__ import annotations
@@ -21,7 +24,16 @@ from medigraph.gold.templates import TEMPLATES, records
 from medigraph.graph import Graph
 from medigraph.temporal import add_time_edges
 from tests.fixtures import make_eval_fixture as fx
-from tests.test_gold_fixture import EXPECTED, ORACLE_CASES, PAT, TRAP, VARIANT_EXPECTED, question
+from tests.test_gold_fixture import (
+    NOTE_TEMPLATES,
+    ORACLE_CASES,
+    ORACLE_EXPECTED,
+    PAT,
+    TRAP,
+    VARIANT_EXPECTED,
+    question,
+    trap_graph,
+)
 
 pytestmark = pytest.mark.neo4j
 
@@ -47,8 +59,8 @@ def trap() -> dict:
 
 
 @pytest.fixture(scope="module")
-def trap_graph(trap) -> Graph:
-    return _graph(trap)
+def trap_g() -> Graph:
+    return trap_graph()  # with the Mentions of the injected notes, as `medigraph build` makes it
 
 
 @pytest.fixture(scope="module")
@@ -57,11 +69,22 @@ def variant_graph() -> Graph:
 
 
 @pytest.mark.parametrize(("tid", "params"), ORACLE_CASES, ids=lambda x: str(x))
-def test_cypher_oracle_equals_hand_written(neo4j_driver, trap, trap_graph, tid, params) -> None:
-    oracle = _loaded(neo4j_driver, trap_graph)
+def test_cypher_oracle_equals_hand_written(neo4j_driver, trap, trap_g, tid, params) -> None:
+    oracle = _loaded(neo4j_driver, trap_g)
     cmap = gold_suite.coding_map([trap])["map"]
     ans = oracle.answer(question(tid, params))
-    assert normalize(ans.items, cmap).items == EXPECTED[(tid, params)]
+    assert normalize(ans.items, cmap).items == ORACLE_EXPECTED[(tid, params)]
+
+
+@pytest.mark.parametrize(
+    ("tid", "params"), sorted(k for k in ORACLE_CASES if k[0] in NOTE_TEMPLATES), ids=lambda x: str(x)
+)
+def test_note_cypher_reads_only_injected_notes(neo4j_driver, trap, tid, params) -> None:
+    """With ``--extract-synthea-notes`` the untagged note has a Mention too; the canonical Cypher filters
+    Notes on the injected-note-fact tag, so the answers stay the hand-written ones."""
+    oracle = _loaded(neo4j_driver, trap_graph(extract_synthea_notes=True))
+    ans = oracle.answer(question(tid, params))
+    assert normalize(ans.items, gold_suite.coding_map([trap])["map"]).items == ORACLE_EXPECTED[(tid, params)]
 
 
 @pytest.mark.parametrize(("tid", "params"), sorted(VARIANT_EXPECTED), ids=lambda x: str(x))

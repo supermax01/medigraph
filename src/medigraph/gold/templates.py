@@ -20,8 +20,12 @@ the earliest Condition start (onset, else recordedDate) for that primary code, "
 every encounter at the next distinct start, "for X" matched at code level. Negated and
 entered-in-error records never answer anything. All data this runs on in the repo is synthetic.
 
-The note templates T05 and T10 (suite v2, M6b) are not here yet; they slot in as more entries of
-``TEMPLATES`` with ``needs_notes=True``.
+The note templates T05 and T10 (suite v2, M6b) and the note reserves R7 and R8 are entries of
+``TEMPLATES`` with ``needs_notes=True``; suite v1 uses only the others (``STRUCTURED``). Their gold
+comes from the injector's seeds (``data/eval/gold/notes_seeds.jsonl``, checked against the raw note
+bundles by ``medigraph.gold.notes``) plus the raw encounters, conditions and DocumentReferences:
+``records(bundles, seeds=...)`` attaches each injected note's seeds to the patient's record. It never
+runs the extractor and never reads the graph.
 """
 
 from __future__ import annotations
@@ -34,7 +38,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from .facts import gold_facts
-from .raw import RawIndex, as_list
+from .notes import note_gold
+from .raw import GoldShapeError, RawIndex, as_list
 
 LAB = "laboratory"
 Answer = dict[str, set[str]]  # primary system_uri|code -> ids of the resources behind it
@@ -83,6 +88,16 @@ class Ev:
         return float(v) if isinstance(v, int | float) and not isinstance(v, bool) else None
 
 
+@dataclass(frozen=True)
+class NoteFact:
+    """One injected note fact (a seed, docs/eval-spec.md N2): its concept and assertion."""
+
+    seed_id: str
+    concept: str  # system_uri|code
+    assertion: str  # present | negated
+    bucket: str  # display | synonym | held_out (not used by any answer; kept for reports)
+
+
 @dataclass
 class Record:
     """A patient's non-negated events, plus every event in the cohort for looking up encounters.
@@ -90,6 +105,9 @@ class Record:
     "The patient's encounters" (next encounter, last encounter before a date, typed encounters) are
     the patient's own non-negated Encounters. An event's encounter (via DURING) is used as it is,
     whatever its status (docs/questions.md, "Common rules").
+
+    ``notes`` maps each of the patient's medigraph-injected notes (a ``DocumentReference`` tagged
+    ``injected-note-fact``) to its seeds; it is empty unless ``records`` was given seeds (suite v2).
     """
 
     id: str
@@ -97,6 +115,7 @@ class Record:
     world: dict[str, Ev]  # every in-scope event in the cohort, negated ones included
     results: dict[str, list[str]]  # DiagnosticReport id -> the patient's Observation ids
     names: dict[str, str]  # Organization id -> name (only for the organization template D3)
+    notes: dict[str, list[NoteFact]] = field(default_factory=dict)  # injected note id -> its seeds
     _by_label: dict[str, list[Ev]] = field(default_factory=dict, repr=False)
 
     def of(self, label: str) -> list[Ev]:
@@ -119,8 +138,19 @@ class Record:
         return e.primary if e is not None else None
 
 
-def records(bundles: list[dict[str, Any]], *, index: RawIndex | None = None) -> dict[str, Record]:
-    """Every patient's record, keyed by ``Patient/<id>``."""
+def records(
+    bundles: list[dict[str, Any]],
+    *,
+    index: RawIndex | None = None,
+    seeds: list[dict[str, Any]] | None = None,
+) -> dict[str, Record]:
+    """Every patient's record, keyed by ``Patient/<id>``.
+
+    With ``seeds`` (the rows of ``notes_seeds.jsonl``), every seed is first checked against the raw
+    injected notes in ``bundles`` (``medigraph.gold.notes.note_gold``: the note exists and is tagged,
+    same patient, encounter and date, the span slices to the surface), then attached to its note in
+    the patient's ``Record.notes``. A seed whose note is not one of that patient's records is refused.
+    """
     index = index if index is not None else RawIndex(bundles)
     gold = gold_facts(bundles, index=index)
     world: dict[str, Ev] = {}
@@ -171,6 +201,15 @@ def records(bundles: list[dict[str, Any]], *, index: RawIndex | None = None) -> 
             pid = owner.get(f.src)
             if pid in out and f.src in out[pid].events:
                 out[pid].results[f.dst].append(f.src)
+    if seeds is not None:
+        for s in note_gold(bundles, seeds).seeds:
+            rec = out.get(s["patient"])
+            note = rec.events.get(s["note"]) if rec is not None else None
+            if rec is None or note is None or note.label != "Note":
+                raise GoldShapeError(f"seed {s['seed_id']}: {s['note']} is not a note of {s['patient']}")
+            rec.notes.setdefault(s["note"], []).append(
+                NoteFact(s["seed_id"], s["concept"], s["assertion"], s["bucket"])
+            )
     return out
 
 
@@ -447,6 +486,78 @@ def t04_all_observations(rec: Record, p: Params) -> frozenset[str]:
 
 def t04_report_codes(rec: Record, p: Params) -> frozenset[str]:
     return codes(rec.during(_drug_encounters(rec, p[0]), "DiagnosticReport"))
+
+
+# T05 and T10 (suite v2: injected note facts, docs/eval-spec.md N1-N4) ------------------------------
+def note_findings(rec: Record, notes: Iterable[str], assertion: str | None) -> Answer:
+    """The seed concepts of these injected notes with this assertion (any, for None), with the note ids
+    behind each. A concept seeded twice in one note set (present once, negated once) is an answer of
+    both assertions: "documented as present" means present somewhere, "denied" means denied somewhere."""
+    out: Answer = defaultdict(set)
+    for nid in notes:
+        for f in rec.notes.get(nid, ()):
+            if assertion is None or f.assertion == assertion:
+                out[f.concept].add(nid)
+    return dict(out)
+
+
+def _reason_notes(rec: Record, c: str) -> list[str]:
+    """The patient's injected notes DURING an encounter whose stated reason is ``c`` (S21, as T01)."""
+    encs = set(_t01_encs(rec, c))
+    return [n for n in sorted(rec.notes) if encs & set(rec.events[n].encounters)]
+
+
+def t05_answer(rec: Record, p: Params) -> Answer:
+    return note_findings(rec, _reason_notes(rec, p[0]), "present")
+
+
+def t05_all_affirmed_findings(rec: Record, p: Params) -> frozenset[str]:
+    """The plan's shortcut: every present finding in any of the patient's injected notes."""
+    return frozenset(note_findings(rec, rec.notes, "present"))
+
+
+def t05_ignore_assertion(rec: Record, p: Params) -> frozenset[str]:
+    """Template-specific: every finding in those notes, negated ones included."""
+    return frozenset(note_findings(rec, _reason_notes(rec, p[0]), None))
+
+
+def _notes_after(rec: Record, t0: datetime) -> list[str]:
+    """The patient's injected notes written strictly after ``t0`` (a note's time is its ``date``, S16)."""
+    return [n for n in sorted(rec.notes) if (s := rec.events[n].start) is not None and s > t0]
+
+
+def t10_answer(rec: Record, p: Params) -> Answer:
+    dx = first_dx(rec, p[0])
+    return note_findings(rec, _notes_after(rec, dx[0]), "negated") if dx else {}
+
+
+def t10_all_denied_findings(rec: Record, p: Params) -> frozenset[str]:
+    """The plan's shortcut (D26 "drop the time filter"): every denied finding in any injected note."""
+    return frozenset(note_findings(rec, rec.notes, "negated"))
+
+
+def t10_ignore_assertion(rec: Record, p: Params) -> frozenset[str]:
+    """Template-specific: every finding in the notes written after the first diagnosis, present ones
+    included."""
+    dx = first_dx(rec, p[0])
+    return frozenset(note_findings(rec, _notes_after(rec, dx[0]), None)) if dx else frozenset()
+
+
+# R7 and R8: note reserves, written after T05 and T10 failed the selection rules and before their own
+# counts were computed (docs/questions.md, suite v2). They are the other two cells of T05's and T10's
+# anchor x assertion grid: T05's anchor with T10's assertion (R7), T10's anchor with T05's (R8), with the
+# same two kinds of shortcut.
+def r7_answer(rec: Record, p: Params) -> Answer:
+    return note_findings(rec, _reason_notes(rec, p[0]), "negated")
+
+
+def r7_ignore_assertion(rec: Record, p: Params) -> frozenset[str]:
+    return frozenset(note_findings(rec, _reason_notes(rec, p[0]), None))
+
+
+def r8_answer(rec: Record, p: Params) -> Answer:
+    dx = first_dx(rec, p[0])
+    return note_findings(rec, _notes_after(rec, dx[0]), "present") if dx else {}
 
 
 # T06 ----------------------------------------------------------------------------------------------
@@ -862,6 +973,31 @@ def _templates() -> dict[str, Template]:
             "them; the Observations in those reports' result (RESULT_OF).",
         ),
         Template(
+            "T05",
+            "test",
+            "Which findings or medications were documented as present in medigraph-injected notes at "
+            'encounters for "{reason}"?',
+            (Param("reason", "condition"),),
+            3,
+            0,
+            (
+                hop("e:Encounter", "REASON", "x"),
+                hop("x", "CODED_AS*0..1", "kc:Concept"),
+                hop("n:Note", "DURING", "e:Encounter"),
+                hop("mn:Mention", "MENTIONED_IN", "n:Note"),
+                hop("mn:Mention", "REFERS_TO", "a:Concept"),
+            ),
+            t01_candidates,
+            t05_answer,
+            (
+                ("all_affirmed_findings", t05_all_affirmed_findings),
+                ("ignore_assertion", t05_ignore_assertion),
+            ),
+            "Encounters whose reasonCode (or reasonReference target) has the reason code (S21, as T01); the "
+            "medigraph-injected notes DURING them; the concepts of their seeds with assertion present.",
+            needs_notes=True,
+        ),
+        Template(
             "T06",
             "test",
             'Which vaccines were given at encounters after "{condition}" was first diagnosed?',
@@ -948,6 +1084,29 @@ def _templates() -> dict[str, Template]:
             "Observations with a numeric valueQuantity), the measurements at the last time strictly before "
             "t0 and at the first time strictly after it; the code is an answer when each time has one "
             "distinct value and the later value is higher.",
+        ),
+        Template(
+            "T10",
+            "test",
+            "Which findings or medications were explicitly denied in medigraph-injected notes written "
+            'after "{condition}" was first diagnosed?',
+            (C,),
+            2,
+            1,
+            (
+                hop("c:Condition", "CODED_AS", "kc:Concept"),
+                hop("mn:Mention", "MENTIONED_IN", "n:Note"),
+                hop("mn:Mention", "REFERS_TO", "a:Concept"),
+            ),
+            t06_candidates,
+            t10_answer,
+            (
+                ("all_denied_findings", t10_all_denied_findings),
+                ("ignore_assertion", t10_ignore_assertion),
+            ),
+            "First diagnosis (S19) of the condition; the medigraph-injected notes whose date (S16) is "
+            "strictly after it; the concepts of their seeds with assertion negated.",
+            needs_notes=True,
         ),
         Template(
             "R1",
@@ -1081,6 +1240,54 @@ def _templates() -> dict[str, Template]:
             "MedicationRequests for one of them (S21).",
         ),
         Template(
+            "R7",
+            "reserve",
+            "Which findings or medications were explicitly denied in medigraph-injected notes at "
+            'encounters for "{reason}"?',
+            (Param("reason", "condition"),),
+            3,
+            0,
+            (
+                hop("e:Encounter", "REASON", "x"),
+                hop("x", "CODED_AS*0..1", "kc:Concept"),
+                hop("n:Note", "DURING", "e:Encounter"),
+                hop("mn:Mention", "MENTIONED_IN", "n:Note"),
+                hop("mn:Mention", "REFERS_TO", "a:Concept"),
+            ),
+            t01_candidates,
+            r7_answer,
+            (
+                ("all_denied_findings", t10_all_denied_findings),
+                ("ignore_assertion", r7_ignore_assertion),
+            ),
+            "Encounters whose reasonCode (or reasonReference target) has the reason code (S21, as T01); the "
+            "medigraph-injected notes DURING them; the concepts of their seeds with assertion negated.",
+            needs_notes=True,
+        ),
+        Template(
+            "R8",
+            "reserve",
+            "Which findings or medications were documented as present in medigraph-injected notes written "
+            'after "{condition}" was first diagnosed?',
+            (C,),
+            2,
+            1,
+            (
+                hop("c:Condition", "CODED_AS", "kc:Concept"),
+                hop("mn:Mention", "MENTIONED_IN", "n:Note"),
+                hop("mn:Mention", "REFERS_TO", "a:Concept"),
+            ),
+            t06_candidates,
+            r8_answer,
+            (
+                ("all_affirmed_findings", t05_all_affirmed_findings),
+                ("ignore_assertion", t10_ignore_assertion),
+            ),
+            "First diagnosis (S19) of the condition; the medigraph-injected notes whose date (S16) is "
+            "strictly after it; the concepts of their seeds with assertion present.",
+            needs_notes=True,
+        ),
+        Template(
             "D1",
             "dev",
             "Which medications were prescribed at the last encounter before {date}?",
@@ -1182,7 +1389,10 @@ def _templates() -> dict[str, Template]:
 
 
 TEMPLATES: dict[str, Template] = _templates()
-PLANNED_TEST = ("T01", "T02", "T03", "T04", "T06", "T07", "T08", "T09")  # T05, T10: suite v2 (M6b)
+PLANNED_TEST = ("T01", "T02", "T03", "T04", "T06", "T07", "T08", "T09")  # suite v1 (structured)
+PLANNED_TEST_V2 = ("T05", "T10")  # suite v2 (note facts, M6b)
+NOTE_RESERVES = ("R7", "R8")  # the plan names no note reserves; added when T05 and T10 failed
+STRUCTURED: dict[str, Template] = {k: v for k, v in TEMPLATES.items() if not v.needs_notes}  # suite v1
 RESERVES = ("R1", "R2", "R3")  # the plan's reserves
 EXTRA_RESERVES = ("R4", "R5", "R6")  # added when five planned templates failed (docs/questions.md)
 PLANNED_DEV = ("D1", "D2", "D3")

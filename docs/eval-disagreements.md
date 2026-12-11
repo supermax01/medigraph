@@ -1,4 +1,4 @@
-# Gold vs graph disagreements (M3e, M6a)
+# Gold vs graph disagreements (M3e, M6a, M6b)
 
 Every disagreement between the gold facts (`src/medigraph/gold/`, raw FHIR only) and the graph
 (`src/medigraph/fhir.py`) is logged here and put in one class:
@@ -152,3 +152,61 @@ one results folder; prediction rows had no `data_label`; `SUITE_v1.lock` hashed 
 
 **Spec amendments in M6a:** S10 (Q1) only. S14 now also says that the converter marks the primary
 coding; that describes the system side and changes no rule.
+
+## Question suite v2 (M6b): oracles against gold on the notes graph
+
+Suite v2 asks about medigraph's own injected synthetic note facts ([questions.md](questions.md#suite-v2-the-note-questions)).
+Gold comes from the injector's seeds plus raw FHIR (`src/medigraph/gold/`, never the extractor or the
+graph); the Python oracle and the canonical Cypher answer from the graph built with the injected notes
+(`medigraph build data/cohort data/cohort/notes`, `graph_sha256` `922512214d81…`). So on these questions
+agreement also measures the graph's note extraction: the oracles can return only what the dictionary
+extractor found, and a fact written in a held-out form has no `Mention` by design (D17). It is a graph
+construction check on templated synthetic text, not question answering.
+
+### First comparison, before any reconciliation
+
+Run on 2026-12-11 on suite v2 as frozen (`SUITE_v2.lock`), after the suite was chosen from raw FHIR and
+the seeds only:
+
+| comparison | questions | agreement |
+|---|---|---|
+| oracle-python vs gold, set-F1 | 10 test (R7) | macro F1 0.867; 8 of 10 exact; 10 of the 12 gold items found, and no item outside gold |
+| oracle-cypher vs oracle-python, answer sets | 10 test, and all 1,356 candidates of T05, T10, R7 and R8 | equal on all; the slowest canonical query took 0.005 s (local Neo4j, warm) |
+
+Every miss, with the seed behind it (`data/eval/gold/notes_seeds.jsonl`):
+
+| qid | template | missed gold item | surface in the note | bucket | assertion | sentence frame | why |
+|---|---|---|---|---|---|---|---|
+| v2-003 | R7 | SNOMED 21522001 (abdominal pain) | "tummy ache" | held_out | negated | "No {X}." | missed by design: held-out forms are left out of the extractor's lexicon (D17) |
+| v2-008 | R7 | SNOMED 56018004 (wheezing) | "whistling breath" | held_out | negated | "{X}, but no {Y}." | missed by design, as above; the question's only gold item, so the answer is empty |
+
+By bucket, over the 12 gold items of the 10 questions: display 3 of 3 found, synonym 7 of 7, held-out 0
+of 2. Over every candidate of the four note templates (not only the 10 questions), the oracle's answer is
+exactly gold minus the items whose seeds are all held-out forms
+(`tests/test_suite_v2.py::test_python_oracle_misses_only_held_out_facts_on_every_candidate`), so the
+lexicon's held-out gap is the only difference found between gold and the graph on note questions.
+
+Nothing was changed in response: gold is never edited toward the graph, and the extractor and its
+lexicon were not touched (the held-out gap is the design check of M5).
+
+- Known oracle-python misses on suite v2: v2-003, v2-008.
+
+### Trap fixture, note templates
+
+The trap fixture's note "Patient denies dizziness. Reports dizziness, but no chest pain." is now tagged
+as a medigraph-injected note, with hand-written seeds (`tests/fixtures/make_eval_fixture.py`), next to
+four more notes: one dated exactly at hypertension's first diagnosis, one at a later encounter, one
+whose only fact is written in a held-out form ("nausia"), and an untagged Synthea-like note. "Chest pain"
+is not a fact: no code for it exists in the cohort or in Synthea's module JSON (D18). On the first run,
+gold, the Python oracle and the Cypher oracle matched all 10 hand-written note cases
+(`tests/test_gold_fixture.py`, `tests/test_suite_neo4j_fixture.py`), including the two where the oracles
+are expected to miss the held-out "nausia"; with `--extract-synthea-notes` the untagged note gets a
+Mention and both oracles still ignore it.
+
+### A tooling bug found while adding the note Cypher
+
+The D25 step parser (`src/medigraph/eval/multihop.py`) removed `//` comments before string literals, so
+the `https://` inside the injected-note tag literal cut off the rest of its line and the parser lost the
+note queries' later hops (T05 counted 2 traversals instead of 3). It now reads string literals and
+comments in one pass. No v1 step count changed. This is not a gold-versus-graph disagreement: neither
+gold nor the graph was involved (`tests/test_suite_v2.py::test_step_parser_keeps_a_double_slash_inside_a_string`).

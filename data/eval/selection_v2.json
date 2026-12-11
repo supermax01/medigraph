@@ -1,0 +1,192 @@
+{
+ "about": "How suite v2 (questions about medigraph's injected synthetic note facts) was chosen, from raw FHIR plus the note seeds only (D11): per-template feasibility, discriminative counts (gold differs from every shortcut, D26), how many candidates each shortcut answers exactly, and every replacement with its reason. The plan names no note reserves; R7 and R8 were written after T05 and T10 failed, before their own counts were computed (docs/questions.md).",
+ "best_shortcut_f1": {
+  "about": "Per test question, the highest set-F1 any of its template's shortcut answers scores against the gold answer. Discriminative (D26) only means no shortcut equals gold; these numbers show how close the best shortcut comes. A system that answered every question with its best shortcut would score the overall mean as its macro F1.",
+  "at_or_above_flag": 2,
+  "flag": 0.75,
+  "max": 0.8,
+  "mean": 0.6933,
+  "min": 0.6667,
+  "per_template": {
+   "R7": {
+    "at_or_above_flag": 2,
+    "max": 0.8,
+    "mean": 0.6933,
+    "min": 0.6667,
+    "questions": 10
+   }
+  },
+  "questions": 10
+ },
+ "combined_with_v1": {
+  "discriminative": 68,
+  "floor": 62,
+  "met": true,
+  "questions": 68,
+  "v1_discriminative": 58,
+  "v1_questions": 58
+ },
+ "data_label": "synthetic",
+ "discriminative": 10,
+ "discriminative_per_template": {
+  "R7": 10
+ },
+ "final_test_templates": [
+  "R7"
+ ],
+ "inputs": {
+  "injected_notes": 75,
+  "note_bundles": 25,
+  "seeds": 179
+ },
+ "max_per_patient": 2,
+ "max_per_patient_with_v1": 6,
+ "patients": 7,
+ "per_template": {
+  "R7": 10
+ },
+ "questions": 10,
+ "rules": {
+  "answer_size": [
+   1,
+   15
+  ],
+  "combined_discriminative_floor": 62,
+  "excluded_pairs": "(patient, params) of every suite-v1 dev question",
+  "min_discriminative_rate": 0.5,
+  "min_feasible": 20,
+  "per_patient": 6,
+  "per_patient_counts": "suites v1 and v2 together",
+  "per_template": 10,
+  "per_template_patient": 2,
+  "reserves": [
+   "R7",
+   "R8"
+  ]
+ },
+ "seed": 1602,
+ "suite": "v2",
+ "templates": {
+  "R7": {
+   "answer_size_ok": 25,
+   "candidates": 25,
+   "candidates_all": 264,
+   "discriminative": 19,
+   "discriminative_rate": 0.76,
+   "max_under_caps": 24,
+   "meets_d25": true,
+   "patients": 16,
+   "replaces": "T05",
+   "role": "reserve",
+   "shortcut_equals_gold": {
+    "all_denied_findings": 6,
+    "ignore_assertion": 2
+   },
+   "shortcuts": [
+    "all_denied_findings",
+    "ignore_assertion"
+   ],
+   "status": "used",
+   "steps": {
+    "temporal_joins": 0,
+    "total": 3,
+    "traversals": 3
+   },
+   "wording": "Which findings or medications were explicitly denied in medigraph-injected notes at encounters for \"{reason}\"?"
+  },
+  "R8": {
+   "answer_size_ok": 656,
+   "candidates": 656,
+   "candidates_all": 693,
+   "discriminative": 191,
+   "discriminative_rate": 0.2912,
+   "max_under_caps": 50,
+   "meets_d25": true,
+   "patients": 25,
+   "problems": [
+    "discriminative rate 191/656 = 0.291, under 0.5"
+   ],
+   "role": "reserve",
+   "shortcut_equals_gold": {
+    "all_affirmed_findings": 429,
+    "ignore_assertion": 46
+   },
+   "shortcuts": [
+    "all_affirmed_findings",
+    "ignore_assertion"
+   ],
+   "status": "unused",
+   "steps": {
+    "temporal_joins": 1,
+    "total": 3,
+    "traversals": 2
+   },
+   "wording": "Which findings or medications were documented as present in medigraph-injected notes written after \"{condition}\" was first diagnosed?"
+  },
+  "T05": {
+   "answer_size_ok": 58,
+   "candidates": 58,
+   "candidates_all": 264,
+   "discriminative": 23,
+   "discriminative_rate": 0.3966,
+   "max_under_caps": 50,
+   "meets_d25": true,
+   "patients": 25,
+   "reasons": [
+    "discriminative rate 23/58 = 0.397, under 0.5"
+   ],
+   "replaced_by": "R7",
+   "role": "test",
+   "shortcut_equals_gold": {
+    "all_affirmed_findings": 0,
+    "ignore_assertion": 35
+   },
+   "shortcuts": [
+    "all_affirmed_findings",
+    "ignore_assertion"
+   ],
+   "status": "replaced",
+   "steps": {
+    "temporal_joins": 0,
+    "total": 3,
+    "traversals": 3
+   },
+   "wording": "Which findings or medications were documented as present in medigraph-injected notes at encounters for \"{reason}\"?"
+  },
+  "T10": {
+   "answer_size_ok": 617,
+   "candidates": 617,
+   "candidates_all": 693,
+   "discriminative": 82,
+   "discriminative_rate": 0.1329,
+   "max_under_caps": 50,
+   "meets_d25": true,
+   "patients": 25,
+   "reasons": [
+    "discriminative rate 82/617 = 0.133, under 0.5"
+   ],
+   "replaced_by": null,
+   "reserves_skipped": {
+    "R8": [
+     "discriminative rate 191/656 = 0.291, under 0.5"
+    ]
+   },
+   "role": "test",
+   "shortcut_equals_gold": {
+    "all_denied_findings": 535,
+    "ignore_assertion": 7
+   },
+   "shortcuts": [
+    "all_denied_findings",
+    "ignore_assertion"
+   ],
+   "status": "replaced",
+   "steps": {
+    "temporal_joins": 1,
+    "total": 3,
+    "traversals": 2
+   },
+   "wording": "Which findings or medications were explicitly denied in medigraph-injected notes written after \"{condition}\" was first diagnosed?"
+  }
+ }
+}

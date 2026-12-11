@@ -147,6 +147,16 @@ class Baseline:
     @classmethod
     def from_context(cls, ctx: Any) -> Baseline:
         records = render_cohort(ctx.cohort)
+        if getattr(ctx, "notes_required", False) and not any(
+            e.note for r in records.values() for e in r.entries
+        ):
+            from ..eval.systems import NOTES_HINT, NotesMissing
+
+            inputs = " ".join(map(str, ctx.cohort))
+            raise NotesMissing(
+                f"these questions need the injected notes, but the records of {inputs} hold none: "
+                f"{NOTES_HINT}"
+            )
         llm = llm_mod.from_env(
             ctx.options.get("llm"),
             default=prompting.run_config()["llm"],

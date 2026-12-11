@@ -20,11 +20,30 @@ count and how the suite was chosen.
 
 `medigraph eval run` and `medigraph eval score` refuse to run when a locked file's hash differs.
 
-## Note seeds (M5), not part of suite v1
+## Suite v2: the note questions (M6b)
+
+Written by `medigraph gold --cohort data/cohort --out data/eval --suite v2` from raw FHIR plus the note
+seeds below (the gold code never runs the extractor and never reads the graph). It asks about the facts
+medigraph injected into its own synthetic notes; see
+[docs/questions.md](../../docs/questions.md#suite-v2-the-note-questions).
+
+| file | what it holds | given to systems? |
+|---|---|---|
+| `questions_v2.jsonl` | the 10 test questions of suite v2 (template R7), same fields as v1, `needs_notes: true`. No answers | only `text` and `patient`, one question at a time |
+| `gold/gold_answers_v2.jsonl` | gold answer, evidence (the injected note ids), shortcut answers and the discriminative flag | never |
+| `coding_map_v2.json` | the coding map for scoring v2 answers, built the same way as v1's | no (scoring only) |
+| `selection_v2.json` | per-template counts for T05, T10 and the note reserves R7, R8, how often each shortcut gives the gold answer, every replacement, the caps shared with v1 and the combined discriminative floor | no |
+| `SUITE_v2.lock` | sha256 of each v2 file above, of the cohort manifest, of `gold/notes_seeds.jsonl`, of the injected-note bundles and of `SUITE_v1.lock` | no |
+
+There are no v2 dev questions. Building v2 rebuilds v1 in memory and writes no v1 file.
+
+## Note seeds (M5)
 
 `gold/notes_seeds.jsonl` holds the facts injected into the synthetic notes of
 [`../cohort/notes/`](../cohort/notes/README.md): concept, exact span, assertion and surface-form bucket,
 one row per fact. It is written by `medigraph notes inject --cohort data/cohort` together with those
 notes, not by `medigraph gold`, and no system is ever given it. It is **not covered by
-`SUITE_v1.lock`**: editing it trips no lock check. A test regenerates the notes and the seeds and checks
-both are byte-identical to the committed files (`tests/test_notes_injector.py`).
+`SUITE_v1.lock`**. Suite v2's gold is computed from it, and `SUITE_v2.lock` records its sha256 as an
+input (`medigraph eval` checks only the v2 suite files, so editing the seeds trips no lock check). A
+test regenerates the notes and the seeds and checks both are byte-identical to the committed files
+(`tests/test_notes_injector.py`), and another regenerates suite v2 from them.

@@ -36,7 +36,7 @@ from medigraph.cypher_check import Schema, check
 from medigraph.eval import runner
 from medigraph.nl2cypher import REPLAY_TIMEOUT_S, Neo4jExecutor, NL2Cypher, ReplayExecutor
 from tests.conftest import ROOT, committed_file
-from tests.test_cypher_check import BAD
+from tests.test_cypher_check import BAD, NOTE_TIDS
 
 EVAL = ROOT / "data" / "eval"
 RUNS = {name: ROOT / "results" / f"{name}-v1" for name in ("nl2cypher", "rag", "longctx")}
@@ -181,7 +181,9 @@ def _tokens(driver) -> set[str]:
 def test_checker_and_explain_agree_on_good_and_bad_sets(loaded, cohort) -> None:
     schema = Schema.from_dict(neo4j_io.schema_from_graph(cohort.graph))
     ex = Neo4jExecutor(loaded)
-    for tid, t in sorted(TEMPLATES.items()):  # the good set
+    # the good set: every canonical query that runs on this graph; the note templates (suite v2) run on
+    # the graph with the injected notes and are checked there (tests/test_suite_v2_neo4j.py)
+    for tid, t in sorted((k, v) for k, v in TEMPLATES.items() if k not in NOTE_TIDS):
         assert check(t.cypher, schema).verdict == "ok", tid
         e = ex.explain(t.cypher, {"patient": "Patient/x"})
         assert e["ok"] and not e["unknown_kinds"], (tid, e)

@@ -122,6 +122,25 @@ the others run with a 120 s timeout, so the CI machine's speed cannot change whi
 Commit each results folder whole: a test fails when only some of its files are committed, so the
 replay checks can skip only while no run is committed.
 
+### Suite v2 (the note questions)
+
+`scripts/run_llm_suite.sh --suite v2` (optionally followed by system names) runs the same three systems
+on suite v2 with the same frozen configuration and caps, writing `results/<system>-v2/` and logging to
+`tools/logs/llm-<system>-v2.log`. It builds `out/cohort_notes.json` from `data/cohort data/cohort/notes`
+(the graph with medigraph's injected synthetic notes, `graph_sha256` `922512214d81…`), loads that graph
+into the repo-local Neo4j with `--wipe` before NL→Cypher, and passes the same inputs to the baselines,
+whose rendered records then include the injected note text. `medigraph eval run --suite v2` refuses to
+start when the graph, the Neo4j database or the rendered records hold no injected note. A later v1 run
+reloads `out/cohort.json` itself, and the v1 replay tests load the plain cohort graph themselves.
+
+The v2 runs have not been made yet. `PROMPTS.lock` was not changed for them, so two frozen instructions
+do not fit note questions: the NL→Cypher prompt tells the model to end with the answer record's
+`CODED_AS {primary: true}` concept, while a note finding is a `Mention` whose concept is reached by
+`REFERS_TO` (the schema block from the notes graph does list `Mention`, `MENTIONED_IN` and `REFERS_TO`);
+and the baselines' prompt asks for codes as they appear in the record, while injected note text holds
+no codes. Changing either would change `PROMPTS.lock` after test-split calls were made, so it is left as
+it is and reported here; read v2 LLM results with it in mind.
+
 ## Optional: an Anthropic re-run (not made)
 
 `llm.py` also has an Anthropic backend. It runs only with `--backend anthropic` **and**
