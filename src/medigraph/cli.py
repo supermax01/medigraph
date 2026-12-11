@@ -616,6 +616,89 @@ def cmd_stats(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_export_rdf(args: argparse.Namespace) -> int:
+    from .export import rdf
+
+    t0 = time.perf_counter()
+    summary = rdf.write(Graph.read_json(args.graph), args.output, args.format)
+    _print({"graph": str(args.graph), **summary, "seconds": round(time.perf_counter() - t0, 2)})
+    return 0
+
+
+def cmd_export_pyg(args: argparse.Namespace) -> int:
+    from .export import pyg
+
+    meta = pyg.export(Graph.read_json(args.graph), args.output)
+    _print(
+        {
+            "graph": str(args.graph),
+            "output": str(args.output),
+            "graph_sha256": meta["graph_sha256"],
+            "node_files": len(meta["nodes"]),
+            "edge_files": len(meta["edges"]),
+            "nodes": sum(meta["nodes"].values()),
+            "edges": sum(ef["rows"] for ef in meta["edges"]),
+        }
+    )
+    return 0
+
+
+def _same_file(a: Path, b: Path) -> bool:
+    return a.resolve() == b.resolve() or (a.exists() and b.exists() and a.samefile(b))
+
+
+def cmd_link_primekg(args: argparse.Namespace) -> int:
+    """Link a copy of GRAPH to PrimeKG and write it to -o; GRAPH and --kg are never written.
+
+    Refuses before reading anything when any two of GRAPH, --kg, -o and --links-out are the same file.
+    """
+    from . import primekg
+
+    paths = [("GRAPH", args.graph), ("--kg", args.kg), ("-o", args.output)]
+    if args.links_out:
+        paths.append(("--links-out", args.links_out))
+    for i, (name_a, a) in enumerate(paths):
+        for name_b, b in paths[i + 1 :]:
+            if _same_file(a, b):
+                raise ValueError(
+                    f"{name_a} and {name_b} are the same file ({a}); the link reads GRAPH and --kg and "
+                    "writes -o and --links-out, each to a separate file"
+                )
+    if not args.kg.is_file():
+        raise FileNotFoundError(
+            f"no PrimeKG file at {args.kg}; run `uv run python scripts/fetch_primekg.py` or pass --kg PATH"
+        )
+    t0 = time.perf_counter()
+    g = Graph.read_json(args.graph)
+    primekg.ensure_unlinked(g)  # before the md5 and the read of the large kg file
+    info = primekg.kg_file_info(args.kg, md5=not args.no_md5)
+    if info.get("matches_dataverse_md5") is False:
+        print(
+            f"medigraph: warning: {args.kg} md5 {info['md5']} is not the Dataverse file's {primekg.KG_MD5}",
+            file=sys.stderr,
+        )
+    result = primekg.link(g, primekg.read_kg(args.kg), kg_info=info)
+    result.graph.write_json(args.output)
+    if args.links_out:
+        s = result.summary
+        _write_json(
+            args.links_out,
+            {"data_label": s["data_label"], "data_label_basis": s["data_label_basis"], "note": s["note"],
+             "reviewed": False, "cross_refs": result.links, "contraindicates": result.contraindications},
+        )  # fmt: skip
+    _print(
+        {
+            "graph": str(args.graph),
+            "output": str(args.output),
+            "input_graph_sha256": g.content_sha256(),
+            "output_graph_sha256": result.graph.content_sha256(),
+            **result.summary,
+            "seconds": round(time.perf_counter() - t0, 1),
+        }
+    )
+    return 0
+
+
 def _patient(g: Graph, given: str | None) -> str:
     ids = patients(g)
     if given:
@@ -635,6 +718,12 @@ def cmd_query(args: argparse.Namespace) -> int:
         if not args.anchor:
             raise SystemExit("explain needs --anchor <node id>")
         _print(explain(g, args.anchor))
+        return 0
+    if args.what == "contraindicated":  # every patient unless --patient
+        from .primekg import contraindicated_prescriptions
+
+        pid = _patient(g, args.patient) if args.patient else None
+        _print(contraindicated_prescriptions(g, pid, at_prescription_time=not args.any_time))
         return 0
     pid = _patient(g, args.patient)
     if args.what == "timeline":
@@ -928,15 +1017,58 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("graph", type=Path)
     s.set_defaults(func=cmd_stats)
 
+    xp = sub.add_parser("export", help="export a built graph as RDF or as PyG-ready CSV files")
+    exs = xp.add_subparsers(dest="export_command", required=True)
+    er = exs.add_parser(
+        "rdf", help="Turtle or N-Triples: node and edge triples, provenance on an mg:Edge resource per edge"
+    )
+    er.add_argument("graph", type=Path, help="a graph JSON written by medigraph build")
+    er.add_argument("-o", "--output", type=Path, default=Path("out/graph.ttl"))
+    er.add_argument(
+        "--format", choices=["turtle", "ntriples"], help="default: ntriples for a .nt output, else turtle"
+    )
+    er.set_defaults(func=cmd_export_rdf)
+    ep = exs.add_parser(
+        "pyg", help="nodes/<Label>.csv, edges/<Src>__<TYPE>__<Dst>.csv and meta.json (torch not needed)"
+    )
+    ep.add_argument("graph", type=Path, help="a graph JSON written by medigraph build")
+    ep.add_argument(
+        "-o", "--output", type=Path, default=Path("out/pyg"),
+        help="a new or empty folder, or an earlier PyG export (replaced)",
+    )  # fmt: skip
+    ep.set_defaults(func=cmd_export_pyg)
+
+    lk = sub.add_parser("link", help="link a copy of a graph to an external knowledge source")
+    lks = lk.add_subparsers(dest="link_command", required=True)
+    pk = lks.add_parser(
+        "primekg",
+        help="CROSS_REF and CONTRAINDICATES edges from PrimeKG kg.csv by exact names (writes a new file)",
+        description="Link RxNorm and SNOMED CT concepts of GRAPH to PrimeKG drugs and diseases by exact, "
+        "case-insensitive names, and add PrimeKG's contraindications between linked concepts. The result "
+        "goes to -o; GRAPH is never changed, and GRAPH, --kg, -o and --links-out must be different files. "
+        "A graph that is already linked is refused. Precision has not been measured. Not clinical advice.",
+    )
+    pk.add_argument("graph", type=Path, help="a graph JSON written by medigraph build")
+    pk.add_argument("--kg", type=Path, default=Path(".cache/primekg/kg.csv"), help="PrimeKG kg.csv")
+    pk.add_argument("-o", "--output", type=Path, required=True, help="the linked graph (a separate file)")
+    pk.add_argument("--links-out", type=Path, help="also write every link and contraindication as JSON")
+    pk.add_argument("--no-md5", action="store_true", help="skip the md5 check of the kg file")
+    pk.set_defaults(func=cmd_link_primekg)
+
     q = sub.add_parser("query", help="run a built-in traversal")
     q.add_argument("graph", type=Path)
-    q.add_argument("what", choices=["timeline", "events", "series", "after", "explain"])
+    q.add_argument("what", choices=["timeline", "events", "series", "after", "explain", "contraindicated"])
     q.add_argument("--patient")
     q.add_argument("--label")
     q.add_argument("--code", help="concept id, e.g. 'Concept/LOINC|2160-0'")
     q.add_argument("--after")
     q.add_argument("--before")
     q.add_argument("--anchor", help="node id, e.g. Condition/abc")
+    q.add_argument(
+        "--any-time",
+        action="store_true",
+        help="contraindicated: count a Condition at any time, not only one active when prescribed",
+    )
     q.set_defaults(func=cmd_query)
     return p
 

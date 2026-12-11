@@ -15,7 +15,7 @@ The plan follows the [proposal](https://chandravikram.com/papers/16-medigraph), 
 | Synthetic data | [Synthea](https://github.com/synthetichealth/synthea) (Apache-2.0), fixed seed, small cohort committed to the repo | Real-shaped FHIR with SNOMED CT / RxNorm / LOINC codes, safe to publish |
 | In-memory graph | Our own typed model (`medigraph.graph`), exportable | Easy to test, no server needed, the single source of truth |
 | Graph database | Neo4j Community 5.x (GPLv3) in Docker, optional | Named in the proposal, standard Cypher. Kùzu was archived in Oct 2025, and the LadybugDB wheel fails to load on macOS without Homebrew OpenSSL |
-| Other export | RDF/Turtle (rdflib), later | For SPARQL users, as the proposal says |
+| Other exports | RDF (Turtle, N-Triples) from a hand-written writer, rdflib in tests only; CSV files for PyG `HeteroData` | For SPARQL and GNN users, as the proposal says; no new runtime dependency |
 | Terminology | Bind to source codes (SNOMED CT, RxNorm, LOINC, CVX). UMLS CUI mapping is an optional plug-in for licensed users | UMLS licences are personal, so the repo can't ship UMLS |
 | Note extraction | Plug-in interface. The default is an open dictionary + NegEx-style extractor. MedCAT v2 (`medcat>=2`) is an optional extra that uses your own model pack. An LLM extractor is optional | CI has to run without licensed models |
 | NL → Cypher | LLM translation (Claude by default, any provider through one interface), then a check against the schema before running | The proposal's hallucination metric needs that check |
@@ -48,9 +48,9 @@ When the same resource appears twice, the copy with the newer `meta.lastUpdated`
 | `PRECEDES` | Encounter → next Encounter (same patient) | start times | derived |
 | `NEXT_IN_SERIES` | event → next event with the same label and code (same patient) | start times | derived |
 | `MENTIONED_IN`, `REFERS_TO` | Mention → Note, Mention → Concept | note extraction (M5) | extracted |
-| `CONTRAINDICATES` | Concept → Concept | knowledge source (M8) | knowledge |
+| `CONTRAINDICATES` | Concept → Concept (RxNorm drug → SNOMED CT condition) | PrimeKG contraindication rows, exact-name link (M8) | knowledge |
 | `SUGGESTS` | event → event | rule, e.g. a drug start followed by a rising lab (M6) | inferred, soft |
-| `CROSS_REF` | Concept → PrimeKG node | optional linking (M8) | knowledge |
+| `CROSS_REF` | Concept → `PrimeKG` node | optional exact-name linking (M8), in a separate output file | knowledge |
 
 The two time chains give the full order by following them (transitive closure) without storing every pair of
 events. Events with the same timestamp are left unordered.
@@ -135,6 +135,15 @@ reading the converter and, where this plan was silent, mostly follows the conver
   score 0.000; for the two baselines v2 is not a fair test, because answers are codes and the notes hold none. See [runs.md](runs.md). The baselines
   read the raw FHIR, not the graph.)*
 - **M8, extras:** PrimeKG cross-links, `CONTRAINDICATES`, RDF export, a GNN-ready export (PyG `HeteroData`).
+  *(RDF export works: on the 25-patient synthetic cohort graph it wrote 1,346,379 Turtle triples, the
+  number the formula gives, and rdflib parsed them back. The PyG export writes per-label node CSVs and
+  per-(label, type, label) edge CSVs whose index ranges and counts are tested; the `HeteroData` loader
+  needs torch_geometric, which is not installed, so it has not been run and its test is skipped. The
+  PrimeKG link ran on the cohort graph with the real `kg.csv` (no rows committed): exact names linked
+  54 of 94 RxNorm concepts by at least one ingredient (47 by every ingredient) and 16 of 138 SNOMED CT
+  condition concepts and added 41 `CONTRAINDICATES` edges, into a separate file; precision not
+  measured, links unreviewed, not clinical advice. See
+  [exports.md](exports.md) and [primekg.md](primekg.md).)*
 
 ## Not in v0.1
 
