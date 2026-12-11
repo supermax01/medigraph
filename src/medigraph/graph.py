@@ -235,11 +235,20 @@ class Graph:
         blob = json.dumps(d, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
         return hashlib.sha256(blob.encode("utf-8")).hexdigest()
 
+    def to_json(self) -> str:
+        """The text ``write_json`` writes: compact JSON (D30)."""
+        return json.dumps(self.to_dict(), separators=(",", ":")) + "\n"
+
+    @classmethod
+    def from_json(cls, text: str) -> Graph:
+        """The graph ``read_json`` reads from ``text``."""
+        return cls.from_dict(json.loads(text))
+
     def write_json(self, path: str | Path) -> None:
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(self.to_dict(), separators=(",", ":")) + "\n")
+        path.write_text(self.to_json())
 
     @classmethod
     def read_json(cls, path: str | Path) -> Graph:
-        return cls.from_dict(json.loads(Path(path).read_text()))
+        return cls.from_json(Path(path).read_text())

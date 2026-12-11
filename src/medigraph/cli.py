@@ -8,11 +8,12 @@ import os
 import sys
 import time
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 from . import __version__
 from .cohort_stats import DEFAULT_AS_OF, build_cohort, cohort_stats_markdown
-from .fhir import DEFAULT_EXCLUDE, build_graph, is_bundle, load_bundles, read_json_file
+from .fhir import DEFAULT_EXCLUDE, BuildReport, build_graph, is_bundle, load_bundles, read_json_file
 from .graph import Graph, GraphError
 from .llm import LLMError
 from .neo4j_io import PASSWORD_ENV, Neo4jIOError
@@ -50,21 +51,94 @@ def collect_bundles(inputs: Sequence[str | Path]) -> tuple[list[dict], list[str]
     return bundles, skipped
 
 
-def cmd_build(args: argparse.Namespace) -> int:
-    bundles, skipped = collect_bundles(args.inputs)
-    for f in skipped:
-        print(f"medigraph: warning: skipped {f}: not a FHIR Bundle", file=sys.stderr)
-    exclude = frozenset() if args.include_billing else DEFAULT_EXCLUDE
-    g, report = build_graph(bundles, exclude=exclude)
-    if not args.no_time:
+EXTRACTORS = ("dict", "medcat", "none")
+
+
+def make_extractor(kind: str, *, lexicon: Path | None = None, medcat_model: Path | None = None):
+    """The note extractor ``--extractor`` names: ``dict`` (default), ``medcat`` (your own model pack) or
+    ``none`` (returns None: notes are counted, nothing is extracted)."""
+    if kind == "none":
+        return None
+    if kind == "dict":
+        from .notes.extract import DictNegExExtractor, Lexicon
+
+        return DictNegExExtractor(Lexicon.load(lexicon) if lexicon else Lexicon.load())
+    if kind == "medcat":
+        if medcat_model is None:
+            raise ValueError(
+                "--extractor medcat needs --medcat-model PATH (your own licensed MedCAT v2 pack)"
+            )
+        from .notes.medcat_adapter import MedCATExtractor
+
+        return MedCATExtractor.load(medcat_model)
+    raise ValueError(f"unknown extractor {kind!r}; choose one of {', '.join(EXTRACTORS)}")
+
+
+@dataclass
+class Built:
+    graph: Graph
+    report: BuildReport
+    bundles: int
+    skipped: list[str]
+    notes: dict  # note counts; also stored in graph.meta["notes"] when extraction ran
+
+
+def build(
+    inputs: Sequence[str | Path],
+    *,
+    extractor: str = "dict",
+    extract_synthea_notes: bool = False,
+    time_edges: bool = True,
+    include_billing: bool = False,
+    lexicon: Path | None = None,
+    medcat_model: Path | None = None,
+) -> Built:
+    """What ``medigraph build`` does, without writing: bundles -> graph -> time edges -> note mentions.
+
+    Mentions are extracted only when the input holds notes tagged ``injected-note-fact`` (or with
+    ``extract_synthea_notes``), and only then are the counts stored in ``graph.meta["notes"]``. A build
+    without injected notes, such as ``medigraph build data/cohort`` (the folder is read non-recursively,
+    so ``data/cohort/notes/`` is not included), is therefore identical to a build without the extractor.
+    """
+    from .notes.graph_notes import add_mentions, count_notes
+
+    if extractor not in EXTRACTORS:
+        raise ValueError(f"unknown extractor {extractor!r}; choose one of {', '.join(EXTRACTORS)}")
+    if extractor == "medcat" and medcat_model is None:
+        raise ValueError("--extractor medcat needs --medcat-model PATH (your own licensed MedCAT v2 pack)")
+    bundles, skipped = collect_bundles(inputs)
+    g, report = build_graph(bundles, exclude=frozenset() if include_billing else DEFAULT_EXCLUDE)
+    if time_edges:
         g.meta["time_edges"] = add_time_edges(g)
+    notes: dict = count_notes(g)
+    if notes["injected_notes"] or extract_synthea_notes:
+        ex = make_extractor(extractor, lexicon=lexicon, medcat_model=medcat_model)
+        notes = add_mentions(g, ex, synthea_notes=extract_synthea_notes)
+        g.meta["notes"] = notes
+    return Built(g, report, len(bundles), skipped, notes)
+
+
+def cmd_build(args: argparse.Namespace) -> int:
+    built = build(
+        args.inputs,
+        extractor=args.extractor,
+        extract_synthea_notes=args.extract_synthea_notes,
+        time_edges=not args.no_time,
+        include_billing=args.include_billing,
+        lexicon=args.lexicon,
+        medcat_model=args.medcat_model,
+    )
+    for f in built.skipped:
+        print(f"medigraph: warning: skipped {f}: not a FHIR Bundle", file=sys.stderr)
+    g = built.graph
     g.write_json(args.output)
     summary = {
         "output": str(args.output),
-        "bundles": len(bundles),
-        "skipped_non_bundle_files": len(skipped),
+        "bundles": built.bundles,
+        "skipped_non_bundle_files": len(built.skipped),
         **g.stats(),
-        "build": report.to_dict(),
+        "build": built.report.to_dict(),
+        "notes": built.notes,
     }
     _print(summary)
     return 0
@@ -89,10 +163,24 @@ def _write_json(path: Path, obj: object) -> None:
     path.write_text(json.dumps(obj, indent=1, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def structural_results(cohort: Sequence[str | Path], graph: Graph | None = None) -> dict:
+DEFAULT_SEEDS = Path("data/eval/gold/notes_seeds.jsonl")
+
+
+def structural_results(
+    cohort: Sequence[str | Path],
+    graph: Graph | None = None,
+    *,
+    notes: Sequence[str | Path] | None = None,
+    seeds: str | Path | None = None,
+    notes_graph: Graph | None = None,
+) -> dict:
     """What ``medigraph eval structural`` writes: gold from the raw bundles vs the graph.
 
-    Without ``graph``, the graph is built from the same inputs with ``medigraph build`` defaults.
+    Without ``graph``, the graph is built from the same inputs with ``medigraph build`` defaults. With
+    ``notes`` (folders or files of injected-note bundles), a ``notes`` section is added: the note metrics,
+    computed on a second graph built from ``cohort`` plus ``notes`` (``notes_graph``, or built here with
+    the default extractor), which records its own ``graph_sha256``. The structural numbers above it always
+    come from the graph of ``cohort`` alone.
     """
     from .eval.metrics import structural_metrics
     from .gold.facts import gold_facts
@@ -100,31 +188,139 @@ def structural_results(cohort: Sequence[str | Path], graph: Graph | None = None)
 
     raw, skipped = read_inputs(cohort)
     if graph is None:
-        bundles, _ = collect_bundles(cohort)
-        graph, _ = build_graph(bundles)
-        graph.meta["time_edges"] = add_time_edges(graph)
+        graph = build(cohort).graph
     inputs = {
         "cohort": [Path(p).as_posix() for p in cohort],
         "bundles": len(raw),
         "skipped_non_bundle_files": len(skipped),
     }
-    return structural_metrics(gold_facts(raw), graph, inputs=inputs)
+    m = structural_metrics(gold_facts(raw), graph, inputs=inputs)
+    if notes:
+        m["notes"] = note_results(cohort, notes, seeds or DEFAULT_SEEDS, notes_graph)
+    return m
+
+
+def note_results(
+    cohort: Sequence[str | Path],
+    notes: Sequence[str | Path],
+    seeds: str | Path,
+    graph: Graph | None = None,
+) -> dict:
+    """Note metrics (docs/eval-spec.md N1-N8): seeds checked against the raw note bundles by
+    ``medigraph.gold.notes`` (never the graph), then compared with the Mentions of the notes graph."""
+    from .eval.note_metrics import note_metrics
+    from .gold.notes import note_gold, read_seeds
+    from .gold.raw import read_inputs
+
+    inputs_all = [*cohort, *notes]
+    raw, _ = read_inputs(inputs_all)
+    gold = note_gold(raw, read_seeds(seeds))
+    if graph is None:
+        graph = build(inputs_all).graph
+    missing = [nid for nid in gold.notes if (n := graph.get(nid)) is None or n.label != "Note"]
+    if missing:
+        raise ValueError(
+            f"the notes graph lacks {len(missing)} injected notes (e.g. {missing[0]}); build it from the "
+            "cohort and the notes folder together: medigraph build data/cohort data/cohort/notes"
+        )
+    inputs = {
+        "cohort": [Path(p).as_posix() for p in cohort],
+        "notes": [Path(p).as_posix() for p in notes],
+        "seeds": Path(seeds).as_posix(),
+    }
+    return note_metrics(gold, graph, inputs=inputs)
 
 
 def cmd_eval_structural(args: argparse.Namespace) -> int:
+    if (args.seeds or args.notes_graph) and not args.notes:
+        raise ValueError("--seeds and --notes-graph need --notes")
     graph = Graph.read_json(args.graph) if args.graph else None
-    m = structural_results(args.cohort, graph)
+    notes_graph = Graph.read_json(args.notes_graph) if args.notes_graph else None
+    m = structural_results(args.cohort, graph, notes=args.notes, seeds=args.seeds, notes_graph=notes_graph)
     _write_json(args.output, m)
     sc, cb = m["structured_completeness"], m["code_binding"]
-    _print(
-        {
-            "output": str(args.output),
-            "data_label": m["data_label"],
-            "graph_sha256": m["graph_sha256"],
-            "structured_completeness": {"micro": sc["micro"], "matched": sc["matched"], "total": sc["total"]},
-            "code_binding": {"exact": cb["exact"]["value"], "lenient": cb["lenient"]["value"]},
+    out = {
+        "output": str(args.output),
+        "data_label": m["data_label"],
+        "graph_sha256": m["graph_sha256"],
+        "structured_completeness": {"micro": sc["micro"], "matched": sc["matched"], "total": sc["total"]},
+        "code_binding": {"exact": cb["exact"]["value"], "lenient": cb["lenient"]["value"]},
+    }
+    if "notes" in m:
+        n = m["notes"]
+        out["notes"] = {
+            "graph_sha256": n["graph_sha256"],
+            "note_only_detection": n["note_only_detection"]["overall"]["value"],
+            "negated_seed_detection": n["negation"]["detection"]["overall"]["value"],
+            "negation_accuracy": n["negation"]["accuracy"]["value"],
+            "mention_precision": n["mention_precision"]["value"],
+            "mention_precision_with_assertion": n["mention_precision"]["with_assertion"]["value"],
         }
-    )
+    _print(out)
+    return 0
+
+
+DEFAULT_COHORT = Path("data/cohort")
+
+
+def inject_paths(cohort: Sequence[str | Path], out: Path | None, seeds: Path | None) -> tuple[Path, Path]:
+    """Where ``medigraph notes inject`` writes: (notes folder, seeds file).
+
+    The notes go to ``--out``, or to ``<folder>/notes`` when ``--cohort`` is one folder; any other
+    ``--cohort`` (a file, or several inputs) needs ``--out``. The seeds go to ``--seeds``. Its default,
+    the committed gold file ``data/eval/gold/notes_seeds.jsonl``, is used only by the documented
+    regeneration, ``--cohort data/cohort`` without ``--out``, so a trial run (a scratch ``--out``, part of
+    the cohort, another cohort) cannot overwrite gold with seeds that no longer match
+    ``data/cohort/notes``.
+    """
+    for p in cohort:
+        if not Path(p).exists():
+            raise FileNotFoundError(f"no such file or folder: {p}")
+    one_folder = len(cohort) == 1 and Path(cohort[0]).is_dir()
+    if out is None:
+        if not one_folder:
+            raise ValueError(
+                "notes inject: --cohort is not one folder, so give --out (the notes go to <folder>/notes "
+                "only when --cohort is a single folder)"
+            )
+        out = Path(cohort[0]) / "notes"
+        default_run = Path(cohort[0]).resolve() == DEFAULT_COHORT.resolve()
+    else:
+        default_run = False
+    if seeds is None:
+        if not default_run:
+            raise ValueError(
+                f"notes inject: give --seeds; the default, {DEFAULT_SEEDS} (committed gold), is written "
+                f"only by `medigraph notes inject --cohort {DEFAULT_COHORT}` without --out"
+            )
+        seeds = DEFAULT_SEEDS
+    return out, seeds
+
+
+def cmd_notes_inject(args: argparse.Namespace) -> int:
+    from .synth import notes as synth_notes
+
+    notes_dir, seeds = inject_paths(args.cohort, args.out, args.seeds)
+    injection = synth_notes.inject_cohort(args.cohort, args.vocab or synth_notes.VOCAB_PATH)
+    written = synth_notes.write(injection, notes_dir, seeds)
+    stale = synth_notes.stale_files(injection, notes_dir)
+    for name in stale:
+        print(f"medigraph: warning: {notes_dir / name} was not written by this injection", file=sys.stderr)
+    _print({"notes_dir": str(notes_dir), "seeds": str(seeds), "files": len(written),
+            "stale_files": stale, **injection.summary})  # fmt: skip
+    return 0
+
+
+def cmd_notes_lexicon(args: argparse.Namespace) -> int:
+    from .notes.extract import LEXICON_PATH
+    from .notes.lexicon import VOCAB_PATH, build_lexicon, lexicon_text
+
+    bundles, _ = collect_bundles(args.cohort)
+    rows, counts = build_lexicon(bundles, args.vocab or VOCAB_PATH)
+    output = args.output or LEXICON_PATH
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(lexicon_text(rows, counts), encoding="utf-8")
+    _print({"output": str(output), "terms": len(rows), **counts})
     return 0
 
 
@@ -492,7 +688,52 @@ def build_parser() -> argparse.ArgumentParser:
     b.add_argument("-o", "--output", type=Path, default=Path("out/graph.json"))
     b.add_argument("--no-time", action="store_true", help="skip PRECEDES / NEXT_IN_SERIES edges")
     b.add_argument("--include-billing", action="store_true", help="keep Claim / ExplanationOfBenefit")
+    b.add_argument(
+        "--extractor",
+        choices=EXTRACTORS,
+        default="dict",
+        help="note extractor for notes tagged injected-note-fact: dict (default; dictionary + NegEx-style "
+        "rules), medcat (needs --medcat-model) or none",
+    )
+    b.add_argument(
+        "--extract-synthea-notes",
+        action="store_true",
+        help="also extract from untagged notes (Synthea's template notes); by default they are only counted",
+    )
+    b.add_argument(
+        "--lexicon", type=Path, help="lexicon TSV for --extractor dict (default: the packaged one)"
+    )
+    b.add_argument(
+        "--medcat-model", type=Path, help="MedCAT v2 model pack for --extractor medcat (your own licence)"
+    )
     b.set_defaults(func=cmd_build)
+
+    nt = sub.add_parser("notes", help="injected synthetic note facts (M5) and the extractor's lexicon")
+    nts = nt.add_subparsers(dest="notes_command", required=True)
+    inj = nts.add_parser(
+        "inject", help="write synthetic notes with note-only facts, and their seeds (deterministic)"
+    )
+    inj.add_argument("--cohort", nargs="+", required=True, help="bundle files or folders, as for build")
+    inj.add_argument(
+        "--out",
+        type=Path,
+        help="notes folder (default: <folder>/notes when --cohort is one folder; needed otherwise)",
+    )
+    inj.add_argument(
+        "--seeds",
+        type=Path,
+        help=f"seeds file; needed unless the run is `--cohort {DEFAULT_COHORT}` without --out, which "
+        f"writes the committed gold file {DEFAULT_SEEDS}",
+    )
+    inj.add_argument("--vocab", type=Path, default=None, help="vocabulary TSV (default: the packaged one)")
+    inj.set_defaults(func=cmd_notes_inject)
+    lx = nts.add_parser(
+        "lexicon", help="rebuild the dict extractor's lexicon from cohort displays + vocabulary"
+    )
+    lx.add_argument("--cohort", nargs="+", required=True, help="bundle files or folders, as for build")
+    lx.add_argument("--vocab", type=Path, default=None, help="vocabulary TSV (default: the packaged one)")
+    lx.add_argument("-o", "--output", type=Path, default=None, help="default: the packaged lexicon.tsv")
+    lx.set_defaults(func=cmd_notes_lexicon)
 
     cs = sub.add_parser("cohort-stats", help="Markdown statistics report for a folder of bundles")
     cs.add_argument("inputs", nargs="+", help="bundle files or folders, as for build")
@@ -506,6 +747,14 @@ def build_parser() -> argparse.ArgumentParser:
     st.add_argument("--cohort", nargs="+", required=True, help="bundle files or folders, as for build")
     st.add_argument("--graph", type=Path, help="a built graph JSON (default: build it from --cohort)")
     st.add_argument("-o", "--output", type=Path, default=Path("results/structural/metrics.json"))
+    st.add_argument(
+        "--notes",
+        nargs="+",
+        help="injected-note bundles or folders (e.g. data/cohort/notes): adds the note metrics, computed on "
+        "a second graph built from --cohort plus these",
+    )
+    st.add_argument("--seeds", type=Path, help=f"note seeds for --notes (default: {DEFAULT_SEEDS})")
+    st.add_argument("--notes-graph", type=Path, help="that second graph, already built (default: build it)")
     st.set_defaults(func=cmd_eval_structural)
     fe = evs.add_parser("feasibility", help="question-template candidate counts from raw FHIR")
     fe.add_argument("--cohort", nargs="+", required=True, help="bundle files or folders, as for build")
@@ -629,7 +878,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return int(args.func(args))
-    except (GraphError, ValueError, FileNotFoundError, Neo4jIOError, TimeoutError, KeyError, LLMError) as exc:
+    # OSError covers FileNotFoundError, NotADirectoryError, PermissionError, TimeoutError and the like
+    except (
+        GraphError, ValueError, OSError, Neo4jIOError, KeyError, LLMError, ImportError
+    ) as exc:  # fmt: skip
         print(f"medigraph: error: {exc}", file=sys.stderr)
         return 2
 

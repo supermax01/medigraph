@@ -4,9 +4,10 @@
 [`../cohort/`](../cohort/README.md), which describes made-up people, not real ones.** Nothing here is
 clinically validated.
 
-Written by `medigraph gold --cohort data/cohort --out data/eval --suite v1` from raw FHIR only (the
-gold code never reads the graph). [docs/questions.md](../../docs/questions.md) gives each template's
-meaning, its step count and how the suite was chosen.
+The suite v1 files in the table below are written by
+`medigraph gold --cohort data/cohort --out data/eval --suite v1` from raw FHIR only (the gold code never
+reads the graph). [docs/questions.md](../../docs/questions.md) gives each template's meaning, its step
+count and how the suite was chosen.
 
 | file | what it holds | given to systems? |
 |---|---|---|
@@ -18,3 +19,12 @@ meaning, its step count and how the suite was chosen.
 | `SUITE_v1.lock` | sha256 of each file above and of the cohort manifest (not of the code: the freeze commit records that) | no |
 
 `medigraph eval run` and `medigraph eval score` refuse to run when a locked file's hash differs.
+
+## Note seeds (M5), not part of suite v1
+
+`gold/notes_seeds.jsonl` holds the facts injected into the synthetic notes of
+[`../cohort/notes/`](../cohort/notes/README.md): concept, exact span, assertion and surface-form bucket,
+one row per fact. It is written by `medigraph notes inject --cohort data/cohort` together with those
+notes, not by `medigraph gold`, and no system is ever given it. It is **not covered by
+`SUITE_v1.lock`**: editing it trips no lock check. A test regenerates the notes and the seeds and checks
+both are byte-identical to the committed files (`tests/test_notes_injector.py`).

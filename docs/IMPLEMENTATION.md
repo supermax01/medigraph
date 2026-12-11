@@ -219,7 +219,7 @@ Total disk: about 21 GB. Free now: 364 GB.
   - "prescribed for X" is matched at code level, because Synthea's `reasonReference` is code-based;
   - display ambiguity.
 - **`docs/eval-disagreements.md`:** each gold-vs-graph disagreement is classed as a graph bug (fix the converter, add a test), a gold bug (fix gold, cite the spec line) or a spec ambiguity (its own commit with before/after counts). The **first-run values before any fix** are recorded here. Hand-editing gold to match the graph is forbidden.
-- **CLI:** `medigraph eval structural --cohort data/cohort --graph out/cohort.json -o results/structural/metrics.json` (committed).
+- **CLI:** `medigraph eval structural --cohort data/cohort --graph out/cohort.json --notes data/cohort/notes --notes-graph out/cohort_notes.json -o results/structural/metrics.json` (committed). The `--notes` part (the note metrics, M5) came later; the full regeneration steps are in `results/structural/README.md`.
 
 **Tests**
 
@@ -347,7 +347,7 @@ Runs after suite v1 is frozen and the M7 code is green (see section 5).
     - `date` equal to the encounter start;
     - base64 `text/plain` content, with no codes in it.
   - **Seeds live with gold, not with system inputs:** `data/eval/gold/notes_seeds.jsonl`, with fields `{seed_id, patient, note, encounter, date, concept, surface, bucket, assertion, span, frame}`.
-  - CLI: `medigraph notes inject --cohort data/cohort` (deterministic).
+  - CLI: `medigraph notes inject --cohort data/cohort` (deterministic). Only this exact run writes the committed seeds file; any other run needs `--seeds` (and `--out` when `--cohort` is not one folder).
 - **Extractor, `src/medigraph/notes/`:**
   - `extract.py`:
     - an `Extractor` protocol;

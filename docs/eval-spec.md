@@ -1,4 +1,4 @@
-# Evaluation spec (structural gold, M3e)
+# Evaluation spec (structural gold, M3e; note facts, M5)
 
 The rulebook that both sides implement: the gold builder in `src/medigraph/gold/` (reads raw FHIR
 bundles only) and the converter in `src/medigraph/fhir.py` (builds the graph). The metrics in
@@ -176,3 +176,62 @@ Every fact names the node ids it connects. Concepts are written `system_uri|code
   carries `graph_sha256`, the sha256 of the graph's canonical JSON (`Graph.content_sha256()`: nodes by
   id, edges by key, sorted keys, compact separators). `feasibility.json` has no `graph_sha256` on
   purpose: it is computed from raw FHIR only (D11), so no graph is involved.
+
+## 7. Note facts (M5)
+
+Note-only facts are injected by medigraph itself ([notes.md](notes.md)); there are no real or Synthea note
+facts to score. **All note text is templated synthetic text: fixed sentence frames, fixed filler, and
+surface forms from a vocabulary file written by the same author as the extractor. The note metrics are
+largely set by design and say nothing about real notes.**
+
+- **N1. Injected note.** A `DocumentReference` with `meta.tag`
+  `https://github.com/supermax01/medigraph/synthetic|injected-note-fact`, written by `medigraph notes
+  inject` to `data/cohort/notes/<Patient.id>.json`. It has the description `SYNTHETIC injected note-only
+  fact (medigraph)`, the LOINC type `70006-2` (from Synthea's module JSON, unused in the cohort),
+  `subject` (the patient), one `context.encounter`, a `date` equal to that encounter's `period.start`,
+  and one base64 `text/plain` attachment with no codes in it. `medigraph build data/cohort` does not read
+  these files (folders are read non-recursively, S1); they are passed explicitly:
+  `medigraph build data/cohort data/cohort/notes`.
+- **N2. Seeds (gold).** One row per injected fact in `data/eval/gold/notes_seeds.jsonl`:
+  `{seed_id, patient, note, encounter, date, concept, surface, bucket, assertion, span, frame}`.
+  `concept` is `system_uri|code` (D9); `span` is `[start, end)` in characters of the decoded note text,
+  and `text[start:end] == surface`; `bucket` is `display`, `synonym` or `held_out` (D17); `assertion` is
+  `present` or `negated` (D16); `frame` is the sentence frame. `medigraph.gold.notes` checks every seed
+  against the raw note bundles (note exists and is tagged, same patient, encounter and date, the span
+  slices to the surface) and never reads the graph. No system under test reads the seeds.
+- **N3. Note-only.** A fact's code is absent from every coding anywhere in that patient's structured
+  bundle (D18), so the fact exists only in the note text.
+- **N4. Facts per note.** Per patient 3 notes: 2 at encounters with a `reasonCode` or `reasonReference`
+  (with different reasons when the patient has them), 1 at an encounter strictly after the first onset
+  (S19) of one of the patient's conditions. Each note has 2 or 3 facts with distinct concepts (no
+  concept twice for one patient). In each note one fact, at a random position, is present in a
+  reason-encounter note and negated in the after-onset note; every other fact is negated with
+  probability 0.3. So each reason-encounter note has a present fact and the after-onset note a negated
+  one. The note files and seeds do not record which note is the after-onset one; the injector returns
+  that plan in memory (each note's purpose, and for the after-onset note the condition's primary code
+  and first onset), and a test checks every after-onset note against the raw FHIR: its encounter starts
+  strictly after that condition's first onset, and it holds a negated seed.
+- **N5. Matching.** A seed is *found* by a `Mention` that has an extracted `MENTIONED_IN` edge to the
+  seed's note, an extracted `REFERS_TO` edge to a Concept whose `system_uri|code` equals the seed's
+  concept, and a span `[start, end)` that overlaps the seed's span.
+- **N6. Note-only detection** = present seeds found by at least one mention, all of whose matching
+  mentions have `negated = false` / present seeds, overall and by bucket (this mirrors negation accuracy
+  in N7). Labelled: "design check: on templated text the overall value roughly equals the share of
+  non-held-out forms". A present seed found only by negated mentions counts as a miss and is counted on
+  its own; so does one found by both negated and non-negated mentions (contradictory mentions).
+- **N7. Negation**, in two parts: *detection of negated seeds* = negated seeds found by any mention /
+  negated seeds (by bucket too); *negation accuracy* = found negated seeds all of whose matching mentions
+  have `negated = true` / found negated seeds. A missed concept is not counted as correct. Accuracy is
+  labelled "1 by construction, because every fixed negated sentence frame is tested to read as negated
+  with each display and synonym form".
+- **N8. Mention precision** = mentions in injected notes that overlap a seed of the same note with the
+  same concept / all mentions in injected notes, whatever their negation flag; a variant
+  (`with_assertion`) also requires `negated` to equal the seed's assertion, and the README quotes both.
+  Labelled: "near 1 by construction, because filler is tested to give no hits". Precision on Synthea's
+  own notes is not measured. A mention's negation is read from its `REFERS_TO` edge; hits on one span
+  share one Mention and must agree on negation (the build refuses them otherwise).
+
+The note metrics are written under `notes` in `results/structural/metrics.json` by `medigraph eval
+structural --cohort data/cohort --notes data/cohort/notes`. They are computed on a second graph, built
+from the cohort plus the notes folder with the default extractor, and carry that graph's own
+`graph_sha256` (S26); the structural metrics above them come from the graph of `data/cohort` alone.

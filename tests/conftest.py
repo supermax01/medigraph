@@ -30,7 +30,7 @@ def pytest_configure(config: pytest.Config) -> None:
 @pytest.hookimpl(tryfirst=True)  # before -m deselection, so -m "not cohort" works
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
     for item in items:
-        if "cohort" in getattr(item, "fixturenames", ()):
+        if {"cohort", "cohort_notes"} & set(getattr(item, "fixturenames", ())):
             item.add_marker(pytest.mark.cohort)
 
 
@@ -86,6 +86,21 @@ def cohort():
     bundles, skipped = collect_bundles([COHORT_DIR])
     assert not skipped, skipped
     return build_cohort(bundles)
+
+
+NOTES_DIR = COHORT_DIR / "notes"  # injected synthetic notes (M5); not read when COHORT_DIR is given alone
+SEEDS = ROOT / "data" / "eval" / "gold" / "notes_seeds.jsonl"
+# graph_sha256 that every committed v1 result records for `medigraph build data/cohort` (M5 must keep it)
+COHORT_GRAPH_SHA256 = "728dc7dc31337acf94c856deb6bc9604fa2c94318c15cc93ee75d3b09c597ff1"
+
+
+@pytest.fixture(scope="session")
+def cohort_notes():
+    """One build of the cohort plus its injected notes folder, as `medigraph build data/cohort
+    data/cohort/notes` does it (default dict extractor)."""
+    from medigraph.cli import build
+
+    return build([COHORT_DIR, NOTES_DIR])
 
 
 @pytest.fixture(scope="session")

@@ -15,6 +15,9 @@ Nothing here is clinically validated.
   every seed, the selection rule and each candidate patient's counts, what was stripped, and per file
   the sha256 of the decompressed JSON, its size and its resource counts.
 - Descriptive statistics: [`../../docs/cohort-stats.md`](../../docs/cohort-stats.md).
+- [`notes/`](notes/README.md): synthetic notes written by medigraph (M5), not by Synthea. `build` reads
+  this folder non-recursively, so `medigraph build data/cohort` leaves them out; pass `data/cohort/notes`
+  as a second input to include them. The manifest does not cover them.
 
 Build the graph with `uv run medigraph build data/cohort -o out/cohort.json`. On the author's Mac
 (Apple silicon) that took 0.93 s wall time on 2026-12-11, writing a 44.5 MB compact graph file with

@@ -30,12 +30,26 @@ def _roundtrip(obj: dict) -> dict:
     return json.loads(json.dumps(obj, sort_keys=True))
 
 
-def test_structural_fresh_and_floor(cohort, monkeypatch) -> None:
-    """results/structural/metrics.json equals a fresh run on the committed cohort, and clears the floor."""
+def test_structural_fresh_and_floor(cohort, cohort_notes, monkeypatch) -> None:
+    """results/structural/metrics.json equals a fresh run on the committed cohort, and clears the floor.
+
+    Since M5 the file also holds the note metrics (its ``notes`` section, computed on the graph built with
+    the injected notes); the structural numbers still come from the graph of data/cohort alone.
+    """
     monkeypatch.chdir(ROOT)  # the results file records the cohort path as given: data/cohort
-    fresh = _roundtrip(structural_results(["data/cohort"], cohort.graph))
+    fresh = _roundtrip(
+        structural_results(
+            ["data/cohort"],
+            cohort.graph,
+            notes=["data/cohort/notes"],
+            seeds="data/eval/gold/notes_seeds.jsonl",
+            notes_graph=cohort_notes.graph,
+        )
+    )
     committed = json.loads((RESULTS / "metrics.json").read_text(encoding="utf-8"))
-    assert committed == fresh, "stale: run `medigraph eval structural --cohort data/cohort`"
+    assert committed == fresh, (
+        "stale: run `medigraph eval structural --cohort data/cohort --notes data/cohort/notes`"
+    )
     assert committed["data_label"] == "synthetic"
     assert committed["graph_sha256"] == cohort.graph.content_sha256()
     sc, cb = committed["structured_completeness"], committed["code_binding"]

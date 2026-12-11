@@ -109,14 +109,9 @@ class RunContext:
             if self.graph_path is not None:
                 self._graph = Graph.read_json(self.graph_path)
             else:
-                from ..cli import collect_bundles
-                from ..fhir import build_graph
-                from ..temporal import add_time_edges
+                from ..cli import build
 
-                bundles, _ = collect_bundles(self.cohort)
-                g, _ = build_graph(bundles)
-                g.meta["time_edges"] = add_time_edges(g)
-                self._graph = g
+                self._graph = build(self.cohort).graph
         return self._graph
 
     def neo4j_driver(self) -> Any:

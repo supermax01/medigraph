@@ -95,6 +95,17 @@ reading the converter and, where this plan was silent, mostly follows the conver
   cohort with `--wipe` took 5.2 to 5.6 s over 3 runs on the repo-local tarball. The CI `neo4j` job runs the same
   tests against the digest-pinned container; see [neo4j.md](neo4j.md).)*
 - **M5, notes:** generator for injected note-only facts, an open dictionary + negation extractor, a MedCAT v2 adapter (optional extra).
+  *(works on medigraph's own injected synthetic notes: 75 templated notes for the 25 synthetic cohort
+  patients, 179 note-only facts (codes the patient's structured record lacks), 53 of them (about 30%) negated, from 27
+  concepts whose codes come from Synthea's module JSON; the family-history group has no concepts, because
+  neither the cohort nor Synthea's modules has such a code, and "OTC supplements" became Synthea's OTC
+  medications. The dictionary + NegEx-style extractor found 85 of 126 present facts (0.675, exactly the
+  facts not written in a held-out form), 35 of 53 negated facts with the negation right for all 35 (1 by
+  construction: the fixed negated frames are tested to read as negated), and had mention precision 1.0
+  (near 1 by construction). These come from templated synthetic text and a lexicon built partly from the
+  injector's own vocabulary, so they are largely set by design and say nothing about real notes. The
+  MedCAT adapter is not a declared extra (D19) and is tested with a fake object only. `medigraph build
+  data/cohort` is unchanged; the notes are passed explicitly. See [notes.md](notes.md).)*
 - **M6, gold + eval:** separate gold builder, the 100-question multi-hop suite (template-based, ≥ 3 hops), the metrics above, `medigraph eval`.
   *(M6a, the structured part: suite v1 is frozen with 58 questions on the 25-patient synthetic cohort, all
   discriminative, gold from raw FHIR; only the 10 T09 questions have a temporal join, and each question's
@@ -106,7 +117,7 @@ reading the converter and, where this plan was silent, mostly follows the conver
   by S10 on both sides. A review then found two oracle-side gaps that the cohort does not exercise
   (matching parameters on any coding instead of the primary coding; reading only the first category
   coding and any value type); both are fixed, with trap cases for each (see
-  [eval-disagreements.md](eval-disagreements.md)). M6b, the 20 note questions, waits for M5.)*
+  [eval-disagreements.md](eval-disagreements.md)). M6b, the 20 note questions, is not built yet.)*
 - **M7, NL → Cypher:** LLM translator, schema checker, hallucination metric, the RAG and long-context baselines.
   *(done for suite v1, one run of one local 4-bit model (`qwen3:30b-a3b-instruct-2507-q4_K_M`) with frozen
   prompts: NL→Cypher macro F1 0.170, target ≥ 0.75 not met; hallucination rate 0.000, target met, but most

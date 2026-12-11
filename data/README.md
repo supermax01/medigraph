@@ -4,6 +4,9 @@
 [Synthea](https://github.com/synthetichealth/synthea); these are not real people.**
 
 - [`cohort/`](cohort/README.md): the 25-patient Synthea cohort, one gzipped FHIR bundle per patient.
+- [`cohort/notes/`](cohort/notes/README.md): synthetic notes medigraph wrote itself (M5), with facts that
+  exist only in the note text; not read by `medigraph build data/cohort`, passed explicitly.
+- [`eval/`](eval/README.md): the question suite and gold answers (gold also holds the note seeds).
 - [`MANIFEST.cohort.json`](MANIFEST.cohort.json): how the cohort was generated, selected and slimmed,
   with a sha256 per file.
 
