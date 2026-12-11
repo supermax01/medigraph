@@ -1,0 +1,84 @@
+{
+ "about": "Post-hoc few-shot set (added 2026-12-11, after the frozen test-split runs) for the name-answering baselines rag-names and longctx-names: the same 4 dev examples as fewshot_v1.json (D20: dev templates D1, D2 and D4 only, never test questions), with the same questions and record lines, and each answer given as the display name of its code as the excerpt shows it (answer_codes keeps the codes, in the same order). Frozen in PROMPTS_posthoc.lock; PROMPTS.lock is unchanged. Synthetic data only.",
+ "data_label": "synthetic",
+ "examples": [
+  {
+   "answer": [
+    "Acetaminophen 325 MG Oral Tablet [Tylenol]"
+   ],
+   "answer_codes": [
+    "RXNORM|209387"
+   ],
+   "excerpt": [
+    "2024-08-01 e38 Encounter SNOMED|162673000 \"General examination of patient (procedure)\" class AMB by pr1",
+    "2024-08-01 m14 MedicationRequest RXNORM|209387 \"Acetaminophen 325 MG Oral Tablet [Tylenol]\" at e38 by pr1",
+    "2024-08-15 e39 Encounter SNOMED|185349003 \"Encounter for check up (procedure)\" class AMB by pr2"
+   ],
+   "patient": "Patient/210228ac-de4c-c642-41f0-2dc94b6014f7",
+   "qid": "dev-D1-06",
+   "question": "Which medications were prescribed at the last encounter before 2024-08-02?",
+   "template": "D1"
+  },
+  {
+   "answer": [
+    "Acute viral pharyngitis (disorder)",
+    "Chronic sinusitis (disorder)",
+    "Viral sinusitis (disorder)",
+    "Acute bacterial sinusitis (disorder)"
+   ],
+   "answer_codes": [
+    "SNOMED|195662009",
+    "SNOMED|40055000",
+    "SNOMED|444814009",
+    "SNOMED|75498004"
+   ],
+   "excerpt": [
+    "2016-04-29 e15 Encounter SNOMED|185345009 \"Encounter for symptom (procedure)\" class AMB reason SNOMED|75498004 \"Acute bacterial sinusitis (disorder)\" by pr2",
+    "2016-04-29 c12 Condition SNOMED|75498004 \"Acute bacterial sinusitis (disorder)\" at e15 until 2016-08-09",
+    "2016-05-17 e16 Encounter SNOMED|185345009 \"Encounter for symptom (procedure)\" class AMB reason SNOMED|75498004 \"Acute bacterial sinusitis (disorder)\" by pr2",
+    "2016-05-17 c13 Condition SNOMED|40055000 \"Chronic sinusitis (disorder)\" at e16",
+    "2022-04-12 e31 Encounter SNOMED|185345009 \"Encounter for symptom (procedure)\" class AMB reason SNOMED|195662009 \"Acute viral pharyngitis (disorder)\" by pr2",
+    "2022-04-12 c26 Condition SNOMED|195662009 \"Acute viral pharyngitis (disorder)\" at e31 until 2022-04-23",
+    "2022-12-12 e32 Encounter SNOMED|185345009 \"Encounter for symptom (procedure)\" class AMB reason SNOMED|444814009 \"Viral sinusitis (disorder)\" by pr2",
+    "2022-12-12 c27 Condition SNOMED|444814009 \"Viral sinusitis (disorder)\" at e32 until 2023-01-08"
+   ],
+   "patient": "Patient/48b9e5a5-b48e-5027-f205-0be64b842b13",
+   "qid": "dev-D2-06",
+   "question": "Which conditions were recorded during \"Encounter for symptom (procedure)\" encounters?",
+   "template": "D2"
+  },
+  {
+   "answer": [
+    "Care plan (record artifact)"
+   ],
+   "answer_codes": [
+    "SNOMED|734163000"
+   ],
+   "excerpt": [
+    "1997-06-26 e10 Encounter SNOMED|50849002 \"Emergency room admission (procedure)\" class EMER reason SNOMED|1149222004 \"Overdose (disorder)\" by pr3",
+    "1997-06-26 cp3 CarePlan SNOMED|734163000 \"Care plan (record artifact)\" at e10"
+   ],
+   "patient": "Patient/132c345e-20a4-7846-2867-a94bb0b637b4",
+   "qid": "dev-D4-01",
+   "question": "Which care plans were started during \"Emergency room admission (procedure)\" encounters?",
+   "template": "D4"
+  },
+  {
+   "answer": [
+    "duloxetine 20 MG Delayed Release Oral Capsule"
+   ],
+   "answer_codes": [
+    "RXNORM|596926"
+   ],
+   "excerpt": [
+    "2022-02-26 e27 Encounter SNOMED|32485007 \"Hospital admission (procedure)\" class EMER reason SNOMED|95417003 \"Primary fibromyalgia syndrome (disorder)\" by pr4",
+    "2022-02-26 m5 MedicationRequest RXNORM|596926 \"duloxetine 20 MG Delayed Release Oral Capsule\" at e27 for c7 by pr4",
+    "2022-03-31 e28 Encounter SNOMED|162673000 \"General examination of patient (procedure)\" class AMB by pr1"
+   ],
+   "patient": "Patient/08b15ddb-727e-175d-f09a-32c746cd3879",
+   "qid": "dev-D1-01",
+   "question": "Which medications were prescribed at the last encounter before 2022-02-27?",
+   "template": "D1"
+  }
+ ]
+}

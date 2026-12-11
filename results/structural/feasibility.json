@@ -1,0 +1,199 @@
+{
+ "about": "Question-template feasibility from raw FHIR only (gold facts, never the graph). candidates: (patient, params) pairs with a gold answer of 1-15 primary codes and no ambiguous display (docs/eval-spec.md S22); discriminative: the answer differs from every listed shortcut. Early counts for choosing templates in M6, not questions. Synthetic Synthea data.",
+ "data_label": "synthetic",
+ "inputs": {
+  "bundles": 27,
+  "cohort": [
+   "data/cohort"
+  ],
+  "skipped_non_bundle_files": 0
+ },
+ "templates": {
+  "D1": {
+   "answer_size_ok": 510,
+   "candidates": 510,
+   "candidates_all": 1470,
+   "discriminative": null,
+   "discriminative_patients": null,
+   "median_answer_size": 1.0,
+   "patients": 25,
+   "question": "Medications at the last encounter before a date",
+   "shortcuts": []
+  },
+  "D2": {
+   "answer_size_ok": 156,
+   "candidates": 156,
+   "candidates_all": 248,
+   "discriminative": null,
+   "discriminative_patients": null,
+   "median_answer_size": 2.0,
+   "patients": 25,
+   "question": "Conditions recorded during encounters of a given Encounter.type",
+   "shortcuts": []
+  },
+  "D3": {
+   "answer_size_ok": 57,
+   "candidates": 57,
+   "candidates_all": 109,
+   "discriminative": null,
+   "discriminative_patients": null,
+   "median_answer_size": 2,
+   "patients": 25,
+   "question": "Immunizations at a patient's encounters with a given organization",
+   "shortcuts": []
+  },
+  "R1": {
+   "answer_size_ok": 547,
+   "candidates": 547,
+   "candidates_all": 693,
+   "discriminative": 442,
+   "discriminative_patients": 25,
+   "median_answer_size": 3,
+   "patients": 25,
+   "question": "Medications prescribed by the practitioner who diagnosed {condition}",
+   "shortcuts": [
+    "meds_at_diagnosis_encounter"
+   ]
+  },
+  "R2": {
+   "answer_size_ok": 219,
+   "candidates": 219,
+   "candidates_all": 237,
+   "discriminative": 89,
+   "discriminative_patients": 19,
+   "median_answer_size": 3,
+   "patients": 23,
+   "question": "Reasons for procedures done after the first {drug} prescription",
+   "shortcuts": [
+    "reasons_of_all_procedures"
+   ]
+  },
+  "R3": {
+   "answer_size_ok": 115,
+   "candidates": 115,
+   "candidates_all": 693,
+   "discriminative": 84,
+   "discriminative_patients": 17,
+   "median_answer_size": 10,
+   "patients": 23,
+   "question": "Lab tests in reports from the encounter where {condition} was diagnosed",
+   "shortcuts": [
+    "all_labs_at_encounter"
+   ]
+  },
+  "T01": {
+   "answer_size_ok": 84,
+   "candidates": 84,
+   "candidates_all": 264,
+   "discriminative": 55,
+   "discriminative_patients": 23,
+   "median_answer_size": 1.0,
+   "patients": 24,
+   "question": "Medications prescribed at encounters whose stated reason was {condition}",
+   "shortcuts": [
+    "own_reason"
+   ]
+  },
+  "T02": {
+   "answer_size_ok": 65,
+   "candidates": 65,
+   "candidates_all": 690,
+   "discriminative": 56,
+   "discriminative_patients": 22,
+   "median_answer_size": 9,
+   "patients": 22,
+   "question": "Lab tests at the first encounter after the one where {condition} was first diagnosed",
+   "shortcuts": [
+    "labs_at_diagnosis",
+    "labs_any_later_encounter"
+   ]
+  },
+  "T03": {
+   "answer_size_ok": 1320,
+   "candidates": 1320,
+   "candidates_all": 1577,
+   "discriminative": 20,
+   "discriminative_patients": 3,
+   "median_answer_size": 1.0,
+   "patients": 20,
+   "question": "Medications prescribed for {A} after {B} was first diagnosed",
+   "shortcuts": [
+    "no_time_filter"
+   ]
+  },
+  "T04": {
+   "answer_size_ok": 27,
+   "candidates": 27,
+   "candidates_all": 237,
+   "discriminative": 27,
+   "discriminative_patients": 5,
+   "median_answer_size": 10,
+   "patients": 5,
+   "question": "Results in diagnostic reports from encounters where {drug} was prescribed",
+   "shortcuts": [
+    "all_observations"
+   ]
+  },
+  "T05": {
+   "question": "Findings documented as present in medigraph-injected notes at encounters for {reason}",
+   "status": "needs injected note facts (M5); not counted yet"
+  },
+  "T06": {
+   "answer_size_ok": 674,
+   "candidates": 674,
+   "candidates_all": 693,
+   "discriminative": 0,
+   "discriminative_patients": 0,
+   "median_answer_size": 4.0,
+   "patients": 25,
+   "question": "Vaccines given at encounters after {condition} was first diagnosed",
+   "shortcuts": [
+    "own_time",
+    "all_vaccines"
+   ]
+  },
+  "T07": {
+   "answer_size_ok": 30,
+   "candidates": 30,
+   "candidates_all": 237,
+   "discriminative": 27,
+   "discriminative_patients": 12,
+   "median_answer_size": 1.0,
+   "patients": 14,
+   "question": "Care plans addressing conditions {drug} was prescribed for",
+   "shortcuts": [
+    "all_care_plans"
+   ]
+  },
+  "T08": {
+   "answer_size_ok": 67,
+   "candidates": 67,
+   "candidates_all": 248,
+   "discriminative": 52,
+   "discriminative_patients": 24,
+   "median_answer_size": 1,
+   "patients": 24,
+   "question": "Procedures for conditions first diagnosed during a {Encounter.type} encounter",
+   "shortcuts": [
+    "procedures_during_those_encounters"
+   ]
+  },
+  "T09": {
+   "answer_size_ok": 84,
+   "candidates": 84,
+   "candidates_all": 237,
+   "discriminative": 84,
+   "discriminative_patients": 21,
+   "median_answer_size": 10.0,
+   "patients": 21,
+   "question": "Lab tests with a higher value at the first measurement after {drug} was first prescribed than at the last before",
+   "shortcuts": [
+    "all_labs_after"
+   ]
+  },
+  "T10": {
+   "question": "Findings explicitly denied in medigraph-injected notes written after {condition} was first diagnosed",
+   "status": "needs injected note facts (M5); not counted yet"
+  }
+ }
+}

@@ -1,0 +1,15 @@
+{
+ "cohort_manifest_sha256": "d0ade5772e1a3cbd16a490bf688243f9eb73eee36a12a558ad12cc2f4ee7002c",
+ "data_label": "synthetic",
+ "files": {
+  "coding_map_v2.json": "d7300efab12a28b98d00403ae4d29302f01ea1920a4c6813f18904322bc47d50",
+  "gold/gold_answers_v2.jsonl": "cd117d0342308e44be821805dcb9d983a83397c4b1479ecd1cbe3b0aef3289c0",
+  "questions_v2.jsonl": "559f644b6779eca8ec12603601a19892e9100433eb6c47c63288f53d29917bbb",
+  "selection_v2.json": "abeb273f81ff847f3503a83ecad9a5ba54665752e60120734bd564024c392a42"
+ },
+ "notes_bundles_sha256": "310787806c125fb4cd3a49d6ebe12ac966237dc8ca5f7608a5317c0f4eb5a0bf",
+ "notes_seeds_sha256": "6762b7dcf5a7dfdeb6521e4bfd67bfee6e9c5a765f4b1818cdc56b83bbe095ae",
+ "seed": 1602,
+ "suite": "v2",
+ "suite_v1_lock_sha256": "d4f091ca12a30b4b28b0a5c524b5ee581b3a8becbfbc20880bda7ab44fe71443"
+}

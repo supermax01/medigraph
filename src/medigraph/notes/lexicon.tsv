@@ -1,0 +1,323 @@
+# Lexicon of medigraph's dictionary note extractor (dict-negex-v1). Written by `medigraph notes lexicon`;
+# do not edit by hand. Synthetic data only.
+# Terms come from (1) the displays of the cohort's conditions, allergies and medications (primary coding,
+# SNOMED semantic tag removed) and (2) the display and synonym forms of src/medigraph/synth/note_vocab.tsv,
+# the vocabulary the note injector writes from. The injector's held-out forms (lay terms, abbreviations,
+# misspellings, brand names) are left out on purpose, so the extractor is expected to miss them (D17).
+# Because the lexicon reads the injector's vocabulary, detection on the injected notes is a design check of
+# templated synthetic text, not a measure of how this extractor would do on real notes.
+# terms: 313 (cohort only 254, vocabulary only 48, both 11); dropped because they would name two concepts: 0
+term	system	code	display	source
+0.4 ML Enoxaparin sodium 100 MG/ML Prefilled Syringe	http://www.nlm.nih.gov/research/umls/rxnorm	854235	0.4 ML Enoxaparin sodium 100 MG/ML Prefilled Syringe	cohort MedicationAdministration,cohort MedicationRequest
+1 ML Enoxaparin sodium 150 MG/ML Prefilled Syringe	http://www.nlm.nih.gov/research/umls/rxnorm	854252	1 ML Enoxaparin sodium 150 MG/ML Prefilled Syringe	cohort MedicationAdministration,cohort MedicationRequest
+1 ML heparin sodium, porcine 5000 UNT/ML Injection	http://www.nlm.nih.gov/research/umls/rxnorm	1659263	1 ML heparin sodium, porcine 5000 UNT/ML Injection	cohort MedicationAdministration,cohort MedicationRequest
+1 ML medroxyprogesterone acetate 150 MG/ML Injection	http://www.nlm.nih.gov/research/umls/rxnorm	1000126	1 ML medroxyprogesterone acetate 150 MG/ML Injection	cohort MedicationAdministration,cohort MedicationRequest
+10 ML Alfentanil 0.5 MG/ML Injection	http://www.nlm.nih.gov/research/umls/rxnorm	1723208	10 ML Alfentanil 0.5 MG/ML Injection	cohort MedicationAdministration,cohort MedicationRequest
+10 ML Fentanyl 0.05 MG/ML Injection	http://www.nlm.nih.gov/research/umls/rxnorm	1735006	10 ML Fentanyl 0.05 MG/ML Injection	cohort MedicationAdministration,cohort MedicationRequest
+100 ML Propofol 10 MG/ML Injection	http://www.nlm.nih.gov/research/umls/rxnorm	1808217	100 ML Propofol 10 MG/ML Injection	cohort MedicationAdministration,cohort MedicationRequest
+120 ACTUAT fluticasone propionate 0.11 MG/ACTUAT Metered Dose Inhaler [Flovent]	http://www.nlm.nih.gov/research/umls/rxnorm	896001	120 ACTUAT fluticasone propionate 0.11 MG/ACTUAT Metered Dose Inhaler [Flovent]	cohort MedicationRequest
+2 ML morphine sulfate 1 MG/ML Injection	http://www.nlm.nih.gov/research/umls/rxnorm	1728805	2 ML morphine sulfate 1 MG/ML Injection	cohort MedicationAdministration,cohort MedicationRequest
+2 ML Ondansetron 2 MG/ML Injection	http://www.nlm.nih.gov/research/umls/rxnorm	1740467	2 ML Ondansetron 2 MG/ML Injection	cohort MedicationAdministration,cohort MedicationRequest
+{21 (ethinyl estradiol 0.03 MG / levonorgestrel 0.15 MG Oral Tablet) / 7 (inert ingredients 1 MG Oral Tablet) } Pack [Levora 0.15/30 28 Day]	http://www.nlm.nih.gov/research/umls/rxnorm	748879	{21 (ethinyl estradiol 0.03 MG / levonorgestrel 0.15 MG Oral Tablet) / 7 (inert ingredients 1 MG Oral Tablet) } Pack [Levora 0.15/30 28 Day]	cohort MedicationRequest
+24 HR Donepezil hydrochloride 10 MG / Memantine hydrochloride 28 MG Extended Release Oral Capsule	http://www.nlm.nih.gov/research/umls/rxnorm	1599803	24 HR Donepezil hydrochloride 10 MG / Memantine hydrochloride 28 MG Extended Release Oral Capsule	cohort MedicationRequest
+24 HR Metformin hydrochloride 500 MG Extended Release Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	860975	24 HR Metformin hydrochloride 500 MG Extended Release Oral Tablet	cohort MedicationRequest
+24 HR metoprolol succinate 100 MG Extended Release Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	866412	24 HR metoprolol succinate 100 MG Extended Release Oral Tablet	cohort MedicationRequest
+24 HR metoprolol succinate 25 MG Extended Release Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	866427	24 HR metoprolol succinate 25 MG Extended Release Oral Tablet	cohort MedicationRequest
+24 HR metoprolol succinate 50 MG Extended Release Oral Tablet [Toprol]	http://www.nlm.nih.gov/research/umls/rxnorm	866438	24 HR metoprolol succinate 50 MG Extended Release Oral Tablet [Toprol]	cohort MedicationRequest
+24 HR propranolol hydrochloride 120 MG Extended Release Oral Capsule	http://www.nlm.nih.gov/research/umls/rxnorm	856460	24 HR propranolol hydrochloride 120 MG Extended Release Oral Capsule	cohort MedicationRequest
+25 ML protamine sulfate (USP) 10 MG/ML Injection	http://www.nlm.nih.gov/research/umls/rxnorm	1796676	25 ML protamine sulfate (USP) 10 MG/ML Injection	cohort MedicationAdministration,cohort MedicationRequest
+{28 (norethindrone 0.35 MG Oral Tablet) } Pack [Camila 28 Day]	http://www.nlm.nih.gov/research/umls/rxnorm	748962	{28 (norethindrone 0.35 MG Oral Tablet) } Pack [Camila 28 Day]	cohort MedicationRequest
+50 ML bivalirudin 5 MG/ML Injection	http://www.nlm.nih.gov/research/umls/rxnorm	1997015	50 ML bivalirudin 5 MG/ML Injection	cohort MedicationAdministration,cohort MedicationRequest
+{7 (ethinyl estradiol 0.035 MG / norgestimate 0.18 MG Oral Tablet) / 7 (ethinyl estradiol 0.035 MG / norgestimate 0.215 MG Oral Tablet) / 7 (ethinyl estradiol 0.035 MG / norgestimate 0.25 MG Oral Tablet) / 7 (inert ingredients 1 MG Oral Tablet) } Pack [Trinessa 28 Day]	http://www.nlm.nih.gov/research/umls/rxnorm	751905	{7 (ethinyl estradiol 0.035 MG / norgestimate 0.18 MG Oral Tablet) / 7 (ethinyl estradiol 0.035 MG / norgestimate 0.215 MG Oral Tablet) / 7 (ethinyl estradiol 0.035 MG / norgestimate 0.25 MG Oral Tablet) / 7 (inert ingredients 1 MG Oral Tablet) } Pack [Trinessa 28 Day]	cohort MedicationRequest
+abdominal pain	http://snomed.info/sct	21522001	Abdominal pain (finding)	vocab display
+Abnormal findings diagnostic imaging heart+coronary circulat	http://snomed.info/sct	274531002	Abnormal findings diagnostic imaging heart+coronary circulat (finding)	cohort Condition
+Accretion on tooth	http://snomed.info/sct	1172608001	Accretion on tooth	cohort Condition
+Acetaminophen 21.7 MG/ML / Dextromethorphan Hydrobromide 1 MG/ML / doxylamine succinate 0.417 MG/ML Oral Solution	http://www.nlm.nih.gov/research/umls/rxnorm	1043400	Acetaminophen 21.7 MG/ML / Dextromethorphan Hydrobromide 1 MG/ML / doxylamine succinate 0.417 MG/ML Oral Solution	cohort MedicationRequest
+Acetaminophen 300 MG / Hydrocodone Bitartrate 5 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	856987	Acetaminophen 300 MG / Hydrocodone Bitartrate 5 MG Oral Tablet	cohort MedicationRequest
+Acetaminophen 325 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	313782	Acetaminophen 325 MG Oral Tablet	cohort MedicationRequest,vocab display
+Acetaminophen 325 MG Oral Tablet [Tylenol]	http://www.nlm.nih.gov/research/umls/rxnorm	209387	Acetaminophen 325 MG Oral Tablet [Tylenol]	cohort MedicationRequest
+Acetaminophen 325 MG / Oxycodone Hydrochloride 10 MG Oral Tablet [Percocet]	http://www.nlm.nih.gov/research/umls/rxnorm	1049625	Acetaminophen 325 MG / Oxycodone Hydrochloride 10 MG Oral Tablet [Percocet]	cohort MedicationRequest
+Acetaminophen 325 MG / oxyCODONE Hydrochloride 5 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	1049221	Acetaminophen 325 MG / oxyCODONE Hydrochloride 5 MG Oral Tablet	cohort MedicationRequest
+acetaminophen 325 mg tablet	http://www.nlm.nih.gov/research/umls/rxnorm	313782	Acetaminophen 325 MG Oral Tablet	vocab synonym
+Acetaminophen 500 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	198440	Acetaminophen 500 MG Oral Tablet	cohort MedicationAdministration,cohort MedicationRequest
+Acute bacterial sinusitis	http://snomed.info/sct	75498004	Acute bacterial sinusitis (disorder)	cohort Condition
+Acute bronchitis	http://snomed.info/sct	10509002	Acute bronchitis (disorder)	cohort Condition
+Acute gingivitis	http://snomed.info/sct	31642005	Acute gingivitis	cohort Condition
+Acute gingivitis, plaque induced	http://hl7.org/fhir/sid/icd-10	K05.00	Acute gingivitis, plaque induced	cohort Condition
+Acute infective cystitis	http://snomed.info/sct	307426000	Acute infective cystitis (disorder)	cohort Condition
+Acute non-ST segment elevation myocardial infarction	http://snomed.info/sct	401314000	Acute non-ST segment elevation myocardial infarction (disorder)	cohort Condition
+Acute pulmonary embolism	http://snomed.info/sct	706870000	Acute pulmonary embolism (disorder)	cohort Condition
+Acute ST segment elevation myocardial infarction	http://snomed.info/sct	401303003	Acute ST segment elevation myocardial infarction (disorder)	cohort Condition
+Acute viral pharyngitis	http://snomed.info/sct	195662009	Acute viral pharyngitis (disorder)	cohort Condition
+ageusia	http://snomed.info/sct	36955009	Loss of taste (finding)	vocab synonym
+albuterol 0.417 MG/ML Inhalation Solution	http://www.nlm.nih.gov/research/umls/rxnorm	351136	albuterol 0.417 MG/ML Inhalation Solution	cohort MedicationRequest
+Alendronic acid 10 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	904419	Alendronic acid 10 MG Oral Tablet	cohort MedicationRequest
+Allergic disposition	http://snomed.info/sct	609328004	Allergic disposition (finding)	cohort AllergyIntolerance
+Allopurinol 100 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	197319	Allopurinol 100 MG Oral Tablet	cohort MedicationRequest
+Alzheimer's disease	http://snomed.info/sct	26929004	Alzheimer's disease (disorder)	cohort Condition
+amLODIPine 2.5 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	308136	amLODIPine 2.5 MG Oral Tablet	cohort MedicationRequest
+Amoxicillin 250 MG / Clavulanate 125 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	562251	Amoxicillin 250 MG / Clavulanate 125 MG Oral Tablet	cohort MedicationRequest
+Amoxicillin 250 MG Oral Capsule	http://www.nlm.nih.gov/research/umls/rxnorm	308182	Amoxicillin 250 MG Oral Capsule	cohort MedicationRequest
+anastrozole 1 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	199224	anastrozole 1 MG Oral Tablet	cohort MedicationAdministration,cohort MedicationRequest
+Anemia	http://snomed.info/sct	271737000	Anemia (disorder)	cohort Condition
+Animal dander	http://snomed.info/sct	264287008	Animal dander (substance)	cohort AllergyIntolerance
+Aortic valve stenosis	http://snomed.info/sct	60573004	Aortic valve stenosis (disorder)	cohort Condition
+Arrested dental caries	http://hl7.org/fhir/sid/icd-10	K02.3	Arrested dental caries	cohort Condition
+arthralgia	http://snomed.info/sct	57676002	Joint pain	vocab synonym
+Aspirin	http://www.nlm.nih.gov/research/umls/rxnorm	1191	Aspirin	cohort AllergyIntolerance
+aspirin 325 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	212033	aspirin 325 MG Oral Tablet	cohort MedicationAdministration,cohort MedicationRequest
+aspirin 81 MG Oral Capsule [Vazalore]	http://www.nlm.nih.gov/research/umls/rxnorm	2563431	aspirin 81 MG Oral Capsule [Vazalore]	cohort MedicationRequest
+aspirin 81 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	243670	aspirin 81 MG Oral Tablet	cohort MedicationRequest
+Astemizole 10 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	197378	Astemizole 10 MG Oral Tablet	cohort MedicationRequest
+atenolol 25 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	197380	atenolol 25 MG Oral Tablet	cohort MedicationRequest
+atorvastatin 10 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	617312	atorvastatin 10 MG Oral Tablet	cohort MedicationRequest
+atorvastatin 40 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	617311	atorvastatin 40 MG Oral Tablet	cohort MedicationRequest
+atorvastatin 80 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	259255	atorvastatin 80 MG Oral Tablet	cohort MedicationRequest
+azithromycin 250 MG Oral Tablet [Zithromax]	http://www.nlm.nih.gov/research/umls/rxnorm	212446	azithromycin 250 MG Oral Tablet [Zithromax]	cohort MedicationRequest
+Benign neoplasm of other and unspecified parts of mouth	http://hl7.org/fhir/sid/icd-10	D10.3	Benign neoplasm of other and unspecified parts of mouth	cohort Condition
+Benign neoplasm of other parts of mouth	http://hl7.org/fhir/sid/icd-10	D10.39	Benign neoplasm of other parts of mouth	cohort Condition
+Blighted ovum	http://snomed.info/sct	35999006	Blighted ovum (disorder)	cohort Condition
+Body mass index 30+ - obesity	http://snomed.info/sct	162864005	Body mass index 30+ - obesity (finding)	cohort Condition
+breathlessness	http://snomed.info/sct	267036007	Dyspnea (finding)	vocab synonym
+Burn injury	http://snomed.info/sct	48333001	Burn injury (morphologic abnormality)	cohort Condition
+Carcinoma in situ of lip, oral cavity and pharynx	http://hl7.org/fhir/sid/icd-10	D00.0	Carcinoma in situ of lip, oral cavity and pharynx	cohort Condition
+carvedilol 12.5 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	200032	carvedilol 12.5 MG Oral Tablet	cohort MedicationRequest
+cefazolin 2000 MG Injection	http://www.nlm.nih.gov/research/umls/rxnorm	1665060	cefazolin 2000 MG Injection	cohort MedicationAdministration,cohort MedicationRequest
+Cellulitis and abscess of mouth	http://hl7.org/fhir/sid/icd-10	K12.2	Cellulitis and abscess of mouth	cohort Condition
+cetirizine 10 mg tablet	http://www.nlm.nih.gov/research/umls/rxnorm	1014678	cetirizine hydrochloride 10 MG Oral Tablet	vocab synonym
+cetirizine hydrochloride 10 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	1014678	cetirizine hydrochloride 10 MG Oral Tablet	vocab display
+chill	http://snomed.info/sct	43724002	Chill (finding)	vocab display
+chills	http://snomed.info/sct	43724002	Chill (finding)	vocab synonym
+Chlorpheniramine Maleate 2 MG/ML Oral Solution	http://www.nlm.nih.gov/research/umls/rxnorm	477045	Chlorpheniramine Maleate 2 MG/ML Oral Solution	cohort MedicationRequest
+Chronic intractable migraine without aura	http://snomed.info/sct	124171000119105	Chronic intractable migraine without aura (disorder)	cohort Condition
+Chronic kidney disease stage 1	http://snomed.info/sct	431855005	Chronic kidney disease stage 1 (disorder)	cohort Condition
+Chronic kidney disease stage 2	http://snomed.info/sct	431856006	Chronic kidney disease stage 2 (disorder)	cohort Condition
+Chronic kidney disease stage 3	http://snomed.info/sct	433144002	Chronic kidney disease stage 3 (disorder)	cohort Condition
+Chronic low back pain	http://snomed.info/sct	278860009	Chronic low back pain (finding)	cohort Condition
+Chronic neck pain	http://snomed.info/sct	1121000119107	Chronic neck pain (finding)	cohort Condition
+Chronic pain	http://snomed.info/sct	82423001	Chronic pain (finding)	cohort Condition
+Chronic periodontitis	http://snomed.info/sct	5689008	Chronic periodontitis	cohort Condition
+Chronic periodontitis, localized, severe	http://hl7.org/fhir/sid/icd-10	K05.313	Chronic periodontitis, localized, severe	cohort Condition
+Chronic periodontitis, unspecified	http://hl7.org/fhir/sid/icd-10	K05.30	Chronic periodontitis, unspecified	cohort Condition
+Chronic sinusitis	http://snomed.info/sct	40055000	Chronic sinusitis (disorder)	cohort Condition
+ciprofloxacin 500 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	309309	ciprofloxacin 500 MG Oral Tablet	cohort MedicationRequest
+Clopidogrel 75 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	309362	Clopidogrel 75 MG Oral Tablet	cohort MedicationRequest
+Concussion injury of brain	http://snomed.info/sct	110030002	Concussion injury of brain (disorder)	cohort Condition
+Concussion with no loss of consciousness	http://snomed.info/sct	62106007	Concussion with no loss of consciousness (disorder)	cohort Condition
+constipation	http://snomed.info/sct	14760008	Constipation (finding)	vocab display
+costiveness	http://snomed.info/sct	14760008	Constipation (finding)	vocab synonym
+Cough	http://snomed.info/sct	49727002	Cough (finding)	cohort Condition,vocab display
+coughing	http://snomed.info/sct	49727002	Cough (finding)	vocab synonym
+Cracked tooth	http://hl7.org/fhir/sid/icd-10	K03.81	Cracked tooth	cohort Condition
+Dental caries	http://snomed.info/sct	80967001	Dental caries	cohort Condition
+Dental caries on smooth surface penetrating into pulp	http://snomed.info/sct	1086001000119108	Dental caries on smooth surface penetrating into pulp	cohort Condition
+Dental caries, unspecified	http://hl7.org/fhir/sid/icd-10	K02.9	Dental caries, unspecified	cohort Condition
+Dependent drug abuse	http://snomed.info/sct	6525002	Dependent drug abuse (disorder)	cohort Condition
+Diabetes mellitus type 2	http://snomed.info/sct	44054006	Diabetes mellitus type 2 (disorder)	cohort Condition
+diarrhea	http://snomed.info/sct	62315008	Diarrhea (finding)	vocab display
+diphenhydramine 25 mg tablet	http://www.nlm.nih.gov/research/umls/rxnorm	1049630	diphenhydrAMINE Hydrochloride 25 MG Oral Tablet	vocab synonym
+diphenhydrAMINE Hydrochloride 25 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	1049630	diphenhydrAMINE Hydrochloride 25 MG Oral Tablet	cohort MedicationRequest,vocab display
+Disease caused by severe acute respiratory syndrome coronavirus 2	http://snomed.info/sct	840539006	Disease caused by severe acute respiratory syndrome coronavirus 2 (disorder)	cohort Condition
+Disorder of kidney due to diabetes mellitus	http://snomed.info/sct	127013003	Disorder of kidney due to diabetes mellitus (disorder)	cohort Condition
+Disorder of teeth AND/OR supporting structures	http://snomed.info/sct	105995000	Disorder of teeth AND/OR supporting structures	cohort Condition
+Disorder of teeth and supporting structures, unspecified	http://hl7.org/fhir/sid/icd-10	K08.9	Disorder of teeth and supporting structures, unspecified	cohort Condition
+Disturbances in tooth eruption	http://hl7.org/fhir/sid/icd-10	K00.6	Disturbances in tooth eruption	cohort Condition
+dizziness	http://snomed.info/sct	404640003	Dizziness (finding)	vocab display
+doxycycline hyclate 100 MG	http://www.nlm.nih.gov/research/umls/rxnorm	1649987	doxycycline hyclate 100 MG	cohort MedicationRequest
+duloxetine 20 MG Delayed Release Oral Capsule	http://www.nlm.nih.gov/research/umls/rxnorm	596926	duloxetine 20 MG Delayed Release Oral Capsule	cohort MedicationRequest
+Dyspnea	http://snomed.info/sct	267036007	Dyspnea (finding)	cohort Condition,vocab display
+edema	http://snomed.info/sct	267038008	Edema (finding)	vocab display
+Educated to high school level	http://snomed.info/sct	473461003	Educated to high school level (finding)	cohort Condition
+Eggs (edible)	http://snomed.info/sct	102263004	Eggs (edible) (substance)	cohort AllergyIntolerance
+elevated temperature	http://snomed.info/sct	386661006	Fever (finding)	vocab synonym
+enalapril maleate 10 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	858817	enalapril maleate 10 MG Oral Tablet	cohort MedicationRequest
+enalapril maleate 20 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	858810	enalapril maleate 20 MG Oral Tablet	cohort MedicationRequest
+Encounter for antineoplastic radiation therapy	http://hl7.org/fhir/sid/icd-10	Z51.0	Encounter for antineoplastic radiation therapy	cohort Condition
+Essential hypertension	http://snomed.info/sct	59621000	Essential hypertension (disorder)	cohort Condition
+Etonogestrel 68 MG Drug Implant	http://www.nlm.nih.gov/research/umls/rxnorm	389221	Etonogestrel 68 MG Drug Implant	cohort MedicationAdministration,cohort MedicationRequest
+exhaustion	http://snomed.info/sct	84229001	Fatigue (finding)	vocab synonym
+Facial laceration	http://snomed.info/sct	370247008	Facial laceration (disorder)	cohort Condition
+Failure of osseointegration of dental implant	http://snomed.info/sct	442437005	Failure of osseointegration of dental implant	cohort Condition
+fatigue	http://snomed.info/sct	84229001	Fatigue (finding)	vocab display
+ferrous sulfate 325 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	310325	ferrous sulfate 325 MG Oral Tablet	cohort MedicationRequest
+Fever	http://snomed.info/sct	386661006	Fever (finding)	cohort Condition,vocab display
+fexofenadine 60 mg tablet	http://www.nlm.nih.gov/research/umls/rxnorm	997501	Fexofenadine hydrochloride 60 MG Oral Tablet	vocab synonym
+Fexofenadine hydrochloride 60 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	997501	Fexofenadine hydrochloride 60 MG Oral Tablet	vocab display
+Fish	http://snomed.info/sct	735971005	Fish (substance)	cohort AllergyIntolerance
+Fracture of ankle	http://snomed.info/sct	16114001	Fracture of ankle (disorder)	cohort Condition
+Fracture of bone	http://snomed.info/sct	125605004	Fracture of bone (disorder)	cohort Condition
+Fracture of clavicle	http://snomed.info/sct	58150001	Fracture of clavicle (disorder)	cohort Condition
+Fracture of forearm	http://snomed.info/sct	65966004	Fracture of forearm (disorder)	cohort Condition
+Fracture of tooth (traumatic), initial encounter for closed fracture	http://hl7.org/fhir/sid/icd-10	S02.5XXA	Fracture of tooth (traumatic), initial encounter for closed fracture	cohort Condition
+Fracture subluxation of wrist	http://snomed.info/sct	263102004	Fracture subluxation of wrist (disorder)	cohort Condition
+Full-time employment	http://snomed.info/sct	160903007	Full-time employment (finding)	cohort Condition
+Galantamine 4 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	310436	Galantamine 4 MG Oral Tablet	cohort MedicationRequest
+Generalised chronic periodontitis	http://snomed.info/sct	707251008	Generalised chronic periodontitis	cohort Condition
+Gingivitis	http://snomed.info/sct	66383009	Gingivitis (disorder)	cohort Condition
+Gout	http://snomed.info/sct	90560007	Gout	cohort Condition
+Grass pollen	http://snomed.info/sct	256277009	Grass pollen (substance)	cohort AllergyIntolerance
+Has a criminal record	http://snomed.info/sct	266948004	Has a criminal record (finding)	cohort Condition
+head pain	http://snomed.info/sct	25064002	Headache (finding)	vocab synonym
+headache	http://snomed.info/sct	25064002	Headache (finding)	vocab display
+heparin sodium, porcine 100 UNT/ML Injectable Solution	http://www.nlm.nih.gov/research/umls/rxnorm	1361048	heparin sodium, porcine 100 UNT/ML Injectable Solution	cohort MedicationAdministration,cohort MedicationRequest
+History of aortic valve replacement	http://snomed.info/sct	1231000119100	History of aortic valve replacement (situation)	cohort Condition
+History of appendectomy	http://snomed.info/sct	428251008	History of appendectomy (situation)	cohort Condition
+History of artificial joint	http://snomed.info/sct	161679004	History of artificial joint (situation)	cohort Condition
+History of coronary artery bypass grafting	http://snomed.info/sct	399261000	History of coronary artery bypass grafting (situation)	cohort Condition
+History of myocardial infarction	http://snomed.info/sct	399211009	History of myocardial infarction (situation)	cohort Condition
+History of seizure	http://snomed.info/sct	1290882004	History of seizure (situation)	cohort Condition
+History of tubal ligation	http://snomed.info/sct	267020005	History of tubal ligation (situation)	cohort Condition
+Homeless	http://snomed.info/sct	32911000	Homeless (finding)	cohort Condition
+House dust mite	http://snomed.info/sct	260147004	House dust mite (organism)	cohort AllergyIntolerance
+Housing unsatisfactory	http://snomed.info/sct	105531004	Housing unsatisfactory (finding)	cohort Condition
+Hydrochlorothiazide 25 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	310798	Hydrochlorothiazide 25 MG Oral Tablet	cohort MedicationRequest
+hydrochlorothiazide 25 MG / valsartan 320 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	636045	hydrochlorothiazide 25 MG / valsartan 320 MG Oral Tablet	cohort MedicationRequest
+Hydrocortisone 10 MG/ML Topical Cream	http://www.nlm.nih.gov/research/umls/rxnorm	106258	Hydrocortisone 10 MG/ML Topical Cream	cohort MedicationRequest
+Hyperglycemia	http://snomed.info/sct	80394007	Hyperglycemia (disorder)	cohort Condition
+Hyperlipidemia	http://snomed.info/sct	55822004	Hyperlipidemia (disorder)	cohort Condition
+Hypertriglyceridemia	http://snomed.info/sct	302870006	Hypertriglyceridemia (disorder)	cohort Condition
+Hypoxemia	http://snomed.info/sct	389087006	Hypoxemia (disorder)	cohort Condition
+Ibuprofen 200 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	310965	Ibuprofen 200 MG Oral Tablet	cohort MedicationRequest,vocab display
+ibuprofen 200 mg tablet	http://www.nlm.nih.gov/research/umls/rxnorm	310965	Ibuprofen 200 MG Oral Tablet	vocab synonym
+Ibuprofen 400 MG Oral Tablet [Ibu]	http://www.nlm.nih.gov/research/umls/rxnorm	206905	Ibuprofen 400 MG Oral Tablet [Ibu]	cohort MedicationRequest
+Idiopathic atrophic hypothyroidism	http://snomed.info/sct	83664006	Idiopathic atrophic hypothyroidism (disorder)	cohort Condition
+Impacted molars	http://snomed.info/sct	196416002	Impacted molars (disorder)	cohort Condition
+Impacted teeth	http://hl7.org/fhir/sid/icd-10	K01.1	Impacted teeth	cohort Condition
+Impacted tooth	http://snomed.info/sct	235104008	Impacted tooth	cohort Condition
+insulin isophane, human 70 UNT/ML / insulin, regular, human 30 UNT/ML Injectable Suspension [Humulin]	http://www.nlm.nih.gov/research/umls/rxnorm	106892	insulin isophane, human 70 UNT/ML / insulin, regular, human 30 UNT/ML Injectable Suspension [Humulin]	cohort MedicationRequest
+insulin, regular, human 100 UNT/ML Injectable Solution	http://www.nlm.nih.gov/research/umls/rxnorm	311034	insulin, regular, human 100 UNT/ML Injectable Solution	cohort MedicationAdministration,cohort MedicationRequest
+Ischemic heart disease	http://snomed.info/sct	414545008	Ischemic heart disease (disorder)	cohort Condition
+itching	http://snomed.info/sct	418290006	Itching (finding)	vocab display
+Joint pain	http://snomed.info/sct	57676002	Joint pain	cohort Condition,vocab display
+Laceration - injury	http://snomed.info/sct	312608009	Laceration - injury (disorder)	cohort Condition
+Laceration of foot	http://snomed.info/sct	284551006	Laceration of foot (disorder)	cohort Condition
+Laceration of forearm	http://snomed.info/sct	283371005	Laceration of forearm (disorder)	cohort Condition
+Laceration of thigh	http://snomed.info/sct	283385000	Laceration of thigh (disorder)	cohort Condition
+Lack of access to transportation	http://snomed.info/sct	713458007	Lack of access to transportation (finding)	cohort Condition
+Latex	http://snomed.info/sct	111088007	Latex (substance)	cohort AllergyIntolerance
+Leukoplakia of oral mucosa, including tongue	http://hl7.org/fhir/sid/icd-10	K13.21	Leukoplakia of oral mucosa, including tongue	cohort Condition
+levonorgestrel 0.000813 MG/HR Intrauterine System [Liletta]	http://www.nlm.nih.gov/research/umls/rxnorm	1605257	levonorgestrel 0.000813 MG/HR Intrauterine System [Liletta]	cohort MedicationAdministration,cohort MedicationRequest
+Levothyroxine Sodium 0.075 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	966222	Levothyroxine Sodium 0.075 MG Oral Tablet	cohort MedicationRequest
+lightheadedness	http://snomed.info/sct	404640003	Dizziness (finding)	vocab synonym
+Limited social contact	http://snomed.info/sct	423315002	Limited social contact (finding)	cohort Condition
+lisinopril 10 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	314076	lisinopril 10 MG Oral Tablet	cohort MedicationRequest
+Localised chronic periodontitis	http://snomed.info/sct	707252001	Localised chronic periodontitis	cohort Condition
+Localized, primary osteoarthritis of the hand	http://snomed.info/sct	201834006	Localized, primary osteoarthritis of the hand (disorder)	cohort Condition
+loose stools	http://snomed.info/sct	62315008	Diarrhea (finding)	vocab synonym
+Loratadine 10 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	311372	Loratadine 10 MG Oral Tablet	vocab display
+loratadine 10 mg tablet	http://www.nlm.nih.gov/research/umls/rxnorm	311372	Loratadine 10 MG Oral Tablet	vocab synonym
+losartan potassium 25 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	979485	losartan potassium 25 MG Oral Tablet	cohort MedicationRequest
+losartan potassium 50 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	979492	losartan potassium 50 MG Oral Tablet	cohort MedicationRequest
+Loss of taste	http://snomed.info/sct	36955009	Loss of taste (finding)	cohort Condition,vocab display
+Malignant neoplasm of breast	http://snomed.info/sct	254837009	Malignant neoplasm of breast (disorder)	cohort Condition
+Malignant neoplasm of parotid gland	http://hl7.org/fhir/sid/icd-10	C07	Malignant neoplasm of parotid gland	cohort Condition
+Medication review due	http://snomed.info/sct	314529007	Medication review due (situation)	cohort Condition
+Meperidine Hydrochloride 50 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	861467	Meperidine Hydrochloride 50 MG Oral Tablet	cohort MedicationRequest
+Metabolic syndrome X	http://snomed.info/sct	237602007	Metabolic syndrome X (disorder)	cohort Condition
+metoprolol tartrate 25 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	866924	metoprolol tartrate 25 MG Oral Tablet	cohort MedicationRequest
+Microalbuminuria due to type 2 diabetes mellitus	http://snomed.info/sct	90781000119102	Microalbuminuria due to type 2 diabetes mellitus (disorder)	cohort Condition
+Midazolam 1 MG/ML Injectable Solution	http://www.nlm.nih.gov/research/umls/rxnorm	311700	Midazolam 1 MG/ML Injectable Solution	cohort MedicationAdministration,cohort MedicationRequest
+Milnacipran hydrochloride 100 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	833135	Milnacipran hydrochloride 100 MG Oral Tablet	cohort MedicationRequest
+Miscarriage in first trimester	http://snomed.info/sct	19169002	Miscarriage in first trimester (disorder)	cohort Condition
+Misuses drugs	http://snomed.info/sct	361055000	Misuses drugs (finding)	cohort Condition
+Mold	http://snomed.info/sct	84489001	Mold (organism)	cohort AllergyIntolerance
+Muscle pain	http://snomed.info/sct	68962001	Muscle pain (finding)	cohort Condition,vocab display
+myalgia	http://snomed.info/sct	68962001	Muscle pain (finding)	vocab synonym
+Myocardial infarction	http://snomed.info/sct	22298006	Myocardial infarction (disorder)	cohort Condition
+Naproxen 500 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	198014	Naproxen 500 MG Oral Tablet	cohort MedicationRequest
+Naproxen sodium 220 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	849574	Naproxen sodium 220 MG Oral Tablet	cohort MedicationRequest,vocab display
+naproxen sodium 220 mg tablet	http://www.nlm.nih.gov/research/umls/rxnorm	849574	Naproxen sodium 220 MG Oral Tablet	vocab synonym
+nasal congestion	http://snomed.info/sct	68235000	Nasal congestion (finding)	vocab display
+nasal stuffiness	http://snomed.info/sct	68235000	Nasal congestion (finding)	vocab synonym
+nausea	http://snomed.info/sct	422587007	Nausea (finding)	vocab display
+NDA020503 200 ACTUAT Albuterol 0.09 MG/ACTUAT Metered Dose Inhaler	http://www.nlm.nih.gov/research/umls/rxnorm	2123111	NDA020503 200 ACTUAT Albuterol 0.09 MG/ACTUAT Metered Dose Inhaler	cohort MedicationAdministration,cohort MedicationRequest
+Neuropathy due to type 2 diabetes mellitus	http://snomed.info/sct	368581000119106	Neuropathy due to type 2 diabetes mellitus (disorder)	cohort Condition
+nitrofurantoin, macrocrystals 25 MG / nitrofurantoin, monohydrate 75 MG [Macrobid]	http://www.nlm.nih.gov/research/umls/rxnorm	1648756	nitrofurantoin, macrocrystals 25 MG / nitrofurantoin, monohydrate 75 MG [Macrobid]	cohort MedicationRequest
+Nitroglycerin 0.4 MG/ACTUAT Mucosal Spray	http://www.nlm.nih.gov/research/umls/rxnorm	705129	Nitroglycerin 0.4 MG/ACTUAT Mucosal Spray	cohort MedicationRequest
+nitroglycerin 0.4 MG Sublingual Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	198039	nitroglycerin 0.4 MG Sublingual Tablet	cohort MedicationAdministration,cohort MedicationRequest
+Nonproliferative diabetic retinopathy due to type II diabetes mellitus	http://snomed.info/sct	1551000119108	Nonproliferative diabetic retinopathy due to type II diabetes mellitus	cohort Condition
+Normal pregnancy	http://snomed.info/sct	72892002	Normal pregnancy (finding)	cohort Condition
+Not in labor force	http://snomed.info/sct	741062008	Not in labor force (finding)	cohort Condition
+Obstructive sleep apnea syndrome	http://snomed.info/sct	78275009	Obstructive sleep apnea syndrome (disorder)	cohort Condition
+Only received primary school education	http://snomed.info/sct	224295006	Only received primary school education (finding)	cohort Condition
+Opioid abuse	http://snomed.info/sct	5602001	Opioid abuse	cohort Condition
+Oral mucositis (ulcerative) due to antineoplastic therapy	http://hl7.org/fhir/sid/icd-10	K12.31	Oral mucositis (ulcerative) due to antineoplastic therapy	cohort Condition
+Osteoarthritis of hip	http://snomed.info/sct	239872002	Osteoarthritis of hip (disorder)	cohort Condition
+Osteoarthritis of knee	http://snomed.info/sct	239873007	Osteoarthritis of knee (disorder)	cohort Condition
+Osteoporosis	http://snomed.info/sct	64859006	Osteoporosis (disorder)	cohort Condition
+Other specified disorders of teeth and supporting structures	http://hl7.org/fhir/sid/icd-10	K08.8	Other specified disorders of teeth and supporting structures	cohort Condition
+Overdose	http://snomed.info/sct	1149222004	Overdose (disorder)	cohort Condition
+Paclitaxel 100 MG Injection	http://www.nlm.nih.gov/research/umls/rxnorm	583214	Paclitaxel 100 MG Injection	cohort MedicationAdministration,cohort MedicationRequest
+paracetamol 325 mg tablet	http://www.nlm.nih.gov/research/umls/rxnorm	313782	Acetaminophen 325 MG Oral Tablet	vocab synonym
+Part-time employment	http://snomed.info/sct	160904001	Part-time employment (finding)	cohort Condition
+Partial thickness burn	http://snomed.info/sct	403191005	Partial thickness burn (disorder)	cohort Condition
+Past pregnancy history of miscarriage	http://snomed.info/sct	161744009	Past pregnancy history of miscarriage (situation)	cohort Condition
+Peanut	http://snomed.info/sct	762952008	Peanut (substance)	cohort AllergyIntolerance
+Penicillin V	http://www.nlm.nih.gov/research/umls/rxnorm	7984	Penicillin V	cohort AllergyIntolerance
+Penicillin V Potassium 500 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	834102	Penicillin V Potassium 500 MG Oral Tablet	cohort MedicationRequest
+Periapical abscess without sinus	http://hl7.org/fhir/sid/icd-10	K04.7	Periapical abscess without sinus	cohort Condition
+Periodontal disease	http://snomed.info/sct	2556008	Periodontal disease	cohort Condition
+Pneumonia	http://snomed.info/sct	233604007	Pneumonia (disorder)	cohort Condition
+Polyp of colon	http://snomed.info/sct	68496003	Polyp of colon (disorder)	cohort Condition
+prasugrel 10 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	855812	prasugrel 10 MG Oral Tablet	cohort MedicationAdministration,cohort MedicationRequest
+pravastatin sodium 20 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	904467	pravastatin sodium 20 MG Oral Tablet	cohort MedicationRequest
+Prediabetes	http://snomed.info/sct	714628002	Prediabetes (finding)	cohort Condition
+pregabalin 100 MG Oral Capsule	http://www.nlm.nih.gov/research/umls/rxnorm	483438	pregabalin 100 MG Oral Capsule	cohort MedicationRequest
+Preinfarction syndrome	http://snomed.info/sct	4557003	Preinfarction syndrome (disorder)	cohort Condition
+Primary fibromyalgia syndrome	http://snomed.info/sct	95417003	Primary fibromyalgia syndrome (disorder)	cohort Condition
+Proteinuria due to type 2 diabetes mellitus	http://snomed.info/sct	157141000119108	Proteinuria due to type 2 diabetes mellitus (disorder)	cohort Condition
+pruritus	http://snomed.info/sct	418290006	Itching (finding)	vocab synonym
+Pulmonic valve regurgitation	http://snomed.info/sct	91434003	Pulmonic valve regurgitation (disorder)	cohort Condition
+pyrexia	http://snomed.info/sct	386661006	Fever (finding)	vocab synonym
+queasiness	http://snomed.info/sct	422587007	Nausea (finding)	vocab synonym
+Received higher education	http://snomed.info/sct	224299000	Received higher education (finding)	cohort Condition
+Recurrent urinary tract infection	http://snomed.info/sct	197927001	Recurrent urinary tract infection (disorder)	cohort Condition
+Reports of violence in the environment	http://snomed.info/sct	424393004	Reports of violence in the environment (finding)	cohort Condition
+Respiratory distress	http://snomed.info/sct	271825005	Respiratory distress (finding)	cohort Condition
+rigors	http://snomed.info/sct	43724002	Chill (finding)	vocab synonym
+Risk activity involvement	http://snomed.info/sct	160968000	Risk activity involvement (finding)	cohort Condition
+Rocuronium bromide 10 MG/ML Injectable Solution	http://www.nlm.nih.gov/research/umls/rxnorm	1234995	Rocuronium bromide 10 MG/ML Injectable Solution	cohort MedicationAdministration,cohort MedicationRequest
+Secondary malignant neoplasm of lung	http://hl7.org/fhir/sid/icd-10	C78.0	Secondary malignant neoplasm of lung	cohort Condition
+Seizure disorder	http://snomed.info/sct	128613002	Seizure disorder (disorder)	cohort Condition
+Sepsis	http://snomed.info/sct	91302008	Sepsis (disorder)	cohort Condition
+Septic shock	http://snomed.info/sct	76571007	Septic shock (disorder)	cohort Condition
+Serving in military service	http://snomed.info/sct	1187604002	Serving in military service (finding)	cohort Condition
+Severe anxiety (panic)	http://snomed.info/sct	80583007	Severe anxiety (panic) (finding)	cohort Condition
+sevoflurane 1000 MG/ML Inhalation Solution	http://www.nlm.nih.gov/research/umls/rxnorm	200243	sevoflurane 1000 MG/ML Inhalation Solution	cohort MedicationAdministration,cohort MedicationRequest
+shortness of breath	http://snomed.info/sct	267036007	Dyspnea (finding)	vocab synonym
+Simvastatin 10 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	314231	Simvastatin 10 MG Oral Tablet	cohort MedicationRequest
+Simvastatin 20 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	312961	Simvastatin 20 MG Oral Tablet	cohort MedicationRequest
+Sinusitis	http://snomed.info/sct	36971009	Sinusitis (disorder)	cohort Condition
+Sleep apnea	http://snomed.info/sct	73430006	Sleep apnea (disorder)	cohort Condition
+Sleep disorder	http://snomed.info/sct	39898005	Sleep disorder (disorder)	cohort Condition
+sneezing	http://snomed.info/sct	76067001	Sneezing (finding)	vocab display
+Social isolation	http://snomed.info/sct	422650009	Social isolation (finding)	cohort Condition
+sore throat	http://snomed.info/sct	267102003	Sore throat (finding)	vocab display
+Sprain	http://snomed.info/sct	384709000	Sprain (morphologic abnormality)	cohort Condition
+Sprain of ankle	http://snomed.info/sct	44465007	Sprain of ankle (disorder)	cohort Condition
+Sprain of wrist	http://snomed.info/sct	70704007	Sprain of wrist (disorder)	cohort Condition
+Sputum finding	http://snomed.info/sct	248595008	Sputum finding (finding)	cohort Condition
+sternutation	http://snomed.info/sct	76067001	Sneezing (finding)	vocab synonym
+stomach pain	http://snomed.info/sct	21522001	Abdominal pain (finding)	vocab synonym
+Streptococcal sore throat	http://snomed.info/sct	43878008	Streptococcal sore throat (disorder)	cohort Condition
+Stress	http://snomed.info/sct	73595000	Stress (finding)	cohort Condition
+Suspected disease caused by Severe acute respiratory coronavirus 2	http://snomed.info/sct	840544004	Suspected disease caused by Severe acute respiratory coronavirus 2 (situation)	cohort Condition
+swelling	http://snomed.info/sct	267038008	Edema (finding)	vocab synonym
+Teething syndrome	http://snomed.info/sct	8004003	Teething syndrome	cohort Condition
+throat pain	http://snomed.info/sct	267102003	Sore throat (finding)	vocab synonym
+ticagrelor 90 MG Oral Tablet	http://www.nlm.nih.gov/research/umls/rxnorm	1116635	ticagrelor 90 MG Oral Tablet	cohort MedicationAdministration,cohort MedicationRequest
+tiredness	http://snomed.info/sct	84229001	Fatigue (finding)	vocab synonym
+Tooth eruption disorder	http://snomed.info/sct	234949000	Tooth eruption disorder	cohort Condition
+Transport problem	http://snomed.info/sct	266934004	Transport problem (finding)	cohort Condition
+Traumatic or nontraumatic brain injury	http://snomed.info/sct	127294003	Traumatic or nontraumatic brain injury (disorder)	cohort Condition
+Tree pollen	http://snomed.info/sct	782576004	Tree pollen (substance)	cohort AllergyIntolerance
+tropicamide 5 MG/ML Ophthalmic Solution	http://www.nlm.nih.gov/research/umls/rxnorm	313521	tropicamide 5 MG/ML Ophthalmic Solution	cohort MedicationAdministration,cohort MedicationRequest
+Unemployed	http://snomed.info/sct	73438004	Unemployed (finding)	cohort Condition
+Unhealthy alcohol drinking behavior	http://snomed.info/sct	10939881000119105	Unhealthy alcohol drinking behavior (finding)	cohort Condition
+Unspecified diseases of pulp and periapical tissues	http://hl7.org/fhir/sid/icd-10	K04.90	Unspecified diseases of pulp and periapical tissues	cohort Condition
+Victim of intimate partner abuse	http://snomed.info/sct	706893006	Victim of intimate partner abuse (finding)	cohort Condition
+Viral sinusitis	http://snomed.info/sct	444814009	Viral sinusitis (disorder)	cohort Condition
+Vitamin B12 5 MG/ML Injectable Solution	http://www.nlm.nih.gov/research/umls/rxnorm	2001499	Vitamin B12 5 MG/ML Injectable Solution	cohort MedicationRequest
+Wheat	http://snomed.info/sct	412071004	Wheat (substance)	cohort AllergyIntolerance
+wheeze	http://snomed.info/sct	56018004	Wheezing (finding)	vocab synonym
+Wheezing	http://snomed.info/sct	56018004	Wheezing (finding)	cohort Condition,vocab display

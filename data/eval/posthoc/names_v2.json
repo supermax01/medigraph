@@ -1,0 +1,182 @@
+{
+ "about": "Post-hoc scoring table (added 2026-12-11, after the frozen suite-v2 test-split runs): the names each suite-v2 gold concept counts under when a system answers with concept names. A name counts as a concept when, case-folded and with every run of non-letters/digits made one space, it equals the concept's vocabulary display, one of its surface forms in the injector's vocabulary (all buckets: display, synonym, held_out), or a display its code has in the raw cohort FHIR. Built by medigraph.gold.names from the gold answers, the vocabulary and the raw cohort only (never the graph or the extractor). Synthetic data.",
+ "added": "2026-12-11",
+ "concepts": {
+  "http://snomed.info/sct|21522001": {
+   "cohort_displays": [
+    "Abdominal pain (finding)"
+   ],
+   "surfaces": {
+    "display": [
+     "abdominal pain"
+    ],
+    "held_out": [
+     "tummy ache"
+    ],
+    "synonym": [
+     "stomach pain"
+    ]
+   },
+   "vocab_display": "Abdominal pain (finding)"
+  },
+  "http://snomed.info/sct|25064002": {
+   "cohort_displays": [],
+   "surfaces": {
+    "display": [
+     "headache"
+    ],
+    "held_out": [
+     "HA"
+    ],
+    "synonym": [
+     "head pain"
+    ]
+   },
+   "vocab_display": "Headache (finding)"
+  },
+  "http://snomed.info/sct|36955009": {
+   "cohort_displays": [
+    "Loss of taste (finding)"
+   ],
+   "surfaces": {
+    "display": [
+     "loss of taste"
+    ],
+    "held_out": [
+     "taste loss"
+    ],
+    "synonym": [
+     "ageusia"
+    ]
+   },
+   "vocab_display": "Loss of taste (finding)"
+  },
+  "http://snomed.info/sct|386661006": {
+   "cohort_displays": [
+    "Fever (finding)"
+   ],
+   "surfaces": {
+    "display": [
+     "fever"
+    ],
+    "held_out": [
+     "feverish"
+    ],
+    "synonym": [
+     "elevated temperature",
+     "pyrexia"
+    ]
+   },
+   "vocab_display": "Fever (finding)"
+  },
+  "http://snomed.info/sct|56018004": {
+   "cohort_displays": [
+    "Wheezing (finding)"
+   ],
+   "surfaces": {
+    "display": [
+     "wheezing"
+    ],
+    "held_out": [
+     "whistling breath"
+    ],
+    "synonym": [
+     "wheeze"
+    ]
+   },
+   "vocab_display": "Wheezing (finding)"
+  },
+  "http://snomed.info/sct|68235000": {
+   "cohort_displays": [],
+   "surfaces": {
+    "display": [
+     "nasal congestion"
+    ],
+    "held_out": [
+     "stuffy nose"
+    ],
+    "synonym": [
+     "nasal stuffiness"
+    ]
+   },
+   "vocab_display": "Nasal congestion (finding)"
+  },
+  "http://snomed.info/sct|84229001": {
+   "cohort_displays": [],
+   "surfaces": {
+    "display": [
+     "fatigue"
+    ],
+    "held_out": [
+     "worn out"
+    ],
+    "synonym": [
+     "exhaustion",
+     "tiredness"
+    ]
+   },
+   "vocab_display": "Fatigue (finding)"
+  },
+  "http://www.nlm.nih.gov/research/umls/rxnorm|997501": {
+   "cohort_displays": [],
+   "surfaces": {
+    "display": [
+     "Fexofenadine hydrochloride 60 MG Oral Tablet"
+    ],
+    "held_out": [
+     "Allegra"
+    ],
+    "synonym": [
+     "fexofenadine 60 mg tablet"
+    ]
+   },
+   "vocab_display": "Fexofenadine hydrochloride 60 MG Oral Tablet"
+  }
+ },
+ "data_label": "synthetic",
+ "index": {
+  "abdominal pain": "http://snomed.info/sct|21522001",
+  "abdominal pain finding": "http://snomed.info/sct|21522001",
+  "ageusia": "http://snomed.info/sct|36955009",
+  "allegra": "http://www.nlm.nih.gov/research/umls/rxnorm|997501",
+  "elevated temperature": "http://snomed.info/sct|386661006",
+  "exhaustion": "http://snomed.info/sct|84229001",
+  "fatigue": "http://snomed.info/sct|84229001",
+  "fatigue finding": "http://snomed.info/sct|84229001",
+  "fever": "http://snomed.info/sct|386661006",
+  "fever finding": "http://snomed.info/sct|386661006",
+  "feverish": "http://snomed.info/sct|386661006",
+  "fexofenadine 60 mg tablet": "http://www.nlm.nih.gov/research/umls/rxnorm|997501",
+  "fexofenadine hydrochloride 60 mg oral tablet": "http://www.nlm.nih.gov/research/umls/rxnorm|997501",
+  "ha": "http://snomed.info/sct|25064002",
+  "head pain": "http://snomed.info/sct|25064002",
+  "headache": "http://snomed.info/sct|25064002",
+  "headache finding": "http://snomed.info/sct|25064002",
+  "loss of taste": "http://snomed.info/sct|36955009",
+  "loss of taste finding": "http://snomed.info/sct|36955009",
+  "nasal congestion": "http://snomed.info/sct|68235000",
+  "nasal congestion finding": "http://snomed.info/sct|68235000",
+  "nasal stuffiness": "http://snomed.info/sct|68235000",
+  "pyrexia": "http://snomed.info/sct|386661006",
+  "stomach pain": "http://snomed.info/sct|21522001",
+  "stuffy nose": "http://snomed.info/sct|68235000",
+  "taste loss": "http://snomed.info/sct|36955009",
+  "tiredness": "http://snomed.info/sct|84229001",
+  "tummy ache": "http://snomed.info/sct|21522001",
+  "wheeze": "http://snomed.info/sct|56018004",
+  "wheezing": "http://snomed.info/sct|56018004",
+  "wheezing finding": "http://snomed.info/sct|56018004",
+  "whistling breath": "http://snomed.info/sct|56018004",
+  "worn out": "http://snomed.info/sct|84229001"
+ },
+ "normalisation": "casefold; each run of characters that are not letters or digits -> one space; trim",
+ "sources": {
+  "cohort": "data/cohort (raw FHIR codings: system, code, display)",
+  "gold": {
+   "gold/gold_answers_v2.jsonl": "cd117d0342308e44be821805dcb9d983a83397c4b1479ecd1cbe3b0aef3289c0"
+  },
+  "vocabulary": {
+   "src/medigraph/synth/note_vocab.tsv": "d7d5d8eb913aa0c86487b30b686fdcecb44477e2d4fabd991058511144f80734"
+  }
+ }
+}

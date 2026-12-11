@@ -1,0 +1,19 @@
+{
+ "about": "How scoring reads secondary codings in the synthetic cohort (D9; medigraph.eval.normalize). by_resource lists every coding, primary first, of each evidence resource of the suite with more than one coding: a secondary coding of a gold item's evidence resource counts as that gold item. map sends other secondary codings to the primary coding of the same CodeableConcept; codes that are primary anywhere are never in map, and a secondary coding next to more than one primary is listed as ambiguous.",
+ "ambiguous": {
+  "http://loinc.org|41633001": [
+   "http://loinc.org|79892-6",
+   "http://loinc.org|79893-4"
+  ]
+ },
+ "by_resource": {},
+ "data_label": "synthetic",
+ "map": {
+  "http://loinc.org|2532-0": "http://loinc.org|14804-9",
+  "http://loinc.org|51847-2": "http://loinc.org|34117-2",
+  "http://loinc.org|59408-5": "http://loinc.org|2708-6",
+  "http://loinc.org|8331-1": "http://loinc.org|8310-5",
+  "http://loinc.org|98498-9": "http://snomed.info/sct|413077008",
+  "http://loinc.org|98499-7": "http://snomed.info/sct|413078003"
+ }
+}

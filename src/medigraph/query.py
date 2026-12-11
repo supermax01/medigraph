@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
+from .fhir import EVENT_EDGE_TYPES
 from .graph import Graph, GraphError, Node
 from .timeutil import parse
 
@@ -65,7 +66,8 @@ def _bound(name: str, value: str | None) -> datetime | None:
     t = parse(value)
     if t is None:
         raise ValueError(
-            f"cannot parse {name}={value!r}; use YYYY, YYYY-MM, YYYY-MM-DD or an ISO 8601 dateTime"
+            f"cannot parse {name}={value!r}; use YYYY, YYYY-MM, YYYY-MM-DD or a FHIR dateTime"
+            " (YYYY-MM-DDThh:mm:ss, optional .fraction and Z or +hh:mm)"
         )
     return t
 
@@ -82,13 +84,19 @@ def events(
 ) -> list[Event]:
     """A patient's events, optionally filtered by label, concept id, and time window (exclusive).
 
-    Events that did not happen ("not done", "do not give") are left out unless ``include_negated``.
-    With a time window, undated events are left out because they cannot be placed in it.
+    An event is a node the patient reaches by one of ``fhir.EVENT_EDGE_TYPES`` (HAS_ENCOUNTER,
+    PRESCRIBED, ... and their NOT_ twins); other out-edges, such as PERFORMED_BY to the patient's
+    managingOrganization, are not events. Events that did not happen ("not done", "do not give") are
+    left out unless ``include_negated``. With a time window, undated events are left out because they
+    cannot be placed in it.
     """
     t_after, t_before = _bound("after", after), _bound("before", before)
     seen: set[str] = set()
     out = []
-    for n in g.successors(patient_id):
+    for e in g.out_edges(patient_id):
+        if e.type not in EVENT_EDGE_TYPES:
+            continue
+        n = g.node(e.dst)
         if n.id in seen:
             continue
         seen.add(n.id)

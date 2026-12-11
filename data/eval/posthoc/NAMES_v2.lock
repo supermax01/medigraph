@@ -1,0 +1,7 @@
+{
+ "about": "sha256 of the post-hoc suite-v2 name table. A names run (rag-names, longctx-names) records the table's sha256 when it starts (config.json, posthoc.names_table_sha256); scoring refuses a names run when the table differs from this lock or from the hash the run recorded. When this lock was written, and what it can and cannot show for the runs made before it, is in data/eval/posthoc/README.md. Synthetic data only.",
+ "data_label": "synthetic",
+ "files": {
+  "names_v2.json": "5c41fc264d0e1d61a086687d67764a98533857b98b3be2fddddf3b99365066e3"
+ }
+}

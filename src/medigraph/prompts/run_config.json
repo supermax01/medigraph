@@ -1,0 +1,15 @@
+{
+ "about": "The frozen LLM run configuration for the M7 systems (docs/runs.md). Hashed into PROMPTS.lock: a change after the first test-split call is a deviation. Synthetic data only.",
+ "chars_per_token": 2.12,
+ "data_label": "synthetic",
+ "headroom": 0.1,
+ "llm": "ollama:qwen3:30b-a3b-instruct-2507-q4_K_M",
+ "model_digest": "19e422b0231392335cfc49cfd172de7034bb1aeabb08aa307cce745c60b272fe",
+ "seed": 16,
+ "systems": {
+  "longctx": {"num_ctx": 65536, "num_predict": 256},
+  "nl2cypher": {"num_ctx": 16384, "num_predict": 512, "query_timeout_s": 10, "repair_rounds": 1},
+  "rag": {"bm25_b": 0.75, "bm25_k1": 1.2, "chunk_lines": 20, "num_ctx": 16384, "num_predict": 256, "top_k": 8}
+ },
+ "temperature": 0.0
+}

@@ -1,0 +1,336 @@
+{
+ "about": "Set-F1 per question against gold computed from medigraph's injected-note seeds plus the raw FHIR (synthetic Synthea data plus notes medigraph wrote itself; nothing here is clinically validated). Headline: macro F1 on discriminative questions (gold differs from every shortcut, D26) with a 95% cluster bootstrap CI by patient (10,000 resamples, seed 1603); the iid CI is next to it. Per-template F1 is indicative (n of 10 or fewer).",
+ "bootstrap": {
+  "cluster": "patient",
+  "resamples": 10000,
+  "seed": 1603
+ },
+ "data_label": "synthetic",
+ "exact_match_rate": 0.0,
+ "graph_sha256": "922512214d81cc997e54d1215ab75d848ef0f67a68b9386091c5b3be2adf59d7",
+ "headline_macro_f1_discriminative": {
+  "ci95_cluster": [
+   0.0,
+   0.0
+  ],
+  "ci95_iid": [
+   0.0,
+   0.0
+  ],
+  "clusters": 7,
+  "n": 10,
+  "value": 0.0
+ },
+ "kind": "question-suite",
+ "llm": {
+  "calls": {
+   "cached_calls": 0,
+   "completion_tokens": 4050,
+   "llm_calls": 14,
+   "note": "prompt_tokens sums the server's prompt_eval_count per call; Ollama 0.40.17 counts the whole prompt even when it reuses a cached prefix (only prompt_eval_duration drops), so this is the total prompt size, not the tokens computed",
+   "prompt_tokens": 43629,
+   "seconds_per_question_mean": 5.633,
+   "seconds_per_question_median": 5.2,
+   "seconds_total": 56.328
+  },
+  "nl2cypher": {
+   "about": "rates over all questions of the split; see medigraph.eval.llm_metrics",
+   "after_repair": {
+    "hallucination_rate": 0.0,
+    "no_query_rate": 0.0,
+    "repairs": 4
+   },
+   "checker_coverage": 1.0,
+   "errors": 0,
+   "explain_agreement": {
+    "agree": 10,
+    "checker_only": 0,
+    "defined_for": "labels, relationship types and global property keys",
+    "explain_only": 0,
+    "queries": 10,
+    "rate": 1.0
+   },
+   "first_attempt": {
+    "empty_result_rate": 0.2,
+    "explain_error_rate": 0.0,
+    "macro_f1_all": 0.0,
+    "macro_f1_discriminative": 0.0,
+    "ran": 6,
+    "runtime_error_rate": 0.0,
+    "syntax_error_rate": 0.4,
+    "timeouts": 0,
+    "write_rejected_rate": 0.0
+   },
+   "hallucination": {
+    "count": 0,
+    "judged_on": "rate_among_queries",
+    "met": true,
+    "not_judged": null,
+    "queries": 10,
+    "rate": 0.0,
+    "rate_among_queries": 0.0,
+    "target_max": 0.05
+   },
+   "n": 10,
+   "no_query_count": 0,
+   "no_query_rate": 0.0,
+   "property_references": {
+    "checked": 120,
+    "skipped": 0
+   },
+   "strict_rate": 0.0,
+   "unanswered": 0
+  },
+  "system_config": {
+   "backend": "ollama",
+   "digest": "19e422b0231392335cfc49cfd172de7034bb1aeabb08aa307cce745c60b272fe",
+   "model": "qwen3:30b-a3b-instruct-2507-q4_K_M",
+   "num_ctx": 16384,
+   "num_predict": 512,
+   "ollama_version": "0.40.17",
+   "options": {
+    "num_ctx": 16384,
+    "num_predict": 512,
+    "query_timeout_s": 10,
+    "repair_rounds": 1
+   },
+   "prompts_lock_sha256": "e39d5932847dcaac553631d03457c8c4882e11f20529b26f022fad30052dc6e7",
+   "schema_block_sha256": "8d678843b55146808a9bea7af723f0e1caf961a7eb8416820b90ce37069d8b68",
+   "seed": 16,
+   "system_prompt_chars": 10089,
+   "temperature": 0.0
+  }
+ },
+ "lock_files": {
+  "coding_map_v2.json": "d7300efab12a28b98d00403ae4d29302f01ea1920a4c6813f18904322bc47d50",
+  "gold/gold_answers_v2.jsonl": "cd117d0342308e44be821805dcb9d983a83397c4b1479ecd1cbe3b0aef3289c0",
+  "questions_v2.jsonl": "559f644b6779eca8ec12603601a19892e9100433eb6c47c63288f53d29917bbb",
+  "selection_v2.json": "abeb273f81ff847f3503a83ecad9a5ba54665752e60120734bd564024c392a42"
+ },
+ "macro_f1_all": {
+  "ci95_cluster": [
+   0.0,
+   0.0
+  ],
+  "ci95_iid": [
+   0.0,
+   0.0
+  ],
+  "clusters": 7,
+  "n": 10,
+  "value": 0.0
+ },
+ "met": false,
+ "micro_f1_all": 0.0,
+ "n": {
+  "answered": 5,
+  "discriminative": 10,
+  "empty": 5,
+  "errors": 0,
+  "questions": 10,
+  "unanswered": 0
+ },
+ "normalization": {
+  "dropped_items": 0,
+  "dropped_items_scored_as": "false positives",
+  "mapped_secondary": 0
+ },
+ "note": "one local LLM writes Cypher from the question, checked against the schema, run read-only on Neo4j",
+ "per_question": [
+  {
+   "best_shortcut_f1": 0.666667,
+   "discriminative": true,
+   "dropped_items": 0,
+   "exact": false,
+   "f1": 0.0,
+   "fn": 1,
+   "fp": 0,
+   "mapped_secondary": 0,
+   "patient": "Patient/0b1a80e8-0159-a279-db1a-0928ced5e745",
+   "precision": 0.0,
+   "qid": "v2-001",
+   "recall": 0.0,
+   "status": "empty",
+   "template": "R7",
+   "tp": 0
+  },
+  {
+   "best_shortcut_f1": 0.666667,
+   "discriminative": true,
+   "dropped_items": 0,
+   "exact": false,
+   "f1": 0.0,
+   "fn": 1,
+   "fp": 92,
+   "mapped_secondary": 0,
+   "patient": "Patient/209f1414-5879-82b3-0a07-a2202d8a4eff",
+   "precision": 0.0,
+   "qid": "v2-002",
+   "recall": 0.0,
+   "status": "answered",
+   "template": "R7",
+   "tp": 0
+  },
+  {
+   "best_shortcut_f1": 0.8,
+   "discriminative": true,
+   "dropped_items": 0,
+   "exact": false,
+   "f1": 0.0,
+   "fn": 2,
+   "fp": 92,
+   "mapped_secondary": 0,
+   "patient": "Patient/209f1414-5879-82b3-0a07-a2202d8a4eff",
+   "precision": 0.0,
+   "qid": "v2-003",
+   "recall": 0.0,
+   "status": "answered",
+   "template": "R7",
+   "tp": 0
+  },
+  {
+   "best_shortcut_f1": 0.666667,
+   "discriminative": true,
+   "dropped_items": 0,
+   "exact": false,
+   "f1": 0.0,
+   "fn": 1,
+   "fp": 0,
+   "mapped_secondary": 0,
+   "patient": "Patient/48b9e5a5-b48e-5027-f205-0be64b842b13",
+   "precision": 0.0,
+   "qid": "v2-004",
+   "recall": 0.0,
+   "status": "empty",
+   "template": "R7",
+   "tp": 0
+  },
+  {
+   "best_shortcut_f1": 0.666667,
+   "discriminative": true,
+   "dropped_items": 0,
+   "exact": false,
+   "f1": 0.0,
+   "fn": 1,
+   "fp": 92,
+   "mapped_secondary": 0,
+   "patient": "Patient/48b9e5a5-b48e-5027-f205-0be64b842b13",
+   "precision": 0.0,
+   "qid": "v2-005",
+   "recall": 0.0,
+   "status": "answered",
+   "template": "R7",
+   "tp": 0
+  },
+  {
+   "best_shortcut_f1": 0.8,
+   "discriminative": true,
+   "dropped_items": 0,
+   "exact": false,
+   "f1": 0.0,
+   "fn": 2,
+   "fp": 92,
+   "mapped_secondary": 0,
+   "patient": "Patient/4a934ed0-3131-c4c8-c19f-0bc1d025cb74",
+   "precision": 0.0,
+   "qid": "v2-006",
+   "recall": 0.0,
+   "status": "answered",
+   "template": "R7",
+   "tp": 0
+  },
+  {
+   "best_shortcut_f1": 0.666667,
+   "discriminative": true,
+   "dropped_items": 0,
+   "exact": false,
+   "f1": 0.0,
+   "fn": 1,
+   "fp": 0,
+   "mapped_secondary": 0,
+   "patient": "Patient/6e0e0f99-4fad-5e13-8e44-f104e950a8ed",
+   "precision": 0.0,
+   "qid": "v2-007",
+   "recall": 0.0,
+   "status": "empty",
+   "template": "R7",
+   "tp": 0
+  },
+  {
+   "best_shortcut_f1": 0.666667,
+   "discriminative": true,
+   "dropped_items": 0,
+   "exact": false,
+   "f1": 0.0,
+   "fn": 1,
+   "fp": 0,
+   "mapped_secondary": 0,
+   "patient": "Patient/725e2fe7-c77f-e765-6302-bb4cdd1fd99c",
+   "precision": 0.0,
+   "qid": "v2-008",
+   "recall": 0.0,
+   "status": "empty",
+   "template": "R7",
+   "tp": 0
+  },
+  {
+   "best_shortcut_f1": 0.666667,
+   "discriminative": true,
+   "dropped_items": 0,
+   "exact": false,
+   "f1": 0.0,
+   "fn": 1,
+   "fp": 0,
+   "mapped_secondary": 0,
+   "patient": "Patient/871f9c26-c9f0-e384-fecd-6c49c4b5fe05",
+   "precision": 0.0,
+   "qid": "v2-009",
+   "recall": 0.0,
+   "status": "empty",
+   "template": "R7",
+   "tp": 0
+  },
+  {
+   "best_shortcut_f1": 0.666667,
+   "discriminative": true,
+   "dropped_items": 0,
+   "exact": false,
+   "f1": 0.0,
+   "fn": 1,
+   "fp": 92,
+   "mapped_secondary": 0,
+   "patient": "Patient/871f9c26-c9f0-e384-fecd-6c49c4b5fe05",
+   "precision": 0.0,
+   "qid": "v2-010",
+   "recall": 0.0,
+   "status": "answered",
+   "template": "R7",
+   "tp": 0
+  }
+ ],
+ "per_template": {
+  "R7": {
+   "indicative": true,
+   "macro_f1": 0.0,
+   "n": 10
+  }
+ },
+ "run_id": "nl2cypher-v2",
+ "shortcut_reference": {
+  "about": "Per question, the highest set-F1 any of its template's shortcut answers scores against gold (D26). Discriminative only means no shortcut equals gold; this is how close the best one comes. Not a system: no system ran.",
+  "macro_f1_all": 0.693334,
+  "macro_f1_discriminative": 0.693334,
+  "n": 10,
+  "per_template": {
+   "R7": 0.693334
+  },
+  "questions_at_or_above_0_75": 2
+ },
+ "split": "test",
+ "suite": "v2",
+ "system": "nl2cypher",
+ "system_kind": "system",
+ "target": {
+  "macro_f1_discriminative": 0.75
+ }
+}

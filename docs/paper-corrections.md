@@ -60,7 +60,7 @@ What the paper supports: *disease coverage one to two orders of magnitude larger
    resource or note mention) from **concept nodes** (one per code, shared across patients).
 2. **Edge list.** `follows` is just `precedes` reversed, so it is redundant. The schema has no edge from a patient to
    their encounters. Figure 1 says `suggests` while §3.2 says `causes`. The build uses `PRECEDES` only, adds structural
-   edges, and names the soft causal edge `SUGGESTS`. It is always marked as inferred and carries provenance.
+   edges, and reserves the name `SUGGESTS` for a soft causal edge, always marked as inferred with provenance. That edge is deferred and not built yet.
 3. **Ontology binding measured as "UMLS-CUI exact match".** UMLS and the MedCAT model packs need a personal NLM
    licence, so an open repo can't ship them and CI can't use them. The build binds to the source codes
    (SNOMED CT / RxNorm / LOINC, which Synthea already emits). Mapping to UMLS CUIs is an optional step for users

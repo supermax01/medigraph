@@ -1,0 +1,150 @@
+{
+ "entry": [
+  {
+   "fullUrl": "urn:uuid:82b6f2d6-c878-5017-8aef-c3d481886e20",
+   "resource": {
+    "content": [
+     {
+      "attachment": {
+       "contentType": "text/plain",
+       "data": "U1lOVEhFVElDIE5PVEU6IG1hZGUtdXAgdGVzdCB0ZXh0IHdyaXR0ZW4gYnkgbWVkaWdyYXBoIGFib3V0IGEgbWFkZS11cCBTeW50aGVhIHBhdGllbnQuClNlZW4gaW4gY2xpbmljIHRvZGF5LgpSZXBvcnRzIHVzaW5nIExvcmF0YWRpbmUgMTAgTUcgT3JhbCBUYWJsZXQuClBvc2l0aXZlIGZvciBjb3N0aXZlbmVzcy4KRm9sbG93LXVwIGFzIG5lZWRlZC4K"
+      }
+     }
+    ],
+    "context": {
+     "encounter": [
+      {
+       "reference": "Encounter/9368d155-f851-a48f-ab12-062f64ecea8f"
+      }
+     ]
+    },
+    "date": "2016-12-04T02:11:20-05:00",
+    "description": "SYNTHETIC injected note-only fact (medigraph)",
+    "id": "82b6f2d6-c878-5017-8aef-c3d481886e20",
+    "meta": {
+     "tag": [
+      {
+       "code": "injected-note-fact",
+       "system": "https://github.com/supermax01/medigraph/synthetic"
+      }
+     ]
+    },
+    "resourceType": "DocumentReference",
+    "status": "current",
+    "subject": {
+     "reference": "Patient/9368d155-f851-a48f-bc9e-d3f3b860cbe4"
+    },
+    "type": {
+     "coding": [
+      {
+       "code": "70006-2",
+       "display": "Medication management note",
+       "system": "http://loinc.org"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "fullUrl": "urn:uuid:c2a9d378-4a92-597f-ab86-eb74469edb1b",
+   "resource": {
+    "content": [
+     {
+      "attachment": {
+       "contentType": "text/plain",
+       "data": "U1lOVEhFVElDIE5PVEU6IG1hZGUtdXAgdGVzdCB0ZXh0IHdyaXR0ZW4gYnkgbWVkaWdyYXBoIGFib3V0IGEgbWFkZS11cCBTeW50aGVhIHBhdGllbnQuClZpc2l0IGZvciByb3V0aW5lIGZvbGxvdy11cC4KUmVwb3J0cyBzbmVlenkuClBvc2l0aXZlIGZvciB3aGVlemUuClBsYW4gZGlzY3Vzc2VkIGFuZCBxdWVzdGlvbnMgYW5zd2VyZWQuCg=="
+      }
+     }
+    ],
+    "context": {
+     "encounter": [
+      {
+       "reference": "Encounter/9368d155-f851-a48f-3786-9e19ced5cae8"
+      }
+     ]
+    },
+    "date": "2022-02-11T22:11:20-05:00",
+    "description": "SYNTHETIC injected note-only fact (medigraph)",
+    "id": "c2a9d378-4a92-597f-ab86-eb74469edb1b",
+    "meta": {
+     "tag": [
+      {
+       "code": "injected-note-fact",
+       "system": "https://github.com/supermax01/medigraph/synthetic"
+      }
+     ]
+    },
+    "resourceType": "DocumentReference",
+    "status": "current",
+    "subject": {
+     "reference": "Patient/9368d155-f851-a48f-bc9e-d3f3b860cbe4"
+    },
+    "type": {
+     "coding": [
+      {
+       "code": "70006-2",
+       "display": "Medication management note",
+       "system": "http://loinc.org"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "fullUrl": "urn:uuid:f310743a-1073-50ab-95ab-6da8d53f8f9d",
+   "resource": {
+    "content": [
+     {
+      "attachment": {
+       "contentType": "text/plain",
+       "data": "U1lOVEhFVElDIE5PVEU6IG1hZGUtdXAgdGVzdCB0ZXh0IHdyaXR0ZW4gYnkgbWVkaWdyYXBoIGFib3V0IGEgbWFkZS11cCBTeW50aGVhIHBhdGllbnQuClNlZW4gdG9kYXkgZm9yIGEgc2NoZWR1bGVkIHZpc2l0LgpSZXBvcnRzIGZldmVyLgpEZW5pZXMgZGlhcmhlYS4KQ29tcGxhaW5zIG9mIG5hc2FsIGNvbmdlc3Rpb24uClBsYW4gZGlzY3Vzc2VkIGFuZCBxdWVzdGlvbnMgYW5zd2VyZWQuCg=="
+      }
+     }
+    ],
+    "context": {
+     "encounter": [
+      {
+       "reference": "Encounter/9368d155-f851-a48f-e0b6-9be87cbe92a9"
+      }
+     ]
+    },
+    "date": "2025-03-09T01:27:19-05:00",
+    "description": "SYNTHETIC injected note-only fact (medigraph)",
+    "id": "f310743a-1073-50ab-95ab-6da8d53f8f9d",
+    "meta": {
+     "tag": [
+      {
+       "code": "injected-note-fact",
+       "system": "https://github.com/supermax01/medigraph/synthetic"
+      }
+     ]
+    },
+    "resourceType": "DocumentReference",
+    "status": "current",
+    "subject": {
+     "reference": "Patient/9368d155-f851-a48f-bc9e-d3f3b860cbe4"
+    },
+    "type": {
+     "coding": [
+      {
+       "code": "70006-2",
+       "display": "Medication management note",
+       "system": "http://loinc.org"
+      }
+     ]
+    }
+   }
+  }
+ ],
+ "id": "82fa567b-2b0c-55a2-bcec-d6c557e8c4b8",
+ "meta": {
+  "tag": [
+   {
+    "code": "injected-note-fact",
+    "system": "https://github.com/supermax01/medigraph/synthetic"
+   }
+  ]
+ },
+ "resourceType": "Bundle",
+ "type": "collection"
+}

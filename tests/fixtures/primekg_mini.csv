@@ -1,0 +1,41 @@
+relation,display_relation,x_index,x_id,x_type,x_name,x_source,y_index,y_id,y_type,y_name,y_source
+protein_protein,ppi,300,SYN-G1,gene/protein,SYNGENE1,SYNTHETIC,301,SYN-G2,gene/protein,SYNGENE2,SYNTHETIC
+protein_protein,ppi,301,SYN-G2,gene/protein,SYNGENE2,SYNTHETIC,300,SYN-G1,gene/protein,SYNGENE1,SYNTHETIC
+drug_protein,target,100,SYN-D1,drug,Testamycin,SYNTHETIC,300,SYN-G1,gene/protein,SYNGENE1,SYNTHETIC
+drug_protein,target,300,SYN-G1,gene/protein,SYNGENE1,SYNTHETIC,100,SYN-D1,drug,Testamycin,SYNTHETIC
+drug_drug,synergistic interaction,100,SYN-D1,drug,Testamycin,SYNTHETIC,101,SYN-D2,drug,Fictorol,SYNTHETIC
+drug_drug,synergistic interaction,101,SYN-D2,drug,Fictorol,SYNTHETIC,100,SYN-D1,drug,Testamycin,SYNTHETIC
+drug_drug,synergistic interaction,107,SYN-D8,drug,Lonelyzine,SYNTHETIC,101,SYN-D2,drug,Fictorol,SYNTHETIC
+drug_drug,synergistic interaction,101,SYN-D2,drug,Fictorol,SYNTHETIC,107,SYN-D8,drug,Lonelyzine,SYNTHETIC
+disease_protein,associated with,200,SYN-X1,disease,fictional fever,SYNTHETIC,300,SYN-G1,gene/protein,SYNGENE1,SYNTHETIC
+disease_protein,associated with,300,SYN-G1,gene/protein,SYNGENE1,SYNTHETIC,200,SYN-X1,disease,fictional fever,SYNTHETIC
+disease_disease,parent-child,201,SYN-X2,disease,"fictional fever, severe",SYNTHETIC,200,SYN-X1,disease,fictional fever,SYNTHETIC
+disease_disease,parent-child,200,SYN-X1,disease,fictional fever,SYNTHETIC,201,SYN-X2,disease,"fictional fever, severe",SYNTHETIC
+disease_phenotype_positive,phenotype present,200,SYN-X1,disease,fictional fever,SYNTHETIC,400,SYN-P1,effect/phenotype,made-up rash,SYNTHETIC
+disease_phenotype_positive,phenotype present,400,SYN-P1,effect/phenotype,made-up rash,SYNTHETIC,200,SYN-X1,disease,fictional fever,SYNTHETIC
+drug_effect,side effect,101,SYN-D2,drug,Fictorol,SYNTHETIC,400,SYN-P1,effect/phenotype,made-up rash,SYNTHETIC
+drug_effect,side effect,400,SYN-P1,effect/phenotype,made-up rash,SYNTHETIC,101,SYN-D2,drug,Fictorol,SYNTHETIC
+exposure_disease,linked to,500,SYN-E1,exposure,made-up smoke,SYNTHETIC,200,SYN-X1,disease,fictional fever,SYNTHETIC
+exposure_disease,linked to,200,SYN-X1,disease,fictional fever,SYNTHETIC,500,SYN-E1,exposure,made-up smoke,SYNTHETIC
+indication,indication,103,SYN-D4,drug,Placebex,SYNTHETIC,200,SYN-X1,disease,fictional fever,SYNTHETIC
+indication,indication,200,SYN-X1,disease,fictional fever,SYNTHETIC,103,SYN-D4,drug,Placebex,SYNTHETIC
+off-label use,off-label use,100,SYN-D1,drug,Testamycin,SYNTHETIC,202,SYN-X3,disease,imaginary itch,SYNTHETIC
+off-label use,off-label use,202,SYN-X3,disease,imaginary itch,SYNTHETIC,100,SYN-D1,drug,Testamycin,SYNTHETIC
+contraindication,contraindication,100,SYN-D1,drug,Testamycin,SYNTHETIC,200,SYN-X1,disease,fictional fever,SYNTHETIC
+contraindication,contraindication,200,SYN-X1,disease,fictional fever,SYNTHETIC,100,SYN-D1,drug,Testamycin,SYNTHETIC
+contraindication,contraindication,101,SYN-D2,drug,Fictorol,SYNTHETIC,202,SYN-X3,disease,imaginary itch,SYNTHETIC
+contraindication,contraindication,202,SYN-X3,disease,imaginary itch,SYNTHETIC,101,SYN-D2,drug,Fictorol,SYNTHETIC
+contraindication,contraindication,102,SYN-D3,drug,Mockazole,SYNTHETIC,203,SYN-X4,disease,pretend palsy,SYNTHETIC
+contraindication,contraindication,204,SYN-X5,disease,made-up malaise,SYNTHETIC,103,SYN-D4,drug,Placebex,SYNTHETIC
+contraindication,contraindication,104,SYN-D5,drug,Shamprofen,SYNTHETIC,205,SYN-X6,disease,Synthetic Syndrome X,SYNTHETIC
+contraindication,contraindication,205,SYN-X6,disease,Synthetic Syndrome X,SYNTHETIC,104,SYN-D5,drug,Shamprofen,SYNTHETIC
+contraindication,contraindication,105,SYN-D6,drug,Dummydine,SYNTHETIC,206,SYN-X7,disease,unseen ailment,SYNTHETIC
+contraindication,contraindication,206,SYN-X7,disease,unseen ailment,SYNTHETIC,105,SYN-D6,drug,Dummydine,SYNTHETIC
+contraindication,contraindication,106,SYN-D7,drug,Unusedine,SYNTHETIC,200,SYN-X1,disease,fictional fever,SYNTHETIC
+contraindication,contraindication,200,SYN-X1,disease,fictional fever,SYNTHETIC,106,SYN-D7,drug,Unusedine,SYNTHETIC
+contraindication,contraindication,101,SYN-D2,drug,Fictorol,SYNTHETIC,207,SYN-X8,disease,doubled disease,SYNTHETIC
+contraindication,contraindication,207,SYN-X8,disease,doubled disease,SYNTHETIC,101,SYN-D2,drug,Fictorol,SYNTHETIC
+contraindication,contraindication,101,SYN-D2,drug,Fictorol,SYNTHETIC,201,SYN-X2,disease,"fictional fever, severe",SYNTHETIC
+contraindication,contraindication,100,SYN-D1,drug,Testamycin,SYNTHETIC,200,SYN-X1,disease,fictional fever,SYNTHETIC
+disease_disease,parent-child,208,SYN-X9,disease,doubled disease,SYNTHETIC,207,SYN-X8,disease,doubled disease,SYNTHETIC
+disease_disease,parent-child,207,SYN-X8,disease,doubled disease,SYNTHETIC,208,SYN-X9,disease,doubled disease,SYNTHETIC

@@ -1,0 +1,12 @@
+# Repo-local toolchain. Uses runtimes mise already has; nothing is installed globally.
+[tools]
+java = "temurin-21"
+python = "3.12"
+
+[env]
+# Keep every cache and download inside the repo (all gitignored).
+UV_CACHE_DIR = "{{config_root}}/.cache/uv"
+MEDIGRAPH_CACHE = "{{config_root}}/.cache"
+OLLAMA_MODELS = "{{config_root}}/.cache/ollama/models"
+OLLAMA_HOST = "127.0.0.1:11435"
+NEO4J_HOME = "{{config_root}}/tools/neo4j/current"

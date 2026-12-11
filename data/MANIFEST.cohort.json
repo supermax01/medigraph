@@ -1,0 +1,1217 @@
+{
+ "command": [
+  "java",
+  "-Xmx6g",
+  "-XX:-UsePerfData",
+  "-Djava.io.tmpdir=<run>/tmp",
+  "-jar",
+  "<repo>/tools/synthea/synthea-with-dependencies.jar",
+  "-s",
+  "16",
+  "-cs",
+  "16",
+  "-r",
+  "20260101",
+  "-e",
+  "20260101",
+  "-p",
+  "40",
+  "-a",
+  "45-85",
+  "--exporter.baseDirectory=<run>/out/",
+  "--exporter.fhir.export=true",
+  "--exporter.practitioner.fhir.export=true",
+  "--exporter.hospital.fhir.export=true",
+  "--exporter.years_of_history=10",
+  "--generate.thread_pool_size=1",
+  "Massachusetts"
+ ],
+ "command_line": "java -Xmx6g -XX:-UsePerfData '-Djava.io.tmpdir=<run>/tmp' -jar '<repo>/tools/synthea/synthea-with-dependencies.jar' -s 16 -cs 16 -r 20260101 -e 20260101 -p 40 -a 45-85 '--exporter.baseDirectory=<run>/out/' --exporter.fhir.export=true --exporter.practitioner.fhir.export=true --exporter.hospital.fhir.export=true --exporter.years_of_history=10 --generate.thread_pool_size=1 Massachusetts",
+ "config_overrides": {
+  "exporter.baseDirectory": "<run>/out/",
+  "exporter.fhir.export": "true",
+  "exporter.hospital.fhir.export": "true",
+  "exporter.practitioner.fhir.export": "true",
+  "exporter.years_of_history": "10",
+  "generate.thread_pool_size": "1"
+ },
+ "data_label": "synthetic",
+ "dates": {
+  "end": "20260101",
+  "reference": "20260101"
+ },
+ "files": {
+  "08b15ddb-727e-175d-f09a-32c746cd3879.json.gz": {
+   "bytes_canonical": 618501,
+   "kind": "patient",
+   "resources": {
+    "CarePlan": 3,
+    "CareTeam": 3,
+    "Condition": 39,
+    "DiagnosticReport": 68,
+    "DocumentReference": 33,
+    "Encounter": 33,
+    "Immunization": 13,
+    "MedicationRequest": 6,
+    "Observation": 170,
+    "Patient": 1,
+    "Procedure": 74
+   },
+   "sha256": "ab984e916824645d1121cb305c1a8c8bacad1299e4ac97da8b699332cccc2b56"
+  },
+  "0b1a80e8-0159-a279-db1a-0928ced5e745.json.gz": {
+   "bytes_canonical": 1019350,
+   "kind": "patient",
+   "resources": {
+    "CarePlan": 6,
+    "CareTeam": 6,
+    "Condition": 46,
+    "Device": 2,
+    "DiagnosticReport": 94,
+    "DocumentReference": 54,
+    "Encounter": 54,
+    "Immunization": 15,
+    "Medication": 2,
+    "MedicationAdministration": 2,
+    "MedicationRequest": 46,
+    "Observation": 246,
+    "Patient": 1,
+    "Procedure": 133,
+    "SupplyDelivery": 21
+   },
+   "sha256": "5ab70acb0c0b211a485059778c19a2153995506733fb26737b6ec4d6b8cbd4b5"
+  },
+  "1154f1de-3c8a-274c-942a-d126b1aed3b0.json.gz": {
+   "bytes_canonical": 508443,
+   "kind": "patient",
+   "resources": {
+    "CarePlan": 1,
+    "CareTeam": 1,
+    "Condition": 31,
+    "DiagnosticReport": 51,
+    "DocumentReference": 25,
+    "Encounter": 25,
+    "Immunization": 14,
+    "MedicationRequest": 11,
+    "Observation": 146,
+    "Patient": 1,
+    "Procedure": 58
+   },
+   "sha256": "46e8e5bf91a1beecade8c999aa333d83d2da9e809677a736acbad5951a247e6f"
+  },
+  "132c345e-20a4-7846-2867-a94bb0b637b4.json.gz": {
+   "bytes_canonical": 1149285,
+   "kind": "patient",
+   "resources": {
+    "AllergyIntolerance": 2,
+    "CarePlan": 3,
+    "CareTeam": 3,
+    "Condition": 45,
+    "Device": 2,
+    "DiagnosticReport": 124,
+    "DocumentReference": 76,
+    "Encounter": 76,
+    "Immunization": 13,
+    "MedicationRequest": 21,
+    "Observation": 315,
+    "Patient": 1,
+    "Procedure": 131,
+    "SupplyDelivery": 21
+   },
+   "sha256": "b82bf329521c5c3cd310c429334544ec55cf4c8550231da1d19272d4e2bc7e15"
+  },
+  "15b46f45-dc82-42a9-cff7-3ffe69b8d1cf.json.gz": {
+   "bytes_canonical": 1778422,
+   "kind": "patient",
+   "resources": {
+    "CarePlan": 8,
+    "CareTeam": 8,
+    "Condition": 52,
+    "Device": 4,
+    "DiagnosticReport": 175,
+    "DocumentReference": 105,
+    "Encounter": 105,
+    "ImagingStudy": 5,
+    "Immunization": 15,
+    "Medication": 9,
+    "MedicationAdministration": 9,
+    "MedicationRequest": 74,
+    "Observation": 525,
+    "Patient": 1,
+    "Procedure": 174,
+    "SupplyDelivery": 20
+   },
+   "sha256": "219f4790f7c0e5f255485534cfa8ea9fed1c3682a89ff3d7ead9f4693e22eb19"
+  },
+  "17ea8853-50de-7183-0aa6-e250403f2913.json.gz": {
+   "bytes_canonical": 4126206,
+   "kind": "patient",
+   "resources": {
+    "CarePlan": 5,
+    "CareTeam": 5,
+    "Condition": 114,
+    "DiagnosticReport": 325,
+    "DocumentReference": 103,
+    "Encounter": 103,
+    "ImagingStudy": 1,
+    "Immunization": 15,
+    "MedicationRequest": 127,
+    "Observation": 2068,
+    "Patient": 1,
+    "Procedure": 297
+   },
+   "sha256": "0128a97334269535e788c1b9a79895a6589fab11eb76840bf2dcb33fe5bbca20"
+  },
+  "1e9a0d67-ac70-26d0-7667-f2e7a66657d5.json.gz": {
+   "bytes_canonical": 1571303,
+   "kind": "patient",
+   "resources": {
+    "AllergyIntolerance": 4,
+    "CarePlan": 6,
+    "CareTeam": 6,
+    "Condition": 48,
+    "Device": 5,
+    "DiagnosticReport": 161,
+    "DocumentReference": 104,
+    "Encounter": 104,
+    "ImagingStudy": 1,
+    "Immunization": 16,
+    "MedicationRequest": 15,
+    "Observation": 492,
+    "Patient": 1,
+    "Procedure": 159,
+    "SupplyDelivery": 25
+   },
+   "sha256": "d4ca34d9f8414dcd121962d3d56127b6d7e1e5db8bf54b2e9ea21563923e8c7a"
+  },
+  "209f1414-5879-82b3-0a07-a2202d8a4eff.json.gz": {
+   "bytes_canonical": 1085242,
+   "kind": "patient",
+   "resources": {
+    "CarePlan": 6,
+    "CareTeam": 6,
+    "Condition": 38,
+    "Device": 1,
+    "DiagnosticReport": 109,
+    "DocumentReference": 46,
+    "Encounter": 46,
+    "ImagingStudy": 1,
+    "Immunization": 15,
+    "MedicationRequest": 44,
+    "Observation": 433,
+    "Patient": 1,
+    "Procedure": 77,
+    "SupplyDelivery": 20
+   },
+   "sha256": "501f2a9359bc070ff6c2912361a592a25aa84d30b5295673e5eee8d3c385e0bf"
+  },
+  "210228ac-de4c-c642-41f0-2dc94b6014f7.json.gz": {
+   "bytes_canonical": 938775,
+   "kind": "patient",
+   "resources": {
+    "CarePlan": 3,
+    "CareTeam": 3,
+    "Condition": 42,
+    "Device": 12,
+    "DiagnosticReport": 90,
+    "DocumentReference": 42,
+    "Encounter": 42,
+    "Immunization": 15,
+    "MedicationRequest": 15,
+    "Observation": 291,
+    "Patient": 1,
+    "Procedure": 98,
+    "SupplyDelivery": 98
+   },
+   "sha256": "529d660879f8be6d1e7f7873a4489fefba250281b72f39ec5914eb0a63a0862e"
+  },
+  "222961b5-c6d7-0a8b-e6a5-c960d64b0026.json.gz": {
+   "bytes_canonical": 3219524,
+   "kind": "patient",
+   "resources": {
+    "AllergyIntolerance": 6,
+    "CarePlan": 5,
+    "CareTeam": 5,
+    "Condition": 71,
+    "Device": 2,
+    "DiagnosticReport": 292,
+    "DocumentReference": 129,
+    "Encounter": 129,
+    "ImagingStudy": 25,
+    "Immunization": 14,
+    "Medication": 12,
+    "MedicationAdministration": 12,
+    "MedicationRequest": 145,
+    "Observation": 1297,
+    "Patient": 1,
+    "Procedure": 303,
+    "SupplyDelivery": 19
+   },
+   "sha256": "4867b07978690a7e22a8e84d7016907620bee54103f0befd99850485f8822b7f"
+  },
+  "24473305-9d33-fd59-4f5e-26701d732111.json.gz": {
+   "bytes_canonical": 1353708,
+   "kind": "patient",
+   "resources": {
+    "CarePlan": 5,
+    "CareTeam": 5,
+    "Condition": 37,
+    "Device": 2,
+    "DiagnosticReport": 138,
+    "DocumentReference": 68,
+    "Encounter": 68,
+    "Immunization": 13,
+    "MedicationRequest": 31,
+    "Observation": 498,
+    "Patient": 1,
+    "Procedure": 147,
+    "SupplyDelivery": 20
+   },
+   "sha256": "bca8c8173cd8ed13bb1c04d83e0a9a04bf90d2a0177c567c2d7499aad4108ab9"
+  },
+  "37d2ab64-9f4b-198e-a81e-11caddd33c9b.json.gz": {
+   "bytes_canonical": 1942690,
+   "kind": "patient",
+   "resources": {
+    "CarePlan": 8,
+    "CareTeam": 8,
+    "Condition": 69,
+    "Device": 12,
+    "DiagnosticReport": 171,
+    "DocumentReference": 67,
+    "Encounter": 67,
+    "ImagingStudy": 4,
+    "Immunization": 15,
+    "Medication": 4,
+    "MedicationAdministration": 4,
+    "MedicationRequest": 50,
+    "Observation": 770,
+    "Patient": 1,
+    "Procedure": 166,
+    "SupplyDelivery": 106
+   },
+   "sha256": "9d7e2f84dd0903a962578eca8be120e2063870aa16abd8379bb36ba5c3b1dde5"
+  },
+  "48b9e5a5-b48e-5027-f205-0be64b842b13.json.gz": {
+   "bytes_canonical": 718277,
+   "kind": "patient",
+   "resources": {
+    "CarePlan": 1,
+    "CareTeam": 1,
+    "Condition": 31,
+    "Device": 1,
+    "DiagnosticReport": 77,
+    "DocumentReference": 36,
+    "Encounter": 36,
+    "Immunization": 15,
+    "MedicationRequest": 31,
+    "Observation": 200,
+    "Patient": 1,
+    "Procedure": 84
+   },
+   "sha256": "5836d278915c50ddc34d73fdd474cabf748f998f71c1f9dc55fd3c1bb0be2d18"
+  },
+  "4a934ed0-3131-c4c8-c19f-0bc1d025cb74.json.gz": {
+   "bytes_canonical": 569739,
+   "kind": "patient",
+   "resources": {
+    "AllergyIntolerance": 10,
+    "CarePlan": 4,
+    "CareTeam": 4,
+    "Condition": 35,
+    "Device": 1,
+    "DiagnosticReport": 61,
+    "DocumentReference": 40,
+    "Encounter": 40,
+    "Immunization": 13,
+    "MedicationRequest": 7,
+    "Observation": 112,
+    "Patient": 1,
+    "Procedure": 66
+   },
+   "sha256": "067fbf084606b85dad8e7b49dd35883db89dbf3bd26173aab6388f725793b41c"
+  },
+  "51c60af3-b24e-2fea-3487-38e483343651.json.gz": {
+   "bytes_canonical": 2948645,
+   "kind": "patient",
+   "resources": {
+    "CarePlan": 6,
+    "CareTeam": 6,
+    "Condition": 55,
+    "Device": 4,
+    "DiagnosticReport": 241,
+    "DocumentReference": 95,
+    "Encounter": 95,
+    "ImagingStudy": 11,
+    "Immunization": 15,
+    "Medication": 53,
+    "MedicationAdministration": 53,
+    "MedicationRequest": 113,
+    "Observation": 1276,
+    "Patient": 1,
+    "Procedure": 279,
+    "SupplyDelivery": 101
+   },
+   "sha256": "2ae1aed57ea66e559f83c6a68cd3dee650a203de37b37508f9d98b8d1f65d17c"
+  },
+  "53234cca-6334-6efc-8dda-16ae996c6702.json.gz": {
+   "bytes_canonical": 1506089,
+   "kind": "patient",
+   "resources": {
+    "CarePlan": 4,
+    "CareTeam": 4,
+    "Condition": 38,
+    "Device": 1,
+    "DiagnosticReport": 155,
+    "DocumentReference": 79,
+    "Encounter": 79,
+    "Immunization": 15,
+    "Medication": 4,
+    "MedicationAdministration": 4,
+    "MedicationRequest": 65,
+    "Observation": 535,
+    "Patient": 1,
+    "Procedure": 123,
+    "SupplyDelivery": 12
+   },
+   "sha256": "239c23174c4dc65a6f9ea27171f41890d0188424cb3667a3b3a74c74f76aca73"
+  },
+  "66396f4e-ac42-f45f-9cb1-7cc091f4d6ec.json.gz": {
+   "bytes_canonical": 1239151,
+   "kind": "patient",
+   "resources": {
+    "CarePlan": 2,
+    "CareTeam": 2,
+    "Condition": 43,
+    "Device": 2,
+    "DiagnosticReport": 125,
+    "DocumentReference": 53,
+    "Encounter": 53,
+    "Immunization": 15,
+    "MedicationRequest": 38,
+    "Observation": 421,
+    "Patient": 1,
+    "Procedure": 197
+   },
+   "sha256": "b761d6f6f7bb77c7ce8c46596f1ede5a38eec25303104c1bc43f7cd7d69b6264"
+  },
+  "6e0e0f99-4fad-5e13-8e44-f104e950a8ed.json.gz": {
+   "bytes_canonical": 1377373,
+   "kind": "patient",
+   "resources": {
+    "CarePlan": 4,
+    "CareTeam": 4,
+    "Condition": 42,
+    "Device": 1,
+    "DiagnosticReport": 130,
+    "DocumentReference": 41,
+    "Encounter": 41,
+    "ImagingStudy": 11,
+    "Immunization": 13,
+    "Medication": 16,
+    "MedicationAdministration": 16,
+    "MedicationRequest": 37,
+    "Observation": 612,
+    "Patient": 1,
+    "Procedure": 148,
+    "SupplyDelivery": 17
+   },
+   "sha256": "f1f07e930c3976ccdfeef0ddee1784d5b08709d2d65140ed237db3ac25550cd1"
+  },
+  "706903d9-8756-c88f-2359-00759997ae0d.json.gz": {
+   "bytes_canonical": 789058,
+   "kind": "patient",
+   "resources": {
+    "CarePlan": 4,
+    "CareTeam": 4,
+    "Condition": 33,
+    "Device": 1,
+    "DiagnosticReport": 82,
+    "DocumentReference": 31,
+    "Encounter": 31,
+    "ImagingStudy": 1,
+    "Immunization": 13,
+    "Medication": 4,
+    "MedicationAdministration": 4,
+    "MedicationRequest": 21,
+    "Observation": 290,
+    "Patient": 1,
+    "Procedure": 88,
+    "SupplyDelivery": 14
+   },
+   "sha256": "e0474157e1358165c634a7ef7b8b23d3d0ddcb7385d21e71e15b73b3d826b77e"
+  },
+  "725e2fe7-c77f-e765-6302-bb4cdd1fd99c.json.gz": {
+   "bytes_canonical": 609649,
+   "kind": "patient",
+   "resources": {
+    "CarePlan": 3,
+    "CareTeam": 3,
+    "Condition": 34,
+    "DiagnosticReport": 71,
+    "DocumentReference": 32,
+    "Encounter": 32,
+    "Immunization": 12,
+    "MedicationRequest": 4,
+    "Observation": 168,
+    "Patient": 1,
+    "Procedure": 85
+   },
+   "sha256": "7b2fd615a22cfed4152778027022eb08933f6deb30f75ea7bb77b8bfbf97d8af"
+  },
+  "871f9c26-c9f0-e384-fecd-6c49c4b5fe05.json.gz": {
+   "bytes_canonical": 641793,
+   "kind": "patient",
+   "resources": {
+    "CarePlan": 3,
+    "CareTeam": 3,
+    "Condition": 31,
+    "Device": 1,
+    "DiagnosticReport": 70,
+    "DocumentReference": 30,
+    "Encounter": 30,
+    "ImagingStudy": 1,
+    "Immunization": 11,
+    "MedicationRequest": 3,
+    "Observation": 223,
+    "Patient": 1,
+    "Procedure": 69,
+    "SupplyDelivery": 16
+   },
+   "sha256": "37eb8118e52841bec80b7668c93da4cfb7a092afd76bc4ee2670d79704657af4"
+  },
+  "911c48b6-da79-73d8-ba33-b97dd3914bbf.json.gz": {
+   "bytes_canonical": 1341038,
+   "kind": "patient",
+   "resources": {
+    "AllergyIntolerance": 8,
+    "CarePlan": 5,
+    "CareTeam": 5,
+    "Condition": 38,
+    "Device": 1,
+    "DiagnosticReport": 137,
+    "DocumentReference": 73,
+    "Encounter": 73,
+    "Immunization": 15,
+    "Medication": 9,
+    "MedicationAdministration": 9,
+    "MedicationRequest": 28,
+    "Observation": 481,
+    "Patient": 1,
+    "Procedure": 114,
+    "SupplyDelivery": 19
+   },
+   "sha256": "6314f601c523074732f138f48e9d8bf1d5e1a8beebb66eda66a7157db23d666d"
+  },
+  "9368d155-f851-a48f-bc9e-d3f3b860cbe4.json.gz": {
+   "bytes_canonical": 907606,
+   "kind": "patient",
+   "resources": {
+    "AllergyIntolerance": 1,
+    "CarePlan": 4,
+    "CareTeam": 4,
+    "Condition": 33,
+    "Device": 1,
+    "DiagnosticReport": 81,
+    "DocumentReference": 39,
+    "Encounter": 39,
+    "ImagingStudy": 10,
+    "Immunization": 12,
+    "Medication": 10,
+    "MedicationAdministration": 10,
+    "MedicationRequest": 22,
+    "Observation": 322,
+    "Patient": 1,
+    "Procedure": 125,
+    "SupplyDelivery": 13
+   },
+   "sha256": "e35f46036ca4f0d277c7d1872c990700d7fae0daaaa0318de24c4437ee33d68b"
+  },
+  "a186c908-b4c6-94f1-b7bf-cdcdcc0e8b41.json.gz": {
+   "bytes_canonical": 672670,
+   "kind": "patient",
+   "resources": {
+    "CarePlan": 3,
+    "CareTeam": 3,
+    "Condition": 34,
+    "Device": 4,
+    "DiagnosticReport": 74,
+    "DocumentReference": 34,
+    "Encounter": 34,
+    "Immunization": 14,
+    "Medication": 1,
+    "MedicationAdministration": 1,
+    "MedicationRequest": 4,
+    "Observation": 223,
+    "Patient": 1,
+    "Procedure": 71,
+    "SupplyDelivery": 14
+   },
+   "sha256": "1dcaa7b9dc1fdccfb2e05ef269c60c7b0b76966aa6bdc9688bfd81bfb1c80937"
+  },
+  "a25627cc-a362-f40a-a210-5261f9428f90.json.gz": {
+   "bytes_canonical": 666729,
+   "kind": "patient",
+   "resources": {
+    "CarePlan": 3,
+    "CareTeam": 3,
+    "Condition": 35,
+    "DiagnosticReport": 66,
+    "DocumentReference": 35,
+    "Encounter": 35,
+    "Immunization": 15,
+    "Medication": 5,
+    "MedicationAdministration": 5,
+    "MedicationRequest": 11,
+    "Observation": 203,
+    "Patient": 1,
+    "Procedure": 84
+   },
+   "sha256": "8a279f221312954a68456b36ef40964828a2441a9879281e42d1448cd7eef8d9"
+  },
+  "hospitalInformation.json.gz": {
+   "bytes_canonical": 197130,
+   "kind": "providers",
+   "resources": {
+    "Location": 86,
+    "Organization": 85
+   },
+   "sha256": "cfaeaa464d2da4e3d4eb6a9169ed0de92caa23c3e8280c8f4c2e999684cf0c00"
+  },
+  "practitionerInformation.json.gz": {
+   "bytes_canonical": 196838,
+   "kind": "providers",
+   "resources": {
+    "Practitioner": 85,
+    "PractitionerRole": 85
+   },
+   "sha256": "9db796b062e56afd5833b8f654b3383ae30b299ee08ecfb39f7cb7ad45921bb8"
+  }
+ },
+ "generation": {
+  "ages": "45-85",
+  "alive": 40,
+  "deceased": 9,
+  "patient_bundles_generated": 49,
+  "population_requested": 40,
+  "state": "Massachusetts",
+  "thread_pool_size": 1,
+  "years_of_history": 10
+ },
+ "generator": {
+  "jar_bytes": 201164144,
+  "jar_sha256": "ed43c20ad40ba5c3bc724503a5af032715fe3c491620b766148e7c2361e6ecc1",
+  "jar_url": "https://github.com/synthetichealth/synthea/releases/download/v4.0.0/synthea-with-dependencies.jar",
+  "licence": "Apache-2.0",
+  "name": "Synthea",
+  "version": "v4.0.0",
+  "version_string_in_output": "v3.4.0-18-ga07a65555"
+ },
+ "hash_rule": "sha256 of the decompressed file, which is canonical JSON (sorted keys, compact, UTF-8)",
+ "java_version": [
+  "openjdk version \"21.0.13\" 2026-10-20 LTS",
+  "OpenJDK Runtime Environment Temurin-21.0.13+9 (build 21.0.13+9-LTS)",
+  "OpenJDK 64-Bit Server VM Temurin-21.0.13+9 (build 21.0.13+9-LTS, mixed mode, sharing)"
+ ],
+ "notice": "Synthetic data generated by Synthea; not real people.",
+ "seeds": {
+  "bootstrap": 1603,
+  "llm": 16,
+  "notes": 1601,
+  "questions": 1602,
+  "synthea": 16,
+  "synthea_clinician": 16
+ },
+ "selection": {
+  "alive_only": true,
+  "candidates": [
+   {
+    "alive": false,
+    "conditions": 43,
+    "encounters": 69,
+    "kept": false,
+    "medication_requests": 76,
+    "patient_id": "02072988-32bd-bc56-73d0-0f26557883ad",
+    "reasons": [
+     "deceased"
+    ],
+    "resources": 1925
+   },
+   {
+    "alive": true,
+    "conditions": 175,
+    "encounters": 413,
+    "kept": false,
+    "medication_requests": 678,
+    "patient_id": "057ad4f7-dca9-6a49-17af-564cd8c902ef",
+    "reasons": [
+     "resources after slimming > 4000"
+    ],
+    "resources": 10189
+   },
+   {
+    "alive": true,
+    "conditions": 39,
+    "encounters": 33,
+    "kept": true,
+    "medication_requests": 6,
+    "patient_id": "08b15ddb-727e-175d-f09a-32c746cd3879",
+    "reasons": [],
+    "resources": 443
+   },
+   {
+    "alive": true,
+    "conditions": 46,
+    "encounters": 54,
+    "kept": true,
+    "medication_requests": 46,
+    "patient_id": "0b1a80e8-0159-a279-db1a-0928ced5e745",
+    "reasons": [],
+    "resources": 728
+   },
+   {
+    "alive": true,
+    "conditions": 31,
+    "encounters": 25,
+    "kept": true,
+    "medication_requests": 11,
+    "patient_id": "1154f1de-3c8a-274c-942a-d126b1aed3b0",
+    "reasons": [],
+    "resources": 364
+   },
+   {
+    "alive": true,
+    "conditions": 45,
+    "encounters": 76,
+    "kept": true,
+    "medication_requests": 21,
+    "patient_id": "132c345e-20a4-7846-2867-a94bb0b637b4",
+    "reasons": [],
+    "resources": 833
+   },
+   {
+    "alive": true,
+    "conditions": 52,
+    "encounters": 105,
+    "kept": true,
+    "medication_requests": 74,
+    "patient_id": "15b46f45-dc82-42a9-cff7-3ffe69b8d1cf",
+    "reasons": [],
+    "resources": 1289
+   },
+   {
+    "alive": false,
+    "conditions": 52,
+    "encounters": 87,
+    "kept": false,
+    "medication_requests": 597,
+    "patient_id": "15e389c4-2624-af81-577d-2e3f20deafe8",
+    "reasons": [
+     "deceased",
+     "resources after slimming > 4000"
+    ],
+    "resources": 5770
+   },
+   {
+    "alive": true,
+    "conditions": 114,
+    "encounters": 103,
+    "kept": true,
+    "medication_requests": 127,
+    "patient_id": "17ea8853-50de-7183-0aa6-e250403f2913",
+    "reasons": [],
+    "resources": 3164
+   },
+   {
+    "alive": true,
+    "conditions": 48,
+    "encounters": 104,
+    "kept": true,
+    "medication_requests": 15,
+    "patient_id": "1e9a0d67-ac70-26d0-7667-f2e7a66657d5",
+    "reasons": [],
+    "resources": 1147
+   },
+   {
+    "alive": true,
+    "conditions": 38,
+    "encounters": 46,
+    "kept": true,
+    "medication_requests": 44,
+    "patient_id": "209f1414-5879-82b3-0a07-a2202d8a4eff",
+    "reasons": [],
+    "resources": 843
+   },
+   {
+    "alive": true,
+    "conditions": 42,
+    "encounters": 42,
+    "kept": true,
+    "medication_requests": 15,
+    "patient_id": "210228ac-de4c-c642-41f0-2dc94b6014f7",
+    "reasons": [],
+    "resources": 752
+   },
+   {
+    "alive": true,
+    "conditions": 71,
+    "encounters": 129,
+    "kept": true,
+    "medication_requests": 145,
+    "patient_id": "222961b5-c6d7-0a8b-e6a5-c960d64b0026",
+    "reasons": [],
+    "resources": 2467
+   },
+   {
+    "alive": true,
+    "conditions": 37,
+    "encounters": 68,
+    "kept": true,
+    "medication_requests": 31,
+    "patient_id": "24473305-9d33-fd59-4f5e-26701d732111",
+    "reasons": [],
+    "resources": 1033
+   },
+   {
+    "alive": true,
+    "conditions": 69,
+    "encounters": 67,
+    "kept": true,
+    "medication_requests": 50,
+    "patient_id": "37d2ab64-9f4b-198e-a81e-11caddd33c9b",
+    "reasons": [],
+    "resources": 1522
+   },
+   {
+    "alive": false,
+    "conditions": 39,
+    "encounters": 27,
+    "kept": false,
+    "medication_requests": 4,
+    "patient_id": "3f0968be-21c8-a66f-28bb-24ec913f4444",
+    "reasons": [
+     "deceased"
+    ],
+    "resources": 349
+   },
+   {
+    "alive": true,
+    "conditions": 31,
+    "encounters": 36,
+    "kept": true,
+    "medication_requests": 31,
+    "patient_id": "48b9e5a5-b48e-5027-f205-0be64b842b13",
+    "reasons": [],
+    "resources": 514
+   },
+   {
+    "alive": true,
+    "conditions": 35,
+    "encounters": 40,
+    "kept": true,
+    "medication_requests": 7,
+    "patient_id": "4a934ed0-3131-c4c8-c19f-0bc1d025cb74",
+    "reasons": [],
+    "resources": 394
+   },
+   {
+    "alive": true,
+    "conditions": 55,
+    "encounters": 95,
+    "kept": true,
+    "medication_requests": 113,
+    "patient_id": "51c60af3-b24e-2fea-3487-38e483343651",
+    "reasons": [],
+    "resources": 2404
+   },
+   {
+    "alive": true,
+    "conditions": 38,
+    "encounters": 79,
+    "kept": true,
+    "medication_requests": 65,
+    "patient_id": "53234cca-6334-6efc-8dda-16ae996c6702",
+    "reasons": [],
+    "resources": 1119
+   },
+   {
+    "alive": true,
+    "conditions": 43,
+    "encounters": 53,
+    "kept": true,
+    "medication_requests": 38,
+    "patient_id": "66396f4e-ac42-f45f-9cb1-7cc091f4d6ec",
+    "reasons": [],
+    "resources": 952
+   },
+   {
+    "alive": true,
+    "conditions": 42,
+    "encounters": 41,
+    "kept": true,
+    "medication_requests": 37,
+    "patient_id": "6e0e0f99-4fad-5e13-8e44-f104e950a8ed",
+    "reasons": [],
+    "resources": 1134
+   },
+   {
+    "alive": true,
+    "conditions": 33,
+    "encounters": 31,
+    "kept": true,
+    "medication_requests": 21,
+    "patient_id": "706903d9-8756-c88f-2359-00759997ae0d",
+    "reasons": [],
+    "resources": 622
+   },
+   {
+    "alive": true,
+    "conditions": 34,
+    "encounters": 32,
+    "kept": true,
+    "medication_requests": 4,
+    "patient_id": "725e2fe7-c77f-e765-6302-bb4cdd1fd99c",
+    "reasons": [],
+    "resources": 445
+   },
+   {
+    "alive": false,
+    "conditions": 43,
+    "encounters": 128,
+    "kept": false,
+    "medication_requests": 87,
+    "patient_id": "833d9991-ac91-64d4-908f-8fb111087e97",
+    "reasons": [
+     "deceased"
+    ],
+    "resources": 2156
+   },
+   {
+    "alive": true,
+    "conditions": 31,
+    "encounters": 30,
+    "kept": true,
+    "medication_requests": 3,
+    "patient_id": "871f9c26-c9f0-e384-fecd-6c49c4b5fe05",
+    "reasons": [],
+    "resources": 492
+   },
+   {
+    "alive": true,
+    "conditions": 38,
+    "encounters": 73,
+    "kept": true,
+    "medication_requests": 28,
+    "patient_id": "911c48b6-da79-73d8-ba33-b97dd3914bbf",
+    "reasons": [],
+    "resources": 1016
+   },
+   {
+    "alive": true,
+    "conditions": 33,
+    "encounters": 39,
+    "kept": true,
+    "medication_requests": 22,
+    "patient_id": "9368d155-f851-a48f-bc9e-d3f3b860cbe4",
+    "reasons": [],
+    "resources": 727
+   },
+   {
+    "alive": true,
+    "conditions": 390,
+    "encounters": 436,
+    "kept": false,
+    "medication_requests": 2209,
+    "patient_id": "99f9b991-ef60-a12e-b78d-34cb40893e4a",
+    "reasons": [
+     "resources after slimming > 4000"
+    ],
+    "resources": 22608
+   },
+   {
+    "alive": true,
+    "conditions": 168,
+    "encounters": 469,
+    "kept": false,
+    "medication_requests": 600,
+    "patient_id": "9b0f3822-0a3e-242b-31b7-0d7dd29c5362",
+    "reasons": [
+     "resources after slimming > 4000"
+    ],
+    "resources": 11477
+   },
+   {
+    "alive": true,
+    "conditions": 34,
+    "encounters": 34,
+    "kept": true,
+    "medication_requests": 4,
+    "patient_id": "a186c908-b4c6-94f1-b7bf-cdcdcc0e8b41",
+    "reasons": [],
+    "resources": 515
+   },
+   {
+    "alive": true,
+    "conditions": 35,
+    "encounters": 35,
+    "kept": true,
+    "medication_requests": 11,
+    "patient_id": "a25627cc-a362-f40a-a210-5261f9428f90",
+    "reasons": [],
+    "resources": 501
+   },
+   {
+    "alive": true,
+    "conditions": 30,
+    "encounters": 67,
+    "kept": false,
+    "medication_requests": 28,
+    "patient_id": "a63e4d23-e847-1738-a36f-e0c894bf1779",
+    "reasons": [
+     "passes, but the first 25 were already kept"
+    ],
+    "resources": 581
+   },
+   {
+    "alive": true,
+    "conditions": 26,
+    "encounters": 63,
+    "kept": false,
+    "medication_requests": 2,
+    "patient_id": "a975136e-2c6f-5b4c-f1af-b5ae98d095fc",
+    "reasons": [
+     "passes, but the first 25 were already kept"
+    ],
+    "resources": 387
+   },
+   {
+    "alive": false,
+    "conditions": 39,
+    "encounters": 125,
+    "kept": false,
+    "medication_requests": 622,
+    "patient_id": "ac96c0c3-ea0c-97c6-fcdd-bb4a66e04a9b",
+    "reasons": [
+     "deceased",
+     "resources after slimming > 4000"
+    ],
+    "resources": 5976
+   },
+   {
+    "alive": false,
+    "conditions": 34,
+    "encounters": 42,
+    "kept": false,
+    "medication_requests": 13,
+    "patient_id": "b4577ad9-d7c0-1698-be7f-a652b9381cdb",
+    "reasons": [
+     "deceased"
+    ],
+    "resources": 467
+   },
+   {
+    "alive": false,
+    "conditions": 32,
+    "encounters": 43,
+    "kept": false,
+    "medication_requests": 31,
+    "patient_id": "b91e5d20-7f1a-1f76-3993-c90520949a76",
+    "reasons": [
+     "deceased"
+    ],
+    "resources": 749
+   },
+   {
+    "alive": false,
+    "conditions": 33,
+    "encounters": 54,
+    "kept": false,
+    "medication_requests": 36,
+    "patient_id": "bb7ea32d-86e4-9739-f631-97c634e269f4",
+    "reasons": [
+     "deceased"
+    ],
+    "resources": 631
+   },
+   {
+    "alive": true,
+    "conditions": 140,
+    "encounters": 394,
+    "kept": false,
+    "medication_requests": 698,
+    "patient_id": "c98d82dd-157c-6edc-db54-ebdfc0148e54",
+    "reasons": [
+     "resources after slimming > 4000"
+    ],
+    "resources": 7071
+   },
+   {
+    "alive": true,
+    "conditions": 27,
+    "encounters": 33,
+    "kept": false,
+    "medication_requests": 8,
+    "patient_id": "ca7df07d-d132-f1bf-532c-3d0c7c722caf",
+    "reasons": [
+     "passes, but the first 25 were already kept"
+    ],
+    "resources": 336
+   },
+   {
+    "alive": true,
+    "conditions": 106,
+    "encounters": 116,
+    "kept": false,
+    "medication_requests": 56,
+    "patient_id": "dba96467-535e-4b32-fba4-28a520b48abb",
+    "reasons": [
+     "passes, but the first 25 were already kept"
+    ],
+    "resources": 3486
+   },
+   {
+    "alive": false,
+    "conditions": 41,
+    "encounters": 75,
+    "kept": false,
+    "medication_requests": 10,
+    "patient_id": "de2187c0-95ee-bdcc-6fd3-72509a301301",
+    "reasons": [
+     "deceased"
+    ],
+    "resources": 723
+   },
+   {
+    "alive": true,
+    "conditions": 43,
+    "encounters": 51,
+    "kept": false,
+    "medication_requests": 25,
+    "patient_id": "e33da71b-9016-e85f-3318-86e2f40dde38",
+    "reasons": [
+     "passes, but the first 25 were already kept"
+    ],
+    "resources": 959
+   },
+   {
+    "alive": true,
+    "conditions": 48,
+    "encounters": 50,
+    "kept": false,
+    "medication_requests": 38,
+    "patient_id": "eeab6615-452b-ceeb-d8cf-61ba48a5593e",
+    "reasons": [
+     "passes, but the first 25 were already kept"
+    ],
+    "resources": 689
+   },
+   {
+    "alive": true,
+    "conditions": 36,
+    "encounters": 53,
+    "kept": false,
+    "medication_requests": 42,
+    "patient_id": "f60b09b6-8920-bda2-34e3-90967966bfe0",
+    "reasons": [
+     "passes, but the first 25 were already kept"
+    ],
+    "resources": 907
+   },
+   {
+    "alive": true,
+    "conditions": 40,
+    "encounters": 51,
+    "kept": false,
+    "medication_requests": 20,
+    "patient_id": "fc0d371b-27fe-815d-7534-fe5c9ff53cbf",
+    "reasons": [
+     "passes, but the first 25 were already kept"
+    ],
+    "resources": 801
+   },
+   {
+    "alive": true,
+    "conditions": 41,
+    "encounters": 54,
+    "kept": false,
+    "medication_requests": 28,
+    "patient_id": "fd203426-9b72-ee3f-288f-e5ca587c05d5",
+    "reasons": [
+     "passes, but the first 25 were already kept"
+    ],
+    "resources": 1009
+   },
+   {
+    "alive": true,
+    "conditions": 32,
+    "encounters": 58,
+    "kept": false,
+    "medication_requests": 6,
+    "patient_id": "fd84371b-f003-83ec-ff68-aea7fde77466",
+    "reasons": [
+     "passes, but the first 25 were already kept"
+    ],
+    "resources": 458
+   },
+   {
+    "alive": true,
+    "conditions": 27,
+    "encounters": 29,
+    "kept": false,
+    "medication_requests": 1,
+    "patient_id": "ff0ebfc5-920d-e477-e5b8-1bf7a29b3859",
+    "reasons": [
+     "passes, but the first 25 were already kept"
+    ],
+    "resources": 392
+   }
+  ],
+  "max_resources": 4000,
+  "min_conditions": 1,
+  "min_encounters": 5,
+  "min_medication_requests": 1,
+  "patients": 25,
+  "rule": "In Patient.id order, keep the first 25 alive patients with >= 5 encounters, >= 1 Condition, >= 1 MedicationRequest and <= 4000 resources after slimming."
+ },
+ "stripped": {
+  "diagnostic_report_presented_form_kept": 0,
+  "diagnostic_report_presented_form_stripped": 1470,
+  "patient_identifier_types": [
+   "SS",
+   "DL",
+   "PPN"
+  ],
+  "patient_identifiers_removed": {
+   "DL": 25,
+   "PPN": 25,
+   "SS": 25
+  },
+  "presented_form_rule": "DiagnosticReport.presentedForm is removed only where a DocumentReference in the same bundle carries identical attachment data (the same encounter note).",
+  "provider_bundles": {
+   "dropped": {
+    "Location": 77,
+    "Organization": 77,
+    "Practitioner": 77,
+    "PractitionerRole": 77
+   },
+   "kept": {
+    "Location": 86,
+    "Organization": 85,
+    "Practitioner": 85,
+    "PractitionerRole": 85
+   }
+  },
+  "provider_rule": "Provider entries are kept if a kept patient bundle references them (literal, conditional or identifier reference), if a kept provider entry references them, or if they are the PractitionerRole of a kept Practitioner. Synthea's utilization extensions on providers still count the whole generated population.",
+  "resource_types": [
+   "Claim",
+   "ExplanationOfBenefit",
+   "Provenance"
+  ],
+  "resources_removed_from_kept_patients": {
+   "Claim": 2439,
+   "ExplanationOfBenefit": 2439,
+   "Provenance": 25
+  }
+ },
+ "synthetic": true
+}

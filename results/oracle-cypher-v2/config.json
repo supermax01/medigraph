@@ -1,0 +1,28 @@
+{
+ "data_label": "synthetic",
+ "graph_sha256": "922512214d81cc997e54d1215ab75d848ef0f67a68b9386091c5b3be2adf59d7",
+ "lock_files": {
+  "coding_map_v2.json": "d7300efab12a28b98d00403ae4d29302f01ea1920a4c6813f18904322bc47d50",
+  "gold/gold_answers_v2.jsonl": "cd117d0342308e44be821805dcb9d983a83397c4b1479ecd1cbe3b0aef3289c0",
+  "questions_v2.jsonl": "559f644b6779eca8ec12603601a19892e9100433eb6c47c63288f53d29917bbb",
+  "selection_v2.json": "abeb273f81ff847f3503a83ecad9a5ba54665752e60120734bd564024c392a42"
+ },
+ "max_minutes": null,
+ "medigraph_version": "0.1.0.dev0",
+ "note": "graph construction check, not question answering",
+ "options": {},
+ "python": "3.13.18",
+ "questions": 10,
+ "run_id": "oracle-cypher-v2",
+ "sessions": [
+  {
+   "answered": 10,
+   "seconds": 0.251
+  }
+ ],
+ "split": "test",
+ "stopped_by_budget": false,
+ "suite": "v2",
+ "system": "oracle-cypher",
+ "system_kind": "oracle"
+}

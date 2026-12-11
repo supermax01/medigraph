@@ -1,0 +1,108 @@
+# Vocabulary for medigraph's injected note-only facts (M5, decisions D16-D18).
+# SYNTHETIC test vocabulary: the notes written from it describe made-up Synthea patients, not real people.
+#
+# One row per surface form; columns are tab-separated, with the header row below these comments.
+#   concept   short name of the concept (one code)
+#   group     symptom | family_history | otc_medication (family_history has no rows: neither the cohort
+#             FHIR nor Synthea v4.0.0's module JSON has a family-history code, and D18 forbids typing one in)
+#   system    FHIR code system URI; code and display exactly as Synthea writes them
+#   bucket    display  = the display itself (SNOMED semantic tag removed, first letter lower-cased)
+#             synonym  = a hand-written synonym
+#             held_out = a lay term, abbreviation, misspelling or brand name, kept out of the extractor's
+#                        lexicon on purpose (D17), so the extractor is expected to miss it
+#   surface   the words written into the note
+#   source    where the code and display come from: a module file inside Synthea v4.0.0's
+#             synthea-with-dependencies.jar (sha256 in scripts/cohort/cohort.toml). No code was typed from
+#             memory (D18). Some of the codes also occur in the cohort FHIR; the injector gives a fact only
+#             to a patient whose structured record lacks the code.
+# The otc_medication group stands in for the plan's "OTC supplements": Synthea's module JSON has no
+# supplement codes, so it uses the over-the-counter products of Synthea's otc_antihistamine and
+# otc_pain_reliever modules.
+concept	group	system	code	display	bucket	surface	source
+fatigue	symptom	http://snomed.info/sct	84229001	Fatigue (finding)	display	fatigue	modules/covid19/symptoms.json
+fatigue	symptom	http://snomed.info/sct	84229001	Fatigue (finding)	synonym	tiredness	modules/covid19/symptoms.json
+fatigue	symptom	http://snomed.info/sct	84229001	Fatigue (finding)	synonym	exhaustion	modules/covid19/symptoms.json
+fatigue	symptom	http://snomed.info/sct	84229001	Fatigue (finding)	held_out	worn out	modules/covid19/symptoms.json
+headache	symptom	http://snomed.info/sct	25064002	Headache (finding)	display	headache	modules/covid19/symptoms.json
+headache	symptom	http://snomed.info/sct	25064002	Headache (finding)	synonym	head pain	modules/covid19/symptoms.json
+headache	symptom	http://snomed.info/sct	25064002	Headache (finding)	held_out	HA	modules/covid19/symptoms.json
+dyspnea	symptom	http://snomed.info/sct	267036007	Dyspnea (finding)	display	dyspnea	modules/allergies/drug_allergy_incidence.json
+dyspnea	symptom	http://snomed.info/sct	267036007	Dyspnea (finding)	synonym	shortness of breath	modules/allergies/drug_allergy_incidence.json
+dyspnea	symptom	http://snomed.info/sct	267036007	Dyspnea (finding)	synonym	breathlessness	modules/allergies/drug_allergy_incidence.json
+dyspnea	symptom	http://snomed.info/sct	267036007	Dyspnea (finding)	held_out	SOB	modules/allergies/drug_allergy_incidence.json
+edema	symptom	http://snomed.info/sct	267038008	Edema (finding)	display	edema	modules/congestive_heart_failure.json
+edema	symptom	http://snomed.info/sct	267038008	Edema (finding)	synonym	swelling	modules/congestive_heart_failure.json
+edema	symptom	http://snomed.info/sct	267038008	Edema (finding)	held_out	puffiness	modules/congestive_heart_failure.json
+sore_throat	symptom	http://snomed.info/sct	267102003	Sore throat (finding)	display	sore throat	modules/covid19/symptoms.json
+sore_throat	symptom	http://snomed.info/sct	267102003	Sore throat (finding)	synonym	throat pain	modules/covid19/symptoms.json
+sore_throat	symptom	http://snomed.info/sct	267102003	Sore throat (finding)	held_out	scratchy throat	modules/covid19/symptoms.json
+fever	symptom	http://snomed.info/sct	386661006	Fever (finding)	display	fever	modules/covid19/symptoms.json
+fever	symptom	http://snomed.info/sct	386661006	Fever (finding)	synonym	pyrexia	modules/covid19/symptoms.json
+fever	symptom	http://snomed.info/sct	386661006	Fever (finding)	synonym	elevated temperature	modules/covid19/symptoms.json
+fever	symptom	http://snomed.info/sct	386661006	Fever (finding)	held_out	feverish	modules/covid19/symptoms.json
+nausea	symptom	http://snomed.info/sct	422587007	Nausea (finding)	display	nausea	modules/covid19/symptoms.json
+nausea	symptom	http://snomed.info/sct	422587007	Nausea (finding)	synonym	queasiness	modules/covid19/symptoms.json
+nausea	symptom	http://snomed.info/sct	422587007	Nausea (finding)	held_out	nausia	modules/covid19/symptoms.json
+cough	symptom	http://snomed.info/sct	49727002	Cough (finding)	display	cough	modules/allergies/drug_allergy_incidence.json
+cough	symptom	http://snomed.info/sct	49727002	Cough (finding)	synonym	coughing	modules/allergies/drug_allergy_incidence.json
+cough	symptom	http://snomed.info/sct	49727002	Cough (finding)	held_out	coughs	modules/allergies/drug_allergy_incidence.json
+wheezing	symptom	http://snomed.info/sct	56018004	Wheezing (finding)	display	wheezing	modules/allergies/environmental_allergy_incidence.json
+wheezing	symptom	http://snomed.info/sct	56018004	Wheezing (finding)	synonym	wheeze	modules/allergies/environmental_allergy_incidence.json
+wheezing	symptom	http://snomed.info/sct	56018004	Wheezing (finding)	held_out	whistling breath	modules/allergies/environmental_allergy_incidence.json
+dizziness	symptom	http://snomed.info/sct	404640003	Dizziness (finding)	display	dizziness	modules/allergies/drug_allergy_incidence.json
+dizziness	symptom	http://snomed.info/sct	404640003	Dizziness (finding)	synonym	lightheadedness	modules/allergies/drug_allergy_incidence.json
+dizziness	symptom	http://snomed.info/sct	404640003	Dizziness (finding)	held_out	dizzyness	modules/allergies/drug_allergy_incidence.json
+dizziness	symptom	http://snomed.info/sct	404640003	Dizziness (finding)	held_out	dizzy spells	modules/allergies/drug_allergy_incidence.json
+itching	symptom	http://snomed.info/sct	418290006	Itching (finding)	display	itching	modules/allergies/drug_allergy_incidence.json
+itching	symptom	http://snomed.info/sct	418290006	Itching (finding)	synonym	pruritus	modules/allergies/drug_allergy_incidence.json
+itching	symptom	http://snomed.info/sct	418290006	Itching (finding)	held_out	itchy skin	modules/allergies/drug_allergy_incidence.json
+sneezing	symptom	http://snomed.info/sct	76067001	Sneezing (finding)	display	sneezing	modules/allergies/environmental_allergy_incidence.json
+sneezing	symptom	http://snomed.info/sct	76067001	Sneezing (finding)	synonym	sternutation	modules/allergies/environmental_allergy_incidence.json
+sneezing	symptom	http://snomed.info/sct	76067001	Sneezing (finding)	held_out	sneezy	modules/allergies/environmental_allergy_incidence.json
+chill	symptom	http://snomed.info/sct	43724002	Chill (finding)	display	chill	modules/covid19/symptoms.json
+chill	symptom	http://snomed.info/sct	43724002	Chill (finding)	synonym	chills	modules/covid19/symptoms.json
+chill	symptom	http://snomed.info/sct	43724002	Chill (finding)	synonym	rigors	modules/covid19/symptoms.json
+chill	symptom	http://snomed.info/sct	43724002	Chill (finding)	held_out	shivering	modules/covid19/symptoms.json
+loss_of_taste	symptom	http://snomed.info/sct	36955009	Loss of taste (finding)	display	loss of taste	modules/covid19/symptoms.json
+loss_of_taste	symptom	http://snomed.info/sct	36955009	Loss of taste (finding)	synonym	ageusia	modules/covid19/symptoms.json
+loss_of_taste	symptom	http://snomed.info/sct	36955009	Loss of taste (finding)	held_out	taste loss	modules/covid19/symptoms.json
+muscle_pain	symptom	http://snomed.info/sct	68962001	Muscle pain (finding)	display	muscle pain	modules/covid19/symptoms.json
+muscle_pain	symptom	http://snomed.info/sct	68962001	Muscle pain (finding)	synonym	myalgia	modules/covid19/symptoms.json
+muscle_pain	symptom	http://snomed.info/sct	68962001	Muscle pain (finding)	held_out	achy muscles	modules/covid19/symptoms.json
+nasal_congestion	symptom	http://snomed.info/sct	68235000	Nasal congestion (finding)	display	nasal congestion	modules/covid19/symptoms.json
+nasal_congestion	symptom	http://snomed.info/sct	68235000	Nasal congestion (finding)	synonym	nasal stuffiness	modules/covid19/symptoms.json
+nasal_congestion	symptom	http://snomed.info/sct	68235000	Nasal congestion (finding)	held_out	stuffy nose	modules/covid19/symptoms.json
+joint_pain	symptom	http://snomed.info/sct	57676002	Joint pain	display	joint pain	modules/covid19/symptoms.json
+joint_pain	symptom	http://snomed.info/sct	57676002	Joint pain	synonym	arthralgia	modules/covid19/symptoms.json
+joint_pain	symptom	http://snomed.info/sct	57676002	Joint pain	held_out	achy joints	modules/covid19/symptoms.json
+constipation	symptom	http://snomed.info/sct	14760008	Constipation (finding)	display	constipation	modules/cerebral_palsy.json
+constipation	symptom	http://snomed.info/sct	14760008	Constipation (finding)	synonym	costiveness	modules/cerebral_palsy.json
+constipation	symptom	http://snomed.info/sct	14760008	Constipation (finding)	held_out	backed up	modules/cerebral_palsy.json
+abdominal_pain	symptom	http://snomed.info/sct	21522001	Abdominal pain (finding)	display	abdominal pain	modules/allergies/drug_allergy_incidence.json
+abdominal_pain	symptom	http://snomed.info/sct	21522001	Abdominal pain (finding)	synonym	stomach pain	modules/allergies/drug_allergy_incidence.json
+abdominal_pain	symptom	http://snomed.info/sct	21522001	Abdominal pain (finding)	held_out	tummy ache	modules/allergies/drug_allergy_incidence.json
+diarrhea	symptom	http://snomed.info/sct	62315008	Diarrhea (finding)	display	diarrhea	modules/allergies/food_allergy_incidence.json
+diarrhea	symptom	http://snomed.info/sct	62315008	Diarrhea (finding)	synonym	loose stools	modules/allergies/food_allergy_incidence.json
+diarrhea	symptom	http://snomed.info/sct	62315008	Diarrhea (finding)	held_out	diarhea	modules/allergies/food_allergy_incidence.json
+loratadine	otc_medication	http://www.nlm.nih.gov/research/umls/rxnorm	311372	Loratadine 10 MG Oral Tablet	display	Loratadine 10 MG Oral Tablet	modules/medications/otc_antihistamine.json
+loratadine	otc_medication	http://www.nlm.nih.gov/research/umls/rxnorm	311372	Loratadine 10 MG Oral Tablet	synonym	loratadine 10 mg tablet	modules/medications/otc_antihistamine.json
+loratadine	otc_medication	http://www.nlm.nih.gov/research/umls/rxnorm	311372	Loratadine 10 MG Oral Tablet	held_out	Claritin	modules/medications/otc_antihistamine.json
+cetirizine	otc_medication	http://www.nlm.nih.gov/research/umls/rxnorm	1014678	cetirizine hydrochloride 10 MG Oral Tablet	display	cetirizine hydrochloride 10 MG Oral Tablet	modules/medications/otc_antihistamine.json
+cetirizine	otc_medication	http://www.nlm.nih.gov/research/umls/rxnorm	1014678	cetirizine hydrochloride 10 MG Oral Tablet	synonym	cetirizine 10 mg tablet	modules/medications/otc_antihistamine.json
+cetirizine	otc_medication	http://www.nlm.nih.gov/research/umls/rxnorm	1014678	cetirizine hydrochloride 10 MG Oral Tablet	held_out	Zyrtec	modules/medications/otc_antihistamine.json
+fexofenadine	otc_medication	http://www.nlm.nih.gov/research/umls/rxnorm	997501	Fexofenadine hydrochloride 60 MG Oral Tablet	display	Fexofenadine hydrochloride 60 MG Oral Tablet	modules/medications/otc_antihistamine.json
+fexofenadine	otc_medication	http://www.nlm.nih.gov/research/umls/rxnorm	997501	Fexofenadine hydrochloride 60 MG Oral Tablet	synonym	fexofenadine 60 mg tablet	modules/medications/otc_antihistamine.json
+fexofenadine	otc_medication	http://www.nlm.nih.gov/research/umls/rxnorm	997501	Fexofenadine hydrochloride 60 MG Oral Tablet	held_out	Allegra	modules/medications/otc_antihistamine.json
+diphenhydramine	otc_medication	http://www.nlm.nih.gov/research/umls/rxnorm	1049630	diphenhydrAMINE Hydrochloride 25 MG Oral Tablet	display	diphenhydrAMINE Hydrochloride 25 MG Oral Tablet	modules/medications/otc_antihistamine.json
+diphenhydramine	otc_medication	http://www.nlm.nih.gov/research/umls/rxnorm	1049630	diphenhydrAMINE Hydrochloride 25 MG Oral Tablet	synonym	diphenhydramine 25 mg tablet	modules/medications/otc_antihistamine.json
+diphenhydramine	otc_medication	http://www.nlm.nih.gov/research/umls/rxnorm	1049630	diphenhydrAMINE Hydrochloride 25 MG Oral Tablet	held_out	Benadryl	modules/medications/otc_antihistamine.json
+ibuprofen	otc_medication	http://www.nlm.nih.gov/research/umls/rxnorm	310965	Ibuprofen 200 MG Oral Tablet	display	Ibuprofen 200 MG Oral Tablet	modules/medications/otc_pain_reliever.json
+ibuprofen	otc_medication	http://www.nlm.nih.gov/research/umls/rxnorm	310965	Ibuprofen 200 MG Oral Tablet	synonym	ibuprofen 200 mg tablet	modules/medications/otc_pain_reliever.json
+ibuprofen	otc_medication	http://www.nlm.nih.gov/research/umls/rxnorm	310965	Ibuprofen 200 MG Oral Tablet	held_out	Advil	modules/medications/otc_pain_reliever.json
+acetaminophen	otc_medication	http://www.nlm.nih.gov/research/umls/rxnorm	313782	Acetaminophen 325 MG Oral Tablet	display	Acetaminophen 325 MG Oral Tablet	modules/medications/otc_pain_reliever.json
+acetaminophen	otc_medication	http://www.nlm.nih.gov/research/umls/rxnorm	313782	Acetaminophen 325 MG Oral Tablet	synonym	acetaminophen 325 mg tablet	modules/medications/otc_pain_reliever.json
+acetaminophen	otc_medication	http://www.nlm.nih.gov/research/umls/rxnorm	313782	Acetaminophen 325 MG Oral Tablet	synonym	paracetamol 325 mg tablet	modules/medications/otc_pain_reliever.json
+acetaminophen	otc_medication	http://www.nlm.nih.gov/research/umls/rxnorm	313782	Acetaminophen 325 MG Oral Tablet	held_out	Tylenol	modules/medications/otc_pain_reliever.json
+naproxen	otc_medication	http://www.nlm.nih.gov/research/umls/rxnorm	849574	Naproxen sodium 220 MG Oral Tablet	display	Naproxen sodium 220 MG Oral Tablet	modules/medications/otc_pain_reliever.json
+naproxen	otc_medication	http://www.nlm.nih.gov/research/umls/rxnorm	849574	Naproxen sodium 220 MG Oral Tablet	synonym	naproxen sodium 220 mg tablet	modules/medications/otc_pain_reliever.json
+naproxen	otc_medication	http://www.nlm.nih.gov/research/umls/rxnorm	849574	Naproxen sodium 220 MG Oral Tablet	held_out	Aleve	modules/medications/otc_pain_reliever.json

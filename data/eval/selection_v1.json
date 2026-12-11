@@ -1,0 +1,606 @@
+{
+ "about": "How suite v1 was chosen from the synthetic cohort, from raw FHIR only (D11): per-template feasibility (candidates with a 1-15 code answer and no ambiguous display), discriminative counts (gold differs from every shortcut, D26), and every replacement with its reason.",
+ "best_shortcut_f1": {
+  "about": "Per test question, the highest set-F1 any of its template's shortcut answers scores against the gold answer. Discriminative (D26) only means no shortcut equals gold; these numbers show how close the best shortcut comes. A system that answered every question with its best shortcut would score the overall mean as its macro F1.",
+  "at_or_above_flag": 20,
+  "flag": 0.75,
+  "max": 0.9655,
+  "mean": 0.5487,
+  "min": 0.0,
+  "per_template": {
+   "R1": {
+    "at_or_above_flag": 1,
+    "max": 0.8,
+    "mean": 0.18,
+    "min": 0.0,
+    "questions": 10
+   },
+   "R3": {
+    "at_or_above_flag": 10,
+    "max": 0.96,
+    "mean": 0.9226,
+    "min": 0.8889,
+    "questions": 10
+   },
+   "R4": {
+    "at_or_above_flag": 2,
+    "max": 0.8889,
+    "mean": 0.459,
+    "min": 0.1,
+    "questions": 10
+   },
+   "T04": {
+    "at_or_above_flag": 5,
+    "max": 0.9655,
+    "mean": 0.7571,
+    "min": 0.4,
+    "questions": 8
+   },
+   "T07": {
+    "at_or_above_flag": 0,
+    "max": 0.6667,
+    "mean": 0.3514,
+    "min": 0.2857,
+    "questions": 10
+   },
+   "T09": {
+    "at_or_above_flag": 2,
+    "max": 0.9412,
+    "mean": 0.664,
+    "min": 0.4615,
+    "questions": 10
+   }
+  },
+  "questions": 58
+ },
+ "data_label": "synthetic",
+ "dev_questions": 30,
+ "discriminative": 58,
+ "discriminative_per_template": {
+  "R1": 10,
+  "R3": 10,
+  "R4": 10,
+  "T04": 8,
+  "T07": 10,
+  "T09": 10
+ },
+ "final_dev_templates": [
+  "D1",
+  "D2",
+  "D4"
+ ],
+ "final_test_templates": [
+  "R1",
+  "R3",
+  "R4",
+  "T04",
+  "T07",
+  "T09"
+ ],
+ "max_per_patient": 6,
+ "patients": 16,
+ "per_template": {
+  "R1": 10,
+  "R3": 10,
+  "R4": 10,
+  "T04": 8,
+  "T07": 10,
+  "T09": 10
+ },
+ "questions": 58,
+ "rules": {
+  "answer_size": [
+   1,
+   15
+  ],
+  "dev_path_run": 3,
+  "dev_per_template": 10,
+  "min_discriminative_rate": 0.5,
+  "min_feasible": 20,
+  "per_patient": 6,
+  "per_template": 10,
+  "per_template_patient": 2
+ },
+ "seed": 1602,
+ "suite": "v1",
+ "templates": {
+  "D1": {
+   "answer_size_ok": 503,
+   "candidates": 503,
+   "candidates_all": 1439,
+   "discriminative": null,
+   "discriminative_rate": null,
+   "max_under_caps": 50,
+   "meets_d25": null,
+   "patients": 25,
+   "role": "dev",
+   "shortcuts": [],
+   "status": "kept",
+   "steps": {
+    "temporal_joins": 1,
+    "total": 2,
+    "traversals": 1
+   },
+   "wording": "Which medications were prescribed at the last encounter before {date}?"
+  },
+  "D2": {
+   "answer_size_ok": 156,
+   "candidates": 156,
+   "candidates_all": 248,
+   "discriminative": null,
+   "discriminative_rate": null,
+   "max_under_caps": 50,
+   "meets_d25": null,
+   "patients": 25,
+   "role": "dev",
+   "shortcuts": [],
+   "status": "kept",
+   "steps": {
+    "temporal_joins": 0,
+    "total": 2,
+    "traversals": 2
+   },
+   "wording": "Which conditions were recorded during \"{encounter_type}\" encounters?"
+  },
+  "D3": {
+   "answer_size_ok": 57,
+   "candidates": 57,
+   "candidates_all": 109,
+   "discriminative": null,
+   "discriminative_rate": null,
+   "max_under_caps": 47,
+   "meets_d25": null,
+   "patients": 25,
+   "reasons": [
+    "parameter kind organization cannot be quoted: the graph has no provider names, so a system could not resolve it"
+   ],
+   "replaced_by": "D4",
+   "role": "dev",
+   "shortcuts": [],
+   "status": "replaced",
+   "steps": {
+    "temporal_joins": 0,
+    "total": 2,
+    "traversals": 2
+   },
+   "wording": "Which vaccines were given at encounters with \"{organization}\"?"
+  },
+  "D4": {
+   "answer_size_ok": 84,
+   "candidates": 84,
+   "candidates_all": 248,
+   "discriminative": null,
+   "discriminative_rate": null,
+   "max_under_caps": 48,
+   "meets_d25": null,
+   "patients": 25,
+   "replaces": "D3",
+   "role": "dev-reserve",
+   "shortcuts": [],
+   "status": "used",
+   "steps": {
+    "temporal_joins": 0,
+    "total": 2,
+    "traversals": 2
+   },
+   "wording": "Which care plans were started during \"{encounter_type}\" encounters?"
+  },
+  "D5": {
+   "answer_size_ok": 296,
+   "candidates": 296,
+   "candidates_all": 1439,
+   "discriminative": null,
+   "discriminative_rate": null,
+   "max_under_caps": 50,
+   "meets_d25": null,
+   "patients": 25,
+   "problems": [],
+   "role": "dev-reserve",
+   "shortcuts": [],
+   "status": "unused",
+   "steps": {
+    "temporal_joins": 1,
+    "total": 2,
+    "traversals": 1
+   },
+   "wording": "Which vaccines were given at the last encounter before {date}?"
+  },
+  "D6": {
+   "answer_size_ok": 869,
+   "candidates": 869,
+   "candidates_all": 1439,
+   "discriminative": null,
+   "discriminative_rate": null,
+   "max_under_caps": 50,
+   "meets_d25": null,
+   "patients": 25,
+   "problems": [],
+   "role": "dev-reserve",
+   "shortcuts": [],
+   "status": "unused",
+   "steps": {
+    "temporal_joins": 1,
+    "total": 2,
+    "traversals": 1
+   },
+   "wording": "Which procedures were done at the last encounter before {date}?"
+  },
+  "R1": {
+   "answer_size_ok": 547,
+   "candidates": 547,
+   "candidates_all": 693,
+   "discriminative": 433,
+   "discriminative_rate": 0.7916,
+   "max_under_caps": 50,
+   "meets_d25": true,
+   "patients": 25,
+   "replaces": "T01",
+   "role": "reserve",
+   "shortcuts": [
+    "meds_at_diagnosis_encounters",
+    "meds_for_condition"
+   ],
+   "status": "used",
+   "steps": {
+    "temporal_joins": 0,
+    "total": 4,
+    "traversals": 4
+   },
+   "wording": "Which medications were prescribed by a practitioner who diagnosed \"{condition}\"?"
+  },
+  "R2": {
+   "answer_size_ok": 219,
+   "candidates": 219,
+   "candidates_all": 237,
+   "discriminative": 87,
+   "discriminative_rate": 0.3973,
+   "max_under_caps": 45,
+   "meets_d25": true,
+   "patients": 23,
+   "problems": [
+    "discriminative rate 87/219 = 0.397, under 0.5"
+   ],
+   "role": "reserve",
+   "shortcuts": [
+    "no_time_filter",
+    "drug_reasons"
+   ],
+   "status": "unused",
+   "steps": {
+    "temporal_joins": 1,
+    "total": 3,
+    "traversals": 2
+   },
+   "wording": "What were the reasons for procedures done after \"{drug}\" was first prescribed?"
+  },
+  "R3": {
+   "answer_size_ok": 142,
+   "candidates": 142,
+   "candidates_all": 693,
+   "discriminative": 90,
+   "discriminative_rate": 0.6338,
+   "max_under_caps": 48,
+   "meets_d25": true,
+   "patients": 24,
+   "replaces": "T02",
+   "role": "reserve",
+   "shortcuts": [
+    "all_labs_at_encounters",
+    "report_codes"
+   ],
+   "status": "used",
+   "steps": {
+    "temporal_joins": 0,
+    "total": 4,
+    "traversals": 4
+   },
+   "wording": "Which lab tests appear in diagnostic reports from encounters where \"{condition}\" was diagnosed?"
+  },
+  "R4": {
+   "answer_size_ok": 303,
+   "candidates": 303,
+   "candidates_all": 768,
+   "discriminative": 255,
+   "discriminative_rate": 0.8416,
+   "max_under_caps": 47,
+   "meets_d25": true,
+   "patients": 24,
+   "replaces": "T03",
+   "role": "reserve",
+   "shortcuts": [
+    "meds_for_procedure_reasons",
+    "meds_at_any_procedure_encounter"
+   ],
+   "status": "used",
+   "steps": {
+    "temporal_joins": 0,
+    "total": 3,
+    "traversals": 3
+   },
+   "wording": "Which medications were prescribed at encounters where \"{procedure}\" was performed?"
+  },
+  "R5": {
+   "answer_size_ok": 18,
+   "candidates": 18,
+   "candidates_all": 237,
+   "discriminative": 8,
+   "discriminative_rate": 0.4444,
+   "max_under_caps": 17,
+   "meets_d25": true,
+   "patients": 11,
+   "problems": [
+    "feasibility: 18 candidates from raw FHIR, under 20",
+    "discriminative rate 8/18 = 0.444, under 0.5"
+   ],
+   "role": "reserve",
+   "shortcuts": [
+    "procedures_at_prescribing_encounters",
+    "procedures_for_any_condition"
+   ],
+   "status": "unused",
+   "steps": {
+    "temporal_joins": 0,
+    "total": 3,
+    "traversals": 3
+   },
+   "wording": "Which procedures were done for conditions that \"{drug}\" was prescribed for?"
+  },
+  "R6": {
+   "answer_size_ok": 37,
+   "candidates": 37,
+   "candidates_all": 248,
+   "discriminative": 17,
+   "discriminative_rate": 0.4595,
+   "max_under_caps": 31,
+   "meets_d25": true,
+   "patients": 20,
+   "problems": [
+    "discriminative rate 17/37 = 0.459, under 0.5"
+   ],
+   "role": "reserve",
+   "shortcuts": [
+    "meds_during_those_encounters",
+    "meds_for_any_condition"
+   ],
+   "status": "unused",
+   "steps": {
+    "temporal_joins": 0,
+    "total": 4,
+    "traversals": 4
+   },
+   "wording": "Which medications were prescribed for conditions diagnosed during \"{encounter_type}\" encounters?"
+  },
+  "T01": {
+   "answer_size_ok": 84,
+   "candidates": 84,
+   "candidates_all": 264,
+   "discriminative": 30,
+   "discriminative_rate": 0.3571,
+   "max_under_caps": 47,
+   "meets_d25": false,
+   "patients": 24,
+   "reasons": [
+    "D25: 2 steps (2 traversals, 0 temporal joins); needs at least 3 steps, at least 2 of them traversals",
+    "discriminative rate 30/84 = 0.357, under 0.5"
+   ],
+   "replaced_by": "R1",
+   "role": "test",
+   "shortcuts": [
+    "own_reason",
+    "meds_at_diagnosis_encounters"
+   ],
+   "status": "replaced",
+   "steps": {
+    "temporal_joins": 0,
+    "total": 2,
+    "traversals": 2
+   },
+   "wording": "Which medications were prescribed at encounters whose stated reason was \"{condition}\"?"
+  },
+  "T02": {
+   "answer_size_ok": 65,
+   "candidates": 65,
+   "candidates_all": 690,
+   "discriminative": 10,
+   "discriminative_rate": 0.1538,
+   "max_under_caps": 39,
+   "meets_d25": true,
+   "patients": 22,
+   "reasons": [
+    "discriminative rate 10/65 = 0.154, under 0.5"
+   ],
+   "replaced_by": "R3",
+   "reserves_skipped": {
+    "R2": [
+     "discriminative rate 87/219 = 0.397, under 0.5"
+    ]
+   },
+   "role": "test",
+   "shortcuts": [
+    "any_later_encounter",
+    "own_time",
+    "labs_at_diagnosis"
+   ],
+   "status": "replaced",
+   "steps": {
+    "temporal_joins": 3,
+    "total": 6,
+    "traversals": 3
+   },
+   "wording": "Which lab tests were done at the first encounter after the one where \"{condition}\" was first diagnosed?"
+  },
+  "T03": {
+   "answer_size_ok": 1320,
+   "candidates": 1320,
+   "candidates_all": 1577,
+   "discriminative": 10,
+   "discriminative_rate": 0.0076,
+   "max_under_caps": 40,
+   "meets_d25": true,
+   "patients": 20,
+   "reasons": [
+    "discriminative rate 10/1320 = 0.008, under 0.5"
+   ],
+   "replaced_by": "R4",
+   "reserves_skipped": {
+    "R2": [
+     "discriminative rate 87/219 = 0.397, under 0.5"
+    ]
+   },
+   "role": "test",
+   "shortcuts": [
+    "no_time_filter",
+    "ignore_reason"
+   ],
+   "status": "replaced",
+   "steps": {
+    "temporal_joins": 1,
+    "total": 3,
+    "traversals": 2
+   },
+   "wording": "Which medications were prescribed for \"{a}\" after \"{b}\" was first diagnosed?"
+  },
+  "T04": {
+   "answer_size_ok": 27,
+   "candidates": 27,
+   "candidates_all": 237,
+   "discriminative": 27,
+   "discriminative_rate": 1.0,
+   "max_under_caps": 8,
+   "meets_d25": true,
+   "patients": 5,
+   "role": "test",
+   "shortcuts": [
+    "all_observations",
+    "report_codes"
+   ],
+   "status": "kept",
+   "steps": {
+    "temporal_joins": 0,
+    "total": 4,
+    "traversals": 4
+   },
+   "wording": "Which results appear in diagnostic reports from encounters where \"{drug}\" was prescribed?"
+  },
+  "T06": {
+   "answer_size_ok": 674,
+   "candidates": 674,
+   "candidates_all": 693,
+   "discriminative": 0,
+   "discriminative_rate": 0.0,
+   "max_under_caps": 50,
+   "meets_d25": true,
+   "patients": 25,
+   "reasons": [
+    "discriminative rate 0/674 = 0.000, under 0.5"
+   ],
+   "replaced_by": null,
+   "reserves_skipped": {
+    "R2": [
+     "discriminative rate 87/219 = 0.397, under 0.5"
+    ],
+    "R5": [
+     "feasibility: 18 candidates from raw FHIR, under 20",
+     "discriminative rate 8/18 = 0.444, under 0.5"
+    ],
+    "R6": [
+     "discriminative rate 17/37 = 0.459, under 0.5"
+    ]
+   },
+   "role": "test",
+   "shortcuts": [
+    "no_time_filter",
+    "own_time"
+   ],
+   "status": "replaced",
+   "steps": {
+    "temporal_joins": 1,
+    "total": 3,
+    "traversals": 2
+   },
+   "wording": "Which vaccines were given at encounters after \"{condition}\" was first diagnosed?"
+  },
+  "T07": {
+   "answer_size_ok": 30,
+   "candidates": 30,
+   "candidates_all": 237,
+   "discriminative": 15,
+   "discriminative_rate": 0.5,
+   "max_under_caps": 23,
+   "meets_d25": true,
+   "patients": 14,
+   "role": "test",
+   "shortcuts": [
+    "all_care_plans",
+    "care_plans_at_prescribing_encounters"
+   ],
+   "status": "kept",
+   "steps": {
+    "temporal_joins": 0,
+    "total": 3,
+    "traversals": 3
+   },
+   "wording": "Which care plans address conditions that \"{drug}\" was prescribed for?"
+  },
+  "T08": {
+   "answer_size_ok": 67,
+   "candidates": 67,
+   "candidates_all": 248,
+   "discriminative": 1,
+   "discriminative_rate": 0.0149,
+   "max_under_caps": 45,
+   "meets_d25": true,
+   "patients": 24,
+   "reasons": [
+    "discriminative rate 1/67 = 0.015, under 0.5"
+   ],
+   "replaced_by": null,
+   "reserves_skipped": {
+    "R2": [
+     "discriminative rate 87/219 = 0.397, under 0.5"
+    ],
+    "R5": [
+     "feasibility: 18 candidates from raw FHIR, under 20",
+     "discriminative rate 8/18 = 0.444, under 0.5"
+    ],
+    "R6": [
+     "discriminative rate 17/37 = 0.459, under 0.5"
+    ]
+   },
+   "role": "test",
+   "shortcuts": [
+    "procedures_during_those_encounters",
+    "no_time_filter"
+   ],
+   "status": "replaced",
+   "steps": {
+    "temporal_joins": 1,
+    "total": 6,
+    "traversals": 5
+   },
+   "wording": "Which procedures were done for conditions first diagnosed during a \"{encounter_type}\" encounter?"
+  },
+  "T09": {
+   "answer_size_ok": 84,
+   "candidates": 84,
+   "candidates_all": 237,
+   "discriminative": 81,
+   "discriminative_rate": 0.9643,
+   "max_under_caps": 35,
+   "meets_d25": true,
+   "patients": 21,
+   "role": "test",
+   "shortcuts": [
+    "all_labs_after",
+    "any_rise"
+   ],
+   "status": "kept",
+   "steps": {
+    "temporal_joins": 4,
+    "total": 6,
+    "traversals": 2
+   },
+   "wording": "Which lab tests had a higher value at the first measurement after \"{drug}\" was first prescribed than at the last measurement before?"
+  }
+ }
+}
