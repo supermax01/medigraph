@@ -274,3 +274,47 @@ def test_verify_jar_refuses_a_wrong_hash(tmp_path) -> None:
     c["synthea"]["jar_path"] = str(jar)  # absolute: REPO / abs == abs
     with pytest.raises(SystemExit, match="does not match"):
         mc.verify_jar(c)
+
+
+def test_audit_check_fails_when_reruns_differ_from_the_committed_cohort(
+    tmp_path, monkeypatch, capsys
+) -> None:
+    """Gemini audit 5.1: `make_cohort.py --check` exits 0 even when Synthea reruns differ from the committed
+    cohort.
+
+    ``cmd_check`` recorded ``differs_from_committed`` in its report but set the exit code only from the
+    run-to-run comparison, so two identical reruns that drifted from the committed cohort passed. Synthea
+    is stubbed: each "run" slims to a given manifest."""
+    c = copy.deepcopy(mc.load_config())
+    c["output"]["manifest"] = "MANIFEST.cohort.json"
+    c["output"]["raw_dir"] = "raw"
+    (tmp_path / "raw").mkdir()
+    monkeypatch.setattr(mc, "REPO", tmp_path)
+    committed = {"files": {"a.json.gz": {"sha256": "1"}, "b.json.gz": {"sha256": "2"}}, "selection": {"k": 1}}
+    drifted = {"files": {"a.json.gz": {"sha256": "1"}, "b.json.gz": {"sha256": "X"}}, "selection": {"k": 1}}
+
+    def check(run_a: dict, run_b: dict, *, with_committed: bool = True) -> tuple[int, dict]:
+        manifest = tmp_path / "MANIFEST.cohort.json"
+        manifest.unlink(missing_ok=True)
+        if with_committed:
+            manifest.write_text(json.dumps(committed))
+        slims = {"check-a": run_a, "check-b": run_b}
+        monkeypatch.setattr(mc, "cmd_run", lambda _cfg, name, threads=None: tmp_path / "raw" / name)
+        monkeypatch.setattr(mc, "_fhir_dir", lambda raw: raw)
+        monkeypatch.setattr(mc, "_run_info", lambda raw: {"elapsed_s": 1.0})
+        monkeypatch.setattr(mc, "slim", lambda fhir, _cfg, _info: ({}, copy.deepcopy(slims[fhir.name])))
+        rc = mc.cmd_check(c)
+        capsys.readouterr()
+        return rc, json.loads((tmp_path / "raw" / "check-report.json").read_text())
+
+    rc, rep = check(committed, committed)
+    assert rc == 0 and rep["differs_from_committed"] == [] and rep["identical_between_runs"]
+    rc, rep = check(drifted, drifted)  # the reruns agree with each other but not with the committed cohort
+    assert rep["identical_between_runs"] and rep["differs_from_committed"] == ["b.json.gz"]
+    assert rc == 1
+    rc, rep = check(committed, drifted)
+    assert rc == 1 and rep["differing_files"] == ["b.json.gz"]
+    rc, _ = check(committed, {**committed, "selection": {"k": 2}})  # same files, other patients selected
+    assert rc == 1
+    rc, rep = check(drifted, drifted, with_committed=False)  # no committed manifest yet: nothing to compare
+    assert rc == 0 and rep["differs_from_committed"] is None

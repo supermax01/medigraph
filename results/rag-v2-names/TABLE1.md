@@ -16,7 +16,8 @@ Graph sha256: `922512214d81cc997e54d1215ab75d848ef0f67a68b9386091c5b3be2adf59d7`
 | Answer names matched to a gold concept / matching none (false positives) | 12 / 11 | | | 10 | | |
 | Matched names by where the table has them (a name can be in several) | display 2, held_out 1, synonym 9, vocab_display 1 | | | | | |
 | Unreadable replies / replies cut at num_predict | 0 / 0 | | | 10 | | |
-| Prompts the server may have cut (its token count reached num_ctx, or fewer characters per token than calibrated; counted as truncated) | 0 of 10 | | | 10 | | |
+| Prompts whose server token count reached num_ctx (the server may have cut them; counted as truncated) | 0 of 10 | | | 10 | | |
+| Prompts denser than the calibrated characters per token (they fit; informational, not truncation) | 0 of 10 | | | 10 | | |
 | Retrieved chunks left out for the budget | 0 | | | 10 | | |
 | Reference, not a system: best shortcut per question, discriminative / all questions | 0.693 / 0.693 | | | 10 | | |
 

@@ -16,10 +16,15 @@ see the same context (long context: the same record, so one shared prompt prefix
 Ollama truncates an over-long prompt silently. The budget is meant to decide what is cut, and the row
 says so (``truncated``), but the budget rests on a ratio measured on 12 smoke calls. So every row also
 checks the server's own prompt token count: when ``prompt_tokens + num_predict`` reaches ``num_ctx``,
-or the prompt has fewer characters per token than the frozen ratio, the budget's guarantee does not
-hold for that row; it is flagged ``prompt_overflow`` and metrics count it as truncated. (A server that
-counted only the tokens after a reused prefix would report fewer tokens, which can hide an overflow
-but never raises a false flag; Ollama 0.40.17 counts the whole prompt.) All data is synthetic.
+the server may have cut the prompt; the row is flagged ``prompt_overflow`` and metrics count it as
+truncated. Ollama 0.40.17 reports the whole prompt in ``prompt_eval_count`` (a reused prefix
+included), and when it cuts a prompt it cuts it to ``num_ctx``, so its count then reaches ``num_ctx``:
+that test is the one that can see a cut. A prompt with fewer characters per token than the frozen
+ratio only used more of the budget's headroom than calibrated; it is recorded as
+``denser_than_calibrated`` and is not a sign of a cut (a cut lowers the count, which raises the ratio).
+The code frozen before the runs also flagged such prompts as ``prompt_overflow``; scoring recomputes
+the flag from the recorded token count (:func:`medigraph.eval.llm_metrics.baseline_metrics`), so the
+stored flag of the committed runs is not used (docs/runs.md, Deviations). All data is synthetic.
 """
 
 from __future__ import annotations
@@ -45,6 +50,12 @@ QUESTION_ALLOWANCE = 500  # prompt characters reserved for the question (suite v
 def budget_chars(num_ctx: int, num_predict: int, chars_per_token: float, headroom: float) -> int:
     """How many prompt characters fit: the context minus the reply, at the calibrated ratio, less headroom."""
     return int((num_ctx - num_predict) * chars_per_token * (1.0 - headroom))
+
+
+def prompt_overflow(prompt_tokens: int, num_predict: int, num_ctx: int) -> bool:
+    """Whether the server's prompt token count and the reply reach ``num_ctx``: the only count at which
+    Ollama cuts a prompt (it cuts to ``num_ctx`` and then reports about ``num_ctx`` tokens)."""
+    return prompt_tokens + num_predict >= num_ctx
 
 
 def parse_answer(text: str) -> tuple[list[str], str | None]:
@@ -249,16 +260,17 @@ class Baseline:
         """The server's prompt token count against ``num_ctx`` and the frozen characters-per-token ratio.
 
         ``prompt_overflow`` is True when the prompt and the reply do not fit ``num_ctx`` by the server's
-        count, or when the prompt tokenised more densely than the budget assumes (so Ollama may have cut
-        it); None when the backend reports no token count.
+        count (so Ollama may have cut the prompt); None when the backend reports no token count.
+        ``denser_than_calibrated`` (informational, never counted as truncation) is True when the prompt
+        has fewer characters per token than the budget assumes: it fit, with less headroom than planned.
         """
         if not prompt_tokens:
-            return {"prompt_overflow": None, "chars_per_token_seen": None}
+            return {"prompt_overflow": None, "chars_per_token_seen": None, "denser_than_calibrated": None}
         seen = prompt_chars / prompt_tokens
-        full = prompt_tokens + self.opts["num_predict"] >= self.opts["num_ctx"]
         return {
-            "prompt_overflow": full or seen < self.config["chars_per_token"],
+            "prompt_overflow": prompt_overflow(prompt_tokens, self.opts["num_predict"], self.opts["num_ctx"]),
             "chars_per_token_seen": round(seen, 4),
+            "denser_than_calibrated": seen < self.config["chars_per_token"],
         }
 
     def answer(self, question: Mapping[str, str]) -> SystemAnswer:

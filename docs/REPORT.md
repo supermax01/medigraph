@@ -56,8 +56,8 @@ and neo4j. Status and figures are from [PLAN.md](PLAN.md) "Milestones" and `resu
 - **M6b:** suite v2, 10 questions, all discriminative. The target was 20; it was **missed**.
 - **M7:** NL→Cypher, a schema checker, RAG and long context, each run once on v1 and v2.
 - **M8:** RDF export with 1,346,379 triples, parsed back by rdflib ([exports.md](exports.md)). PyG
-  CSVs are written and tested, but the `HeteroData` loader has not been run (no torch), and its test
-  is skipped. PrimeKG link: 54 of 94 RxNorm concepts linked by at least one ingredient (47 by every
+  CSVs are written and tested. The `HeteroData` loader's mapping is tested with stand-in torch
+  modules, but it has not been run against real torch/PyG (not installed; that test is skipped). PrimeKG link: 54 of 94 RxNorm concepts linked by at least one ingredient (47 by every
   ingredient), 16 of 138 SNOMED CT conditions, 41 `CONTRAINDICATES` edges. Precision not measured,
   links unreviewed ([primekg.md](primekg.md)).
 
@@ -122,7 +122,7 @@ Trap fixture Q1 (spec ambiguity): `test_synthea_shapes.py::test_condition_verifi
 | run script misstated the projection (47 min, not 45) | `test_llm_runner.py::test_run_script_projection_matches_the_smoke_runs` |
 | long-context truncation depended on question length | `test_baselines.py::test_longctx_truncation_same_for_every_question_of_a_patient` |
 | untruncated F1 left out errored and unanswered questions | `test_baselines.py::test_untruncated_f1_keeps_errors_and_unanswered`, `::test_untruncated_f1_keeps_errors_and_unanswered_through_the_runner` |
-| no run-time check that the prompt fit `num_ctx` | `test_baselines.py::test_prompt_overflow_flagged_and_counted_as_truncated` |
+| no run-time check that the prompt fit `num_ctx` | `test_baselines.py::test_prompt_overflow_at_num_ctx_flagged_and_counted_as_truncated` |
 | write-clause regex had no trailing word boundary | `test_cypher_check.py::test_write_regex_word_boundary`, `::test_write_regex_word_boundary_does_not_hide_hallucinations` |
 | `extract_cypher` took prose words for a query | `test_nl2cypher.py::test_extract_cypher_ignores_prose_keywords` |
 | CI replay depended on a 10 s timeout | `test_nl2cypher.py::test_replay_executor_keeps_committed_timeouts`, `::test_replay_executor_is_used_for_replay_runs` |
@@ -177,6 +177,54 @@ Found while building, not by review: the `//` step-parser bug,
 | relationships next to unreadable node patterns left out of the total | `test_unreadable_node_patterns_keep_their_relationships_counted` |
 | name table not frozen before the runs, and docs said it was | `test_name_table_is_locked_and_recorded_by_runs` |
 | new post-hoc CLI commands untested | `test_posthoc_cli_commands` |
+
+**Gemini audit, converter and graph** (2026-12-11; all in `test_audit_converter_graph.py`, docstrings
+start "Gemini audit"). None of these shapes is in the cohort: both recorded graph hashes (`728dc7dc…`,
+`922512214d81…`) and every result are unchanged.
+
+| finding | test |
+|---|---|
+| 1.1 (G7): references to an entered-in-error resource made a node and an edge; an entered-in-error Medication gave its code; a newer entered-in-error copy left the old node when extending a graph | `test_audit_eie_reference_makes_no_node_or_edge`, `test_audit_eie_medication_reference_is_not_folded`, `test_audit_eie_update_when_extending_removes_the_node` |
+| 1.2 (G8): identifier-only `MedicationAdministration.context` dropped; identifier-only `medicationReference` linked to a Medication node | `test_audit_identifier_only_context_and_medication_reference` |
+| 1.3 (G9): extending a graph broke S4 order, cross-call `medicationReference` and contained cleanup | `test_audit_extend_with_an_older_copy_keeps_the_newer`, `test_audit_extend_resolves_medication_and_eie_from_an_earlier_call`, `test_audit_extend_relift_replaces_contained_resources` |
+| 1.4: `events()` (Python and Cypher) returned the patient's `managingOrganization` as an event | `test_audit_events_leave_out_managing_organization`, `test_audit_events_cypher_leave_out_managing_organization` |
+| 1.5: `NEXT_IN_SERIES` `codes` order followed node order; `content_sha256` docstring left out that `meta` is hashed | `test_audit_time_edge_codes_do_not_depend_on_node_order`, `test_audit_content_sha256_covers_meta_as_documented` |
+| 1.9: `timeutil.parse` accepted `2022/03`, `+202`, `20220305` and other non-FHIR times | `test_audit_timeutil_parse_rejects_malformed_dates`, `test_audit_timeutil_parse_accepts_fhir_forms` |
+
+**Gemini audit, Cypher checker and repo hygiene** (2026-12-11; docstrings start "Gemini audit"). None
+of the 78 committed NL→Cypher queries uses a procedure call, an admin command, a backticked name or
+an inline `WHERE` in a pattern: each gets exactly the check it was stored with, so the recorded
+write-rejected and hallucination rates are unchanged. The checked queries only ever ran in a
+read-only transaction on the local synthetic graph.
+
+| finding | test |
+|---|---|
+| 6.1: the static checker's write gate missed backticked procedure names (``CALL `dbms`.components()``), `CALL db.*` and admin commands (`SHOW`, `GRANT`, `TERMINATE`, …); a pattern with an inline `WHERE` (`(:FakeLabel WHERE …)`, `-[:FAKE_REL WHERE …]->`) hid its made-up names, and `-[r:FAKE_REL WHERE …]->` was reported as a label | `test_cypher_check.py::test_audit_cypher_check_backticks_procedures_and_admin_are_rejected`, `::test_audit_cypher_check_subqueries_and_ticked_aliases_still_pass`, `::test_audit_cypher_check_inline_where_patterns_are_read`, `::test_audit_cypher_check_committed_nl2cypher_verdicts_unchanged` |
+| 6.2: `docs/IMPLEMENTATION.md` named a local home-directory path; the local-path test read only the cohort manifest | `test_repo_hygiene.py::test_audit_tracked_text_has_no_local_paths` |
+
+**Gemini audit, evaluation integrity and docs** (2026-12-11; docstrings start "Gemini audit"). No
+prediction, cache, lock, question, gold file or graph hash changed. The scoring correction (2.2, 3.1,
+4.2) re-scored the committed runs' `metrics.json` and `TABLE1.md` from their predictions; headline F1
+is unchanged everywhere.
+
+| finding | test |
+|---|---|
+| 2.2, 3.1, 4.2: a prompt denser than the calibrated 2.12 characters per token was flagged `prompt_overflow` and counted as truncated, though none reached `num_ctx`: longctx-v1 showed 42 of 58 truncated and 0.302 on 16 untruncated questions instead of 34 and 0.329 on 24; rag-v1 showed 3 overflows instead of 0; a test locked the rule in | `test_baselines.py::test_audit_dense_prompt_under_num_ctx_is_not_truncated`, `::test_audit_committed_truncation_counts_are_corrected`, `::test_prompt_overflow_at_num_ctx_flagged_and_counted_as_truncated` (reworked) |
+| 3.3: the `calls.note` of the 8 LLM `metrics.json` files said a reused prompt prefix is not counted again; Ollama 0.40.17 counts it | `test_baselines.py::test_audit_prompt_tokens_note_is_accurate` |
+| 2.1, 3.2, 4.1: few-shot `dev-D2-06` shares its patient with v2-004 and v2-005, and runs.md said the examples were for patients with no test question; tests checked pairs against v1 only (disclosed, not removable: item 3) | `test_prompts.py::test_audit_fewshot_patient_overlap_is_known`, `::test_audit_fewshot_pairs_disjoint_from_every_suite` |
+| 2.3: `verify_lock` ignored the inputs a suite lock records outside `files` (`suite_v1_lock_sha256`, `notes_seeds_sha256`); runs.md did not say what `PROMPTS.lock` leaves out | `test_suite_v2.py::test_audit_verify_lock_checks_recorded_inputs` |
+| 2.4: the raw-FHIR render prints dates only and leaves out some FHIR fields (disclosed, not changed: item 5) | `test_render_cohort_coverage.py::test_audit_render_gaps_absent_from_the_cohort` |
+
+**Gemini audit, tests, CI and reproducibility** (2026-12-11; docstrings start "Gemini audit"). Test,
+script and doc changes only. The stronger replay comparisons pass on every committed run as it is (all
+rows, every recorded field), so no prediction, cache, lock, metric or graph hash changed.
+
+| finding | test |
+|---|---|
+| 4.3: the v2 NL→Cypher replay compared only answers and the final choice; baseline replays only answers and prompt size, and skipped error rows; a deleted run folder, a deleted post-hoc folder or a renamed system-side module turned its checks into skips | `test_llm_replay.py::test_audit_replay_comparison_checks_more_than_the_answer`, `::test_audit_published_runs_are_committed`, `test_posthoc_names.py::test_audit_posthoc_runs_are_committed_and_whole`, `test_eval_runner.py::test_audit_every_system_side_pattern_names_a_module` |
+| 4.4: `load_heterodata` had never run (no torch); its mapping now runs with stand-in modules, not against real torch/PyG. The Synthea-jar vocabulary check stays local only (201 MB jar) | `test_export_pyg.py::test_audit_load_heterodata_with_stub_modules` |
+| 5.1: `make_cohort.py --check` exited 0 when both reruns agreed with each other but not with the committed cohort (the recorded check found no difference) | `test_make_cohort.py::test_audit_check_fails_when_reruns_differ_from_the_committed_cohort` |
+| 5.2: `fetch_tools.sh` needed `shasum` (Perl); §7 did not show how to start the repo-local Ollama and pull the model. `run_llm_suite.sh` still never starts a server and accepts only the repo-local one | `test_fetch_tools.py::test_audit_fetch_tools_checks_with_sha256sum_or_shasum` |
 
 ## 2. Table 1, as measured
 
@@ -246,7 +294,7 @@ iid CI next to it. The only multi-hop target is on NL→Cypher (`target` in metr
 | oracle-cypher | 1.000 | 1.000–1.000 | 1.000–1.000 | 1.000 | 1.000 | 0 | n/a | none | - |
 | NL→Cypher | 0.170 | 0.069–0.264 | 0.081–0.269 | 0.133 | 0.155 | 47 | n/a | ≥ 0.75 | **not met** |
 | RAG | 0.221 | 0.153–0.301 | 0.138–0.311 | 0.228 | 0.086 | 6 | 0 chunks dropped; 3 replies cut | none | - |
-| long context | 0.331 | 0.203–0.465 | 0.230–0.436 | 0.240 | 0.172 | 14 | 42 of 58 prompts truncated; F1 0.302 on the 16 untruncated | none | - |
+| long context | 0.331 | 0.203–0.465 | 0.230–0.436 | 0.240 | 0.172 | 14 | 34 of 58 prompts truncated; F1 0.329 on the 24 untruncated | none | - |
 | best shortcut (reference, no system) | 0.549 | | | | | | | | |
 
 **Suite v2** (test split, 10 questions, 7 patients, template R7, graph `922512214d81…`)
@@ -263,6 +311,13 @@ iid CI next to it. The only multi-hop target is on NL→Cypher (`target` in metr
 The v2 oracles miss v2-003 and v2-008: facts written in held-out forms, by design. **v2 is not a fair
 test for RAG and long context**: answers are scored as codes, and the notes they read hold no codes
 (item 3).
+
+Few-shot overlap: the frozen few-shot example `dev-D2-06` (in every system's prompt) is for the patient
+of v2-004 and v2-005, and its excerpt shows the 2022-04-12 "Acute viral pharyngitis" encounter whose
+note holds v2-004's gold fact; it shows no note text and no gold or shortcut code ([runs.md](runs.md)
+"Few-shot overlap with suite v2"). v2-005 scored 0 for every LLM system. Sensitivity, without v2-004
+(the numbers above stay the headline): every frozen LLM run stays 0.000; the post-hoc rag-v2-names
+goes from 0.427 to 0.363 and longctx-v2-names from 0.200 to 0.222; the oracles from 0.867 to 0.852.
 
 v1 and v2 pooled, 68 questions ([README.md](../README.md) results block): NL→Cypher 0.145
 (0.055–0.228), RAG 0.189 (0.124–0.260), long context 0.283 (0.168–0.402), both oracles 0.980
@@ -343,7 +398,7 @@ The baselines read raw FHIR, not the graph. The names runs also record `PROMPTS_
 - "LLM results are from one local 4-bit quantised model (30B total, 3B active) at temperature 0, one
   run; the proposal's targets did not assume a local model."
 - Baseline fairness in both directions. In the baselines' favour: patient-restricted retrieval and the
-  compact render. Against them: dropping the oldest lines in long context (42 of 58 v1 prompts). Same 4
+  compact render. Against them: dropping the oldest lines in long context (34 of 58 v1 prompts). Same 4
   few-shot examples for all three systems.
 - **v2 baseline design flaw, found after the run.** Suite v2 answers are scored as codes
   (`system|code`). The injected notes hold no codes. RAG and long context see only the note text, so
@@ -351,6 +406,16 @@ The baselines read raw FHIR, not the graph. The names runs also record `PROMPTS_
   0.000 says nothing about how well they read notes. The frozen NL→Cypher prompt also tells the model to
   end on `CODED_AS {primary: true}`, while note facts are reached through `Mention`–`REFERS_TO`.
   `PROMPTS.lock` was left unchanged ([runs.md](runs.md)).
+- **Few-shot patient overlap with suite v2.** Suite v2 reuses the v1 few-shot set, which is kept apart
+  from test questions by (patient, params) pair, not by patient. `dev-D2-06`'s patient is the subject
+  of v2-004 and v2-005, and its excerpt shows the encounter v2-004 asks about, with no note text and no
+  gold code. Disclosed, with the scores without v2-004, in item 2 and [runs.md](runs.md); a test pins the
+  overlap so a later suite cannot add one.
+- **The baselines' render prints dates only.** Same-day order is kept (lines are ordered by instant),
+  but an exact tie is not visible. In v1-022, 30 numeric labs share the first Humulin prescription's
+  instant, which gold's strict rule leaves out, so a perfect reader of the render would score about
+  0.75 on that question (about 0.004 of v1 macro F1); the committed answers scored 0.154 (RAG) and 0
+  (long context). The render's other omitted FHIR fields have 0 occurrences in the cohort (item 5).
 - **Post-hoc measures** (join shape; v2 scored by name) were added after the frozen results were seen.
   They sit after the frozen numbers and replace none of them.
 - **Every missed target:**
@@ -377,6 +442,13 @@ Each lock has exactly one commit in its history.
 
 - `SUITE_v1.lock` and `PROMPTS.lock` were committed before the v1 runs (`62e9021`, 05:57).
   `SUITE_v2.lock` was committed before the v2 runs (`3cef25a`, 08:30).
+- `PROMPTS.lock` freezes the prompt templates, the few-shot set and `run_config.json` only. The code that
+  renders prompts (`baselines/render.py`, `nl2cypher.schema_block`, `QUESTION_ALLOWANCE`) is fingerprinted
+  per run in `config.json` `system_config` (`records_sha256`, `schema_block_sha256`,
+  `question_allowance_chars`), and a resume refuses if it changed. `verify_lock`, run by every
+  `eval run` and `eval score`, also checks `SUITE_v2.lock`'s `suite_v1_lock_sha256` and
+  `notes_seeds_sha256`; the cohort manifest and notes bundles are pinned by the tests that rebuild both
+  graphs to their recorded sha256.
 - `PROMPTS_posthoc.lock` and `NAMES_v2.lock` were committed in the same commit as the post-hoc runs, so
   git cannot show they came first. For the prompts, the claim rests on [runs.md](runs.md). The name
   table's file time is 09:40 and the first post-hoc call was at 09:41, but its sha256 was not recorded
@@ -481,6 +553,9 @@ Why the planned templates failed ([questions.md](questions.md)):
 | G4 | run C | ambiguous conditional reference resolved arbitrarily (0 in cohort) | graph bug (S5) |
 | G5 | M3e review | duplicate tie broken on `versionId` as text (0 in cohort) | graph bug (S4) |
 | G6 | M3e review | discarded duplicate's identifier still resolved (0 in cohort) | graph bug (S4, S5) |
+| G7 | Gemini audit 1.1 | references to entered-in-error resources made nodes and edges (0 in cohort) | graph bug (S6, S10) |
+| G8 | Gemini audit 1.2 | identifier-only `context` and `medicationReference` not resolved (0 in cohort) | graph bug (S5, S12) |
+| G9 | Gemini audit 1.3 | extending a graph broke S4 order and Medication folding (not used by any build) | graph bug (S4, S12) |
 | Q1 | trap fixture | entered-in-error Condition (via `verificationStatus`) kept (0 in cohort) | spec ambiguity (S10 amended) |
 | Q2 | M6a review | oracles matched any coding, not the primary (0 in cohort) | graph bug, system side |
 | Q3 | M6a review | lab category and numeric value read differently (0 in cohort) | graph bug, system side |
@@ -599,11 +674,18 @@ Code systems: `rxnorm` = http://www.nlm.nih.gov/research/umls/rxnorm, `sct` = ht
 ### Deviations logged after a test-split call ([runs.md](runs.md) "Deviations")
 
 No change was made to the model, a `num_ctx`, an option or a frozen prompt after the first test-split
-call. Two deviations were logged, both on 2026-12-11, both labelled post-hoc:
+call. Four deviations were logged, all on 2026-12-11; the first two are labelled post-hoc:
 
 1. Cypher join-shape check: new code and `results/nl2cypher-v{1,2}/posthoc.json`; no model calls.
 2. Suite v2 scored by concept name: a new prompt under `PROMPTS_posthoc.lock`, a gold-side name table
    (`NAMES_v2.lock`, written after the runs), and one new run of each baseline.
+3. Scoring correction after Gemini audit: baseline truncation. The rule frozen before the runs also
+   counted prompts denser than 2.12 characters per token as truncated, which cannot detect a server
+   cut. Re-scored from the committed predictions with no model call: longctx-v1 truncated prompts
+   42 → 34 of 58, macro F1 on the untruncated questions 0.302 (n = 16) → 0.329 (n = 24); prompts
+   flagged as possibly cut 14 → 0 (longctx-v1) and 3 → 0 (rag-v1). No prompt reached `num_ctx`.
+4. Scoring correction after Gemini audit: the `calls.note` text in the 8 LLM `metrics.json` files now
+   says that `prompt_tokens` counts the whole prompt of every call.
 
 ## 5. Deviations from PLAN.md, and why
 
@@ -634,6 +716,11 @@ call. Two deviations were logged, both on 2026-12-11, both labelled post-hoc:
   concepts ([notes.md](notes.md)).
 - **No Docker locally.** Neo4j ran from the tarball and Ollama as a second repo-local server on :11435.
 - **v2 baseline design flaw and post-hoc measures.** See items 3 and 4.
+- **Known issues kept as they are (frozen runs depend on them).** The few-shot set shares one patient
+  with suite v2 (v2-004, v2-005), and the baselines' render prints dates only and leaves out a few FHIR
+  fields the cohort does not use. Fixing either would change `PROMPTS.lock`, `SUITE_v2.lock` or the
+  committed baseline prompts, so both are disclosed (item 3) and guarded by tests instead.
+- **Baseline truncation re-scored.** See item 4, "Deviations logged after a test-split call".
 - **Caveat wording changed.** Section 7 item 3 originally prescribed the second caveat as "the converter was fixed
   until a floor was met, and the pre-fix values are shown". That is false. The first gold run on the
   cohort scored 1.0, and no converter fix was made in response. G0 was fixed before gold existed. The
@@ -681,7 +768,9 @@ one-thread reruns identical to each other and to the committed files
 one CarePlan, which is why the cohort uses one thread.
 
 **Download script.** The jar and Neo4j tarball are fetched and sha256-checked by `scripts/fetch_tools.sh`
-(committed). It used to live in the gitignored `tools/` folder, where a fresh clone could not see it; the
+(committed; it uses `sha256sum` where there is one, else `shasum -a 256`, so it also runs on Linux
+hosts without Perl). `make_cohort.py --check` exits 1 when the reruns differ from each other or from the
+committed cohort. It used to live in the gitignored `tools/` folder, where a fresh clone could not see it; the
 fact-check for this report caught that, and it was moved.
 
 Commands, from `uv sync` to an LLM re-run (from README, [questions.md](questions.md),
@@ -691,7 +780,7 @@ Commands, from `uv sync` to an LLM re-run (from README, [questions.md](questions
 ```bash
 mise exec -- uv sync --locked --extra neo4j
 scripts/fetch_tools.sh                                             # jar + Neo4j tarball, sha256-checked
-mise exec -- uv run python scripts/cohort/make_cohort.py --check   # optional: two Synthea reruns compared
+mise exec -- uv run python scripts/cohort/make_cohort.py --check   # optional: two reruns, vs each other and the committed files
 mise exec -- uv run medigraph build data/cohort -o out/cohort.json                          # graph 728dc7dc…
 mise exec -- uv run medigraph build data/cohort data/cohort/notes -o out/cohort_notes.json  # graph 922512214d81…
 mise exec -- uv run medigraph eval structural --cohort data/cohort --graph out/cohort.json \
@@ -708,6 +797,11 @@ mise exec -- uv run medigraph eval posthoc join-shape results/nl2cypher-v1 resul
 mise exec -- uv run medigraph eval report --readme README.md
 mise exec -- uv run pytest -m "not neo4j"     # includes the RAG and long-context replays
 mise exec -- uv run pytest -m neo4j           # NL→Cypher replay; Cypher oracle equals Python oracle
+# LLM re-run: first a repo-local Ollama (no script starts one; run_llm_suite.sh refuses any other server)
+brew install ollama                          # the server binary only; runs were made on Ollama 0.40.17
+mise exec -- ollama serve &                  # mise.toml sets OLLAMA_HOST=127.0.0.1:11435, OLLAMA_MODELS=.cache/ollama/models
+mise exec -- ollama pull qwen3:30b-a3b-instruct-2507-q4_K_M
+curl -s http://127.0.0.1:11435/api/tags      # digest must be 19e422b0…b272fe (runs.md); a tag can move, another digest is not the frozen model
 # LLM re-run on the repo-local Ollama, into a new folder:
 mise exec -- uv run medigraph eval run --system nl2cypher --suite v1 --graph out/cohort.json \
   --cohort data/cohort --out out/rerun-nl2cypher-v1 --max-minutes 30

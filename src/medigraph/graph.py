@@ -102,6 +102,11 @@ class Graph:
         self._out: dict[str, dict[tuple[str, str, str], None]] = defaultdict(dict)
         self._in: dict[str, dict[tuple[str, str, str], None]] = defaultdict(dict)
         self.meta: dict[str, Any] = {"schema_version": SCHEMA_VERSION}
+        # What ``fhir.build_graph`` needs to extend this graph in a later call (``graph=g``): the kept
+        # copy's ``meta.lastUpdated`` per resource (S4), and the Medication and entered-in-error
+        # resources that never become nodes. Builder-side only: not serialised, not hashed, and lost
+        # in a JSON round trip.
+        self.builder_state: dict[str, Any] = {}
 
     # ---- nodes -------------------------------------------------------------
     def add_node(self, id: str, label: str, **props: Any) -> Node:
@@ -117,6 +122,16 @@ class Graph:
         for k, v in props.items():
             existing.props.setdefault(k, v)
         return existing
+
+    def remove_node(self, id: str) -> bool:
+        """Remove a node and every edge touching it. False when there is no such node."""
+        if id not in self._nodes:
+            return False
+        self.remove_edges(lambda e: True, at=id)
+        del self._nodes[id]
+        self._out.pop(id, None)
+        self._in.pop(id, None)
+        return True
 
     def node(self, id: str) -> Node:
         try:
@@ -227,7 +242,12 @@ class Graph:
     def content_sha256(self) -> str:
         """sha256 of the canonical JSON: nodes by id, edges by key, sorted keys, compact separators.
 
-        Equal graphs give the same hash however they were built or written (results files record it).
+        The hash covers ``meta`` as well as nodes and edges, so the build counts it holds (the build
+        reports, ``time_edges``, ``notes``) are part of it. Graphs with equal nodes, edges and meta give
+        the same hash whatever the build order or file layout (results files record it). Equal nodes
+        and edges with different meta do not: re-running ``add_time_edges`` on a graph that already has
+        chains changes ``meta["time_edges"]["replaced"]`` and so the hash. The inputs are kept as they
+        are because every recorded ``graph_sha256`` was computed this way.
         """
         d = self.to_dict()
         d["nodes"] = sorted(d["nodes"], key=lambda n: n["id"])

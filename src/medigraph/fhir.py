@@ -61,6 +61,11 @@ PATIENT_EDGE: dict[str, str] = {
     "ImagingStudy": "HAS_IMAGING",
     "SupplyDelivery": "SUPPLIED",
 }
+# Edge types from a patient to one of its events (eval: query.events and its Cypher twin): the
+# PATIENT_EDGE types, HAS_RECORD, and their NOT_ twins for negated events. A patient's other out-edges,
+# such as PERFORMED_BY to its managingOrganization, do not point at events.
+_EVENT_BASE = (*PATIENT_EDGE.values(), "HAS_RECORD")
+EVENT_EDGE_TYPES = frozenset(_EVENT_BASE) | frozenset(f"NOT_{t}" for t in _EVENT_BASE)
 
 # The element that holds the "what is this" code, per resource type.
 CODE_ELEMENT: dict[str, str] = {
@@ -131,13 +136,21 @@ class BuildReport:
     entries_without_resource: int = 0
     unresolved_references: Counter[str] = field(default_factory=Counter)
     references_to_excluded: Counter[str] = field(default_factory=Counter)
+    references_to_entered_in_error: Counter[str] = field(default_factory=Counter)
     notes_decoded: int = 0
     notes_undecodable: int = 0
     notes_url_unresolved: int = 0
 
+    # Counters added after graphs were recorded. They are left out of to_dict() while empty, so a build
+    # that never meets the case writes the same build report, and the same graph content_sha256, as
+    # before (graph.meta["build_reports"] is part of the hash).
+    _OMIT_IF_EMPTY = frozenset({"references_to_entered_in_error"})
+
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {}
         for k, v in self.__dict__.items():
+            if k in self._OMIT_IF_EMPTY and not v:
+                continue
             out[k] = dict(sorted(v.items())) if isinstance(v, Counter) else v
         return out
 
@@ -182,6 +195,24 @@ def _version_key(res: dict[str, Any]) -> tuple[bool, datetime]:
     return (updated is not None, updated or _NO_LAST_UPDATED)
 
 
+def _record(res: dict[str, Any]) -> dict[str, Any]:
+    """What a later ``build_graph(..., graph=g)`` call needs of a resource indexed now: its version key
+    (S4), whether it is entered in error (S10), how references reach it (S5) and, for a Medication,
+    its code (S12). Medication and entered-in-error resources never become nodes, so this is the only
+    trace of them."""
+    rec = {k: res[k] for k in ("resourceType", "id", "status", "verificationStatus") if k in res}
+    updated = (res.get("meta") or {}).get("lastUpdated")
+    if updated:
+        rec["meta"] = {"lastUpdated": updated}
+    if res.get("_full_urls"):
+        rec["_full_urls"] = list(res["_full_urls"])
+    if res.get("identifier"):
+        rec["identifier"] = res["identifier"]
+    if res["resourceType"] == "Medication" and "code" in res:
+        rec["code"] = res["code"]
+    return rec
+
+
 class _Builder:
     def __init__(self, graph: Graph, exclude: frozenset[str]) -> None:
         self.g = graph
@@ -191,6 +222,8 @@ class _Builder:
         self.canon: dict[str, str] = {}  # any alias (fullUrl, Type/id) -> canonical "Type/id"
         self.by_identifier: dict[tuple[str, str, str], str] = {}  # (type, system, value) -> canonical
         self.ambiguous: set[tuple[str, str, str]] = set()  # identifiers that more than one resource carries
+        self.prior: dict[str, dict[str, Any]] = {}  # canonical -> record from an earlier call (_record)
+        self.contained_of: dict[str, list[str]] = {}  # owner node id -> its contained node ids
         self._seed_from_graph()
 
     def _register_identifier(self, key: tuple[str, str, str], canonical: str) -> None:
@@ -199,8 +232,18 @@ class _Builder:
         self.by_identifier[key] = canonical
 
     def _seed_from_graph(self) -> None:
-        """When extending a graph, references to nodes already in it must resolve to them."""
+        """When extending a graph, references to nodes already in it must resolve to them.
+
+        Resources an earlier ``build_graph`` call indexed also come back from ``graph.builder_state``:
+        their ``lastUpdated``, so an older copy in this call loses (S4), and the Medication and
+        entered-in-error resources, which have no node, so references to them fold (S12) or drop (S10)
+        as in a single call. A graph read back from JSON has no builder state; it is seeded from its
+        nodes only.
+        """
         for n in self.g.nodes:
+            owner = n.props.get("contained_in")
+            if owner and "#" in n.id:
+                self.contained_of.setdefault(owner, []).append(n.id)
             if n.props.get("unresolved") or "resource_type" not in n.props or "#" in n.id:
                 continue
             self.canon[n.id] = n.id
@@ -208,10 +251,33 @@ class _Builder:
                 self._register_identifier((n.props["resource_type"], system, value), n.id)
             for alias in n.props.get("full_urls", []) or []:
                 self.canon[alias] = n.id
+        for canonical, rec in self.g.builder_state.get("records", {}).items():
+            self.prior[canonical] = self.by_ref[canonical] = rec
+            self.canon[canonical] = canonical
+            for alias in rec.get("_full_urls", []):
+                self.canon[alias] = canonical
+            for ident in _as_list(rec.get("identifier")):
+                if isinstance(ident, dict) and ident.get("system") and ident.get("value"):
+                    self._register_identifier(
+                        (rec["resourceType"], ident["system"], ident["value"]), canonical
+                    )
+
+    def save_state(self, kept: list[dict[str, Any]]) -> None:
+        """Record this call's kept copies in ``graph.builder_state`` for a later extending call."""
+        records = self.g.builder_state.setdefault("records", {})
+        for res in kept:
+            if not res.get("_synthetic_id"):  # positional ids would collide with a later call's
+                records[f"{res['resourceType']}/{res['id']}"] = _record(res)
+
+    def _is_eie(self, canonical: str) -> bool:
+        """The kept copy of ``canonical`` is entered in error (S10): references to it make no edge."""
+        res = self.by_ref.get(canonical)
+        return res is not None and entered_in_error(res)
 
     # ---- indexing ----------------------------------------------------------
     def index(self, bundles: list[dict[str, Any]]) -> list[dict[str, Any]]:
         order: list[str] = []
+        seen: set[str] = set()
         for bi, b in enumerate(bundles):
             for ei, entry in enumerate(b.get("entry", []) or []):
                 res = entry.get("resource") if isinstance(entry, dict) else None
@@ -230,12 +296,13 @@ class _Builder:
                 if synthetic:
                     res["_synthetic_id"] = True
                 canonical = f"{rtype}/{rid}"
-                if canonical in self.by_ref:
+                if canonical in self.by_ref:  # an earlier copy in this call, or one an earlier call kept
                     self.report.resources_duplicated[rtype] += 1
                     # S4: the later lastUpdated wins; on a tie the copy later in input order wins.
                     if _version_key(res) < _version_key(self.by_ref[canonical]):
                         res = self.by_ref[canonical]  # keep the newer copy already indexed
-                else:
+                if canonical not in seen:
+                    seen.add(canonical)
                     order.append(canonical)
                 self.by_ref[canonical] = res
                 self.canon[canonical] = canonical
@@ -244,6 +311,8 @@ class _Builder:
                     res.setdefault("_full_urls", [])
                     if full not in res["_full_urls"]:
                         res["_full_urls"] = [*res["_full_urls"], full]
+        # A resource whose copy from an earlier call is still the newest is not lifted again (S4).
+        order = [c for c in order if self.by_ref[c] is not self.prior.get(c)]
         # Identifiers come from the kept copy only (S4, S5): a copy that lost the duplicate check must
         # not leave an identifier behind for conditional references to resolve through.
         for canonical in order:
@@ -336,6 +405,9 @@ class _Builder:
         if rtype in self.exclude:
             self.report.references_to_excluded[rtype] += 1
             return None
+        if self._is_eie(target):  # S6, S10: no node, no edge; counted
+            self.report.references_to_entered_in_error[rtype] += 1
+            return None
         if target not in self.g:
             self.g.add_node(target, self.label(rtype))
         return target
@@ -406,6 +478,8 @@ class _Builder:
             cid = f"{owner}#{c['id']}"
             ctype = c["resourceType"]
             self.g.add_node(cid, self.label(ctype), **_core_props(c), contained_in=owner)
+            if cid not in self.contained_of.setdefault(owner, []):
+                self.contained_of[owner].append(cid)
             element = CODE_ELEMENT.get(ctype)
             if element and element in c:
                 self.add_codes(cid, c[element], "CODED_AS", f"{owner}.contained[{c['id']}].{element}")
@@ -418,10 +492,15 @@ class _Builder:
         if rtype in self.exclude:
             self.report.resources_skipped[rtype] += 1
             return
+        nid = f"{rtype}/{rid}"
         if entered_in_error(res):
             self.report.resources_entered_in_error[rtype] += 1
+            if nid in self.g:
+                # Extending a graph: this newer copy retracts a resource an earlier call lifted (S4,
+                # S10). Its node, its contained resources and every edge touching them go.
+                self._drop_contained(nid)
+                self.g.remove_node(nid)
             return
-        nid = f"{rtype}/{rid}"
         props = _core_props(res)
         if res.get("_synthetic_id"):
             props["synthetic_id"] = True
@@ -451,6 +530,7 @@ class _Builder:
             self.g.remove_edges(
                 lambda e: e.provenance.kind is Kind.ASSERTED and e.provenance.source == nid, at=nid
             )
+            self._drop_contained(nid)  # the new version's contained resources replace the old ones
         self.g.add_node(nid, self.label(rtype), **props)
         contained = self.lift_contained(nid, res)
         L = lambda ref, etype, path, **kw: self.link(nid, ref, etype, path, contained, **kw)  # noqa: E731
@@ -484,15 +564,16 @@ class _Builder:
         ctx = res.get("context")
         if res.get("encounter"):
             enc_refs, enc_path = _as_list(res["encounter"]), f"{rtype}.encounter"
-        elif isinstance(ctx, dict) and "reference" in ctx:  # MedicationAdministration/Statement/Dispense
+        elif isinstance(ctx, dict) and ("reference" in ctx or isinstance(ctx.get("identifier"), dict)):
+            # MedicationAdministration/Statement/Dispense.context: a literal or identifier-only Reference
             enc_refs, enc_path = [ctx], f"{rtype}.context"
         elif isinstance(ctx, dict) and ctx.get("encounter"):  # DocumentReference.context.encounter
             enc_refs, enc_path = _as_list(ctx["encounter"]), f"{rtype}.context.encounter"
         else:
             enc_refs, enc_path = [], ""
         for e in enc_refs:
-            ref = e.get("reference", "") if isinstance(e, dict) else ""
-            etype = "IN_EPISODE" if "EpisodeOfCare" in ref else "DURING"
+            ref = (e.get("reference") or e.get("type") or "") if isinstance(e, dict) else ""
+            etype = "IN_EPISODE" if "EpisodeOfCare" in str(ref) else "DURING"
             L(e, etype, enc_path)
 
         # who
@@ -551,7 +632,16 @@ class _Builder:
                 self.g.node(nid).props.setdefault("display", med_node.props["display"])
             if codes:
                 return
-        med = self.by_ref.get(self.resolve(ref) or "") if ref else None
+        if ref:
+            target = self.resolve(ref)
+        elif isinstance(ref_obj.get("identifier"), dict):  # identifier-only Reference (S5)
+            target = self.resolve_identifier(ref_obj["identifier"], ref_obj.get("type") or "Medication")
+        else:
+            target = None
+        med = self.by_ref.get(target or "")
+        if med is not None and entered_in_error(med):  # S10: no code, no edge; counted
+            self.report.references_to_entered_in_error[med["resourceType"]] += 1
+            return
         if med and "code" in med:
             self.add_codes(nid, med["code"], "CODED_AS", f"{rtype}.medicationReference→Medication.code")
             med_display = _display(med)
@@ -559,6 +649,10 @@ class _Builder:
                 self.g.node(nid).props.setdefault("display", med_display)
         else:
             self.link(nid, ref_obj, "CODED_AS", f"{rtype}.medicationReference", contained)
+
+    def _drop_contained(self, owner: str) -> None:
+        for cid in self.contained_of.pop(owner, []):
+            self.g.remove_node(cid)
 
     def _note_text(self, res: dict[str, Any]) -> str | None:
         for content in _as_list(res.get("content")):
@@ -796,16 +890,23 @@ def build_graph(
     Pass the patient bundle together with any practitioner/organisation bundles so that
     references between them resolve; unresolved references become stub nodes flagged
     ``unresolved=True`` and are counted in the report. When ``graph`` is given, references to
-    resources already in it resolve to the existing nodes.
+    resources already in it resolve to the existing nodes, and the rules of a single call hold across
+    calls: a copy older than the one an earlier call kept is ignored and counted as a duplicate (S4),
+    a newer copy replaces the old node with its contained resources, a newer entered-in-error copy
+    removes it, and Medication and entered-in-error resources from an earlier call are folded or
+    dropped (S10, S12). That needs ``graph.builder_state``, which only a graph built in this process
+    has; a graph read back from JSON is extended from its nodes alone.
     """
     if isinstance(bundles, dict):
         bundles = [bundles]
     g = graph if graph is not None else Graph()
     b = _Builder(g, frozenset(exclude))
-    for res in b.index(bundles):
+    kept = b.index(bundles)
+    for res in kept:
         if res["resourceType"] == "Medication":  # folded into CODED_AS of the orders that use it
             b.report.resources_seen["Medication"] += 1
             continue
         b.lift(res)
+    b.save_state(kept)
     g.meta.setdefault("build_reports", []).append(b.report.to_dict())
     return g, b.report

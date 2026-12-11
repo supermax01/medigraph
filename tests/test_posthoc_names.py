@@ -14,9 +14,8 @@
 * The committed post-hoc runs ``results/rag-v2-names`` and ``results/longctx-v2-names`` re-score to their
   committed files and replay from their caches (default job).
 
-The post-hoc runs are made and committed in the same change as these tests, so a post-hoc results
-folder counts once it is on disk and whole (every run file present); a folder with only some of its
-files fails. Synthetic data only.
+The post-hoc runs are committed, so a missing or uncommitted post-hoc run fails instead of skipping,
+and a post-hoc folder whose git-tracked files miss a run file fails. Synthetic data only.
 """
 
 from __future__ import annotations
@@ -39,8 +38,8 @@ from medigraph.eval import posthoc, runner
 from medigraph.eval.systems import REGISTRY, base_system
 from medigraph.gold import names
 from medigraph.gold.raw import GoldShapeError
-from tests.conftest import COHORT_DIR, NOTES_DIR, ROOT
-from tests.test_llm_replay import MAX_BYTES, RUN_FILES
+from tests.conftest import COHORT_DIR, NOTES_DIR, ROOT, committed_file
+from tests.test_llm_replay import MAX_BYTES, RUN_FILES, assert_baseline_replay_matches, tracked_files
 
 EVAL = ROOT / "data" / "eval"
 TABLE = EVAL / "posthoc" / "names_v2.json"
@@ -342,23 +341,40 @@ def test_a_names_run_is_labelled_and_scored_by_name(tmp_path, v2_records) -> Non
 
 
 # ---- the committed post-hoc runs (default job) --------------------------------------------------------
-def present(name: str) -> bool:
+def committed(name: str) -> bool:
+    """Whether the run's files are committed (tracked by git), not just on disk."""
     return all(
-        (POSTHOC_RUNS[name] / f).is_file() for f in ("predictions.jsonl", "metrics.json", llm.CACHE_FILE)
+        committed_file(POSTHOC_RUNS[name] / f) for f in ("predictions.jsonl", "metrics.json", llm.CACHE_FILE)
     )
 
 
 def need(name: str) -> Path:
-    if not present(name):
-        pytest.skip(f"no post-hoc run {POSTHOC_RUNS[name].name} yet")
+    """The committed post-hoc run folder; a missing or uncommitted run fails, it does not skip."""
+    assert committed(name), f"results/{POSTHOC_RUNS[name].name} is not committed (published post-hoc run)"
     return POSTHOC_RUNS[name]
 
 
 def test_posthoc_runs_are_whole() -> None:
+    """Gemini audit 4.3 (see test_audit_posthoc_runs_are_committed_and_whole): checked on the files git
+    tracks, not on whatever is on disk, and a missing folder fails."""
     for run in POSTHOC_RUNS.values():
-        if run.is_dir():
-            files = {p.name for p in run.iterdir() if p.is_file()}
-            assert not (set(RUN_FILES) - files), (run.name, sorted(set(RUN_FILES) - files))
+        tracked = tracked_files(run)
+        if tracked is None:  # not a git checkout: the files on disk are all there is
+            tracked = {p.name for p in run.iterdir() if p.is_file()} if run.is_dir() else set()
+        assert not (set(RUN_FILES) - tracked), (run.name, sorted(set(RUN_FILES) - tracked))
+
+
+def test_audit_posthoc_runs_are_committed_and_whole() -> None:
+    """Gemini audit 4.3: Incomplete replay assertions and silent-skip traps in CI tests.
+
+    ``need`` skipped when a post-hoc run folder was missing, and the "whole" check looked only at a
+    folder that existed on disk, so deleting results/rag-v2-names or results/longctx-v2-names turned
+    the rescore, replay and label tests into skips. Both runs must be committed with every run file."""
+    for name, run in POSTHOC_RUNS.items():
+        assert committed(name), run.name
+        tracked = tracked_files(run)
+        if tracked is not None:
+            assert set(RUN_FILES) <= tracked, (run.name, sorted(set(RUN_FILES) - tracked))
 
 
 @pytest.mark.parametrize("name", sorted(POSTHOC_RUNS))
@@ -385,12 +401,11 @@ def test_posthoc_run_replays_from_its_cache(name, tmp_path, v2_records) -> None:
 
     out = tmp_path / "replay"
     runner.run(name, out, eval_dir=EVAL, suite="v2", split=config["split"], factory=make)
-    got = {r["qid"]: r for r in runner.read_jsonl(out / "predictions.jsonl")}
-    rows = [r for r in runner.read_jsonl(run / "predictions.jsonl") if not r.get("error")]
+    rows = runner.read_jsonl(run / "predictions.jsonl")
     assert len(rows) == 10
-    for r in rows:
-        assert got[r["qid"]]["answer"] == r["answer"], r["qid"]
-        assert got[r["qid"]]["info"]["prompt_chars"] == r["info"]["prompt_chars"], r["qid"]
+    assert_baseline_replay_matches(
+        runner.read_jsonl(out / "predictions.jsonl"), rows, config["system_config"]
+    )
 
 
 @pytest.mark.parametrize("name", sorted(POSTHOC_RUNS))

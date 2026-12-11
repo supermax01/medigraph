@@ -65,6 +65,7 @@ def _chain(g: Graph, items: list[tuple[datetime, Node]], etype: str, rule: str, 
                     edge = next(e for e in g.out_edges(x.id, etype) if e.dst == y.id)
                     if scope not in edge.props.setdefault("codes", []):
                         edge.props["codes"].append(scope)
+                        edge.props["codes"].sort()  # independent of node and chain order
                     continue
                 prov = Provenance(
                     Kind.DERIVED,

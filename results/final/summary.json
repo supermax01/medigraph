@@ -360,9 +360,9 @@
      0.229613,
      0.435501
     ],
-    "truncated_prompts": 42,
-    "f1_untruncated": 0.30228,
-    "n_untruncated": 16
+    "truncated_prompts": 34,
+    "f1_untruncated": 0.329298,
+    "n_untruncated": 24
    },
    "best_shortcut_reference": 0.548727
   },
@@ -711,6 +711,7 @@
  },
  "llm_tokens": {
   "source": "llm.calls in each metrics.json",
+  "note": "prompt sums the server's prompt_eval_count per call; Ollama 0.40.17 counts the whole prompt even when it reuses a cached prefix, so this is the total prompt size, not the tokens computed",
   "frozen_runs": {
    "calls": 214,
    "prompt": 4321122,

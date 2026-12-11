@@ -1,7 +1,9 @@
 """M8 PyG export: index ranges are valid and per-type counts equal ``g.stats()``.
 
-The ``HeteroData`` loader needs torch_geometric, which medigraph does not install, so its test is
-skipped unless you installed it yourself (the README says so).
+The ``HeteroData`` loader needs torch_geometric, which medigraph does not install, so its real test is
+skipped unless you installed it yourself (the README says so). Its mapping (node counts per label, one
+``edge_index`` of shape [2, E] per (src, type, dst) key) is tested in every job with stand-in ``torch``
+and ``torch_geometric.data`` modules; that is not a run against the real libraries.
 """
 
 from __future__ import annotations
@@ -9,6 +11,8 @@ from __future__ import annotations
 import csv
 import json
 import re
+import sys
+import types
 
 import pytest
 
@@ -165,3 +169,74 @@ def test_load_heterodata(graph: Graph, tmp_path) -> None:
     for label, n in stats["nodes_by_label"].items():
         assert data[label].num_nodes == n
     assert sum(data[k].edge_index.shape[1] for k in data.edge_types) == stats["edges"]
+
+
+class _Tensor(list):
+    """Stand-in for ``torch.Tensor``: the nested list, its dtype and shape."""
+
+    def __init__(self, data, dtype) -> None:
+        super().__init__(data)
+        self.dtype = dtype
+        self.shape = (len(data), len(data[0]) if data else 0)
+
+
+class _HeteroData:
+    """Stand-in for ``torch_geometric.data.HeteroData``: one attribute store per node label or edge key."""
+
+    def __init__(self) -> None:
+        self._stores: dict = {}
+
+    def __getitem__(self, key):
+        return self._stores.setdefault(key, types.SimpleNamespace())
+
+    @property
+    def node_types(self) -> list[str]:
+        return [k for k in self._stores if isinstance(k, str)]
+
+    @property
+    def edge_types(self) -> list[tuple[str, str, str]]:
+        return [k for k in self._stores if isinstance(k, tuple)]
+
+
+def _stub_torch(monkeypatch) -> None:
+    torch = types.ModuleType("torch")
+    torch.long = "torch.long"
+    torch.tensor = lambda data, dtype=None: _Tensor(data, dtype)
+    tg = types.ModuleType("torch_geometric")
+    tg_data = types.ModuleType("torch_geometric.data")
+    tg_data.HeteroData = _HeteroData
+    tg.data = tg_data
+    monkeypatch.setitem(sys.modules, "torch", torch)
+    monkeypatch.setitem(sys.modules, "torch_geometric", tg)
+    monkeypatch.setitem(sys.modules, "torch_geometric.data", tg_data)
+
+
+def test_audit_load_heterodata_with_stub_modules(graph: Graph, tmp_path, monkeypatch) -> None:
+    """Gemini audit 4.4: Unexecuted optional paths in CI (`load_heterodata` and Synthea jar vocab check).
+
+    ``load_heterodata`` had never run (its test needs torch_geometric, not a dependency). With stand-in
+    ``torch`` and ``torch_geometric.data`` modules its mapping runs in every job: a node count per label,
+    one ``edge_index`` of shape [2, E] and dtype long per (src, type, dst) key, the CSV's indexes in
+    order; and without torch it raises ImportError with the install hint."""
+    out = tmp_path / "pyg"
+    pyg.export(graph, out)
+    exp = pyg.read_export(out)
+    stats = graph.stats()
+    _stub_torch(monkeypatch)
+    data = pyg.load_heterodata(out)
+    assert {label: data[label].num_nodes for label in data.node_types} == stats["nodes_by_label"]
+    assert set(data.edge_types) == set(exp["edge_index"])
+    assert sum(data[k].edge_index.shape[1] for k in data.edge_types) == stats["edges"]
+    for key, (src, dst) in exp["edge_index"].items():
+        ei = data[key].edge_index
+        assert ei.dtype == "torch.long" and ei.shape == (2, len(src)) and list(ei) == [src, dst], key
+    meta = json.loads((out / "meta.json").read_text(encoding="utf-8"))
+    ef = meta["edges"][0]
+    with open(out / ef["file"], encoding="utf-8", newline="") as f:
+        first = next(csv.DictReader(f))
+    ei = data[(ef["src"], ef["type"], ef["dst"])].edge_index
+    assert (ei[0][0], ei[1][0]) == (int(first["src_index"]), int(first["dst_index"]))
+
+    monkeypatch.setitem(sys.modules, "torch", None)  # import torch now raises ImportError
+    with pytest.raises(ImportError, match="install them yourself"):
+        pyg.load_heterodata(out)

@@ -1,6 +1,6 @@
 # Medigraph M3–M8: overnight plan (revised after critique)
 
-Repo: `/Users/vikram/Developer/Medigraph` (public `supermax01/medigraph`, Python 3.12, uv, no runtime dependencies). The plan builds on what exists and keeps it: `Graph`, `Provenance`, `Kind`, `fhir.build_graph`, `temporal.add_time_edges`, `query.py`, the CLI and the 57 tests.
+Repo: `supermax01/medigraph` (public, Python 3.12, uv, no runtime dependencies). The plan builds on what exists and keeps it: `Graph`, `Provenance`, `Kind`, `fhir.build_graph`, `temporal.add_time_edges`, `query.py`, the CLI and the 57 tests.
 
 ## 0. Environment: everything stays inside the repo
 
@@ -161,7 +161,7 @@ Total disk: about 21 GB. Free now: 364 GB.
 | Thing | How it is pinned |
 |---|---|
 | Synthea | Jar sha256 checked before every run. Flags, `java -version` and config keys are recorded in MANIFEST. Java runs from an empty temp directory with `--exporter.baseDirectory=<tmp>/` |
-| Regeneration | `make_cohort.py --check` runs Synthea twice and compares the decompressed canonical JSON after slimming. If it still differs, the report says so, and **the committed cohort is the artefact of record** |
+| Regeneration | `make_cohort.py --check` runs Synthea twice and compares the decompressed canonical JSON after slimming, between the runs and with the committed files; any difference makes it exit 1. If it still differs, the report says so, and **the committed cohort is the artefact of record** |
 | Python randomness | Only `random.Random(seed)`. Sorted iteration. `sort_keys=True`. Injected ids are `uuid5(NAMESPACE, seed_id)` |
 | Generated artefacts | Freshness tests regenerate and compare content: stats, notes, seeds, questions, gold, metrics |
 | Graph build | Sorted bundle order. A build-twice equality test. `graph_sha256` in every results file |
@@ -548,7 +548,7 @@ Split in two. **M6a** covers 8 structured templates and suite v1 (n = 80), froze
 - **`src/medigraph/cypher_check.py`:**
   - strips literals and comments;
   - extracts labels, types and properties **only on pattern-bound variables**. Map literals in RETURN/WITH and UNWIND or collect aliases are "unknown-skip", and checker coverage is reported;
-  - verdicts: `hallucinated` (identifier absent from `schema_from_graph`), `write_rejected` (CREATE, MERGE, SET, DELETE, REMOVE, DROP, LOAD CSV, `CALL dbms`, `CALL apoc`), `ok`.
+  - verdicts: `hallucinated` (identifier absent from `schema_from_graph`), `write_rejected` (CREATE, INSERT, MERGE, SET, DELETE, REMOVE, DROP, LOAD CSV; admin commands such as SHOW, GRANT, REVOKE, DENY, ALTER, TERMINATE; any procedure `CALL`, backticked or not, but not a `CALL { … }` subquery), `ok`.
 - **Metrics:**
   - **hallucination rate** = first-attempt queries with ≥ 1 unknown identifier / 100. "No query produced" is a separate rate, always shown next to it;
   - also: the strict per-label rate (checker only), syntax-error rate (`EXPLAIN` fails), runtime-error and empty-result rates, the rate after one repair round;
@@ -650,7 +650,7 @@ Rough expectations, not measured (the smoke run replaces them): NL→Cypher 10�
   - the triple count equals the formula;
   - provenance survives on sampled edges;
   - ids with `|`, `#` and `/` are escaped.
-- PyG: index ranges are valid and per-type counts equal `g.stats()`. The loader test uses `importorskip`, so it is skipped in CI, and the README says so.
+- PyG: index ranges are valid and per-type counts equal `g.stats()`. The loader test with the real libraries uses `importorskip`, so it is skipped in CI, and the README says so; the loader's mapping runs in every job with stand-in torch modules (`test_audit_load_heterodata_with_stub_modules`).
 - PrimeKG, on `tests/fixtures/primekg_mini.csv` (hand-made, labelled synthetic):
   - the ingredient parser;
   - contraindications appear only with a contraindication row;

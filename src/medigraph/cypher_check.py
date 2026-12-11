@@ -2,10 +2,15 @@
 
 Verdicts (:func:`check`):
 
-* ``write_rejected``: the query contains a write or admin clause (``CREATE``, ``MERGE``, ``SET``,
-  ``DELETE``, ``REMOVE``, ``DROP``, ``LOAD CSV``, ``CALL dbms…``, ``CALL apoc…``) as a whole word
-  outside string literals; a name that only starts with one (``AS created``) or stands in a name's
-  place (``c.set``, ``AS set``, ``{set: …}``) is not a write. It is never run.
+* ``write_rejected``: the query contains a write clause (``CREATE``, ``INSERT``, ``MERGE``, ``SET``,
+  ``DELETE``, ``REMOVE``, ``DROP``, ``LOAD CSV``), an admin command (``SHOW``, ``GRANT``,
+  ``REVOKE``, ``DENY``, ``ALTER``, ``RENAME``, ``TERMINATE``, ``START DATABASE``,
+  ``STOP DATABASE``) or a procedure call (``CALL db…``, ``CALL dbms…``, ``CALL apoc…``, any
+  ``CALL name…``; a ``CALL { … }`` or ``CALL (x) { … }`` subquery is not a procedure call) as a whole
+  word outside string literals. A backticked name is a name, never a keyword (``AS `set```), and
+  still names a procedure (``CALL `dbms`.components()`` is a procedure call); a name that only starts
+  with one (``AS created``) or stands in a name's place (``c.set``, ``AS set``, ``{set: …}``) is not a
+  write. It is never run.
 * ``hallucinated``: it names a label, relationship type or property key that the schema does not
   have anywhere (:func:`medigraph.neo4j_io.schema_from_graph`, plus the loader's own ``:Entity`` and
   ``:MedigraphMeta``).
@@ -15,7 +20,9 @@ How identifiers are read, after string literals and comments are removed (so a q
 ``'Body mass index (BMI) [Ratio]'`` is never read as a label or property):
 
 * labels and properties in node patterns ``(v:Label {key: …})``, types and properties in relationship
-  patterns ``-[r:TYPE|OTHER*1..2 {key: …}]->``, and label tests ``v:Label`` elsewhere;
+  patterns ``-[r:TYPE|OTHER*1..2 {key: …}]->``, and label tests ``v:Label`` elsewhere; a node or
+  relationship pattern may end in an inline ``WHERE`` (``(:Label WHERE …)``, ``-[:TYPE WHERE …]->``),
+  whose condition is then read like any other ``WHERE``;
 * property accesses ``v.key`` **only when ``v`` is bound in a pattern** (or by a label test). A key
   read from any other name (an ``UNWIND`` or ``collect`` alias, a list-comprehension variable) or
   inside a map literal in ``RETURN`` / ``WITH`` is *unknown-skip*: not checked, but counted, and the
@@ -39,16 +46,25 @@ from dataclasses import dataclass, field
 from typing import Any
 
 IDENT = r"(?:[A-Za-z_][A-Za-z0-9_]*|`[^`]+`)"
-_NODE = re.compile(
+_NODE_HEAD = (
     rf"(?<![\w`])\(\s*(?P<var>{IDENT})?\s*"
     rf"(?P<labels>(?::\s*!?{IDENT}(?:\s*[:&|]\s*!?{IDENT})*)?)\s*"
-    r"(?P<props>\{[^{}]*\})?\s*\)"
+    r"(?P<props>\{[^{}]*\})?\s*"
 )
-_REL = re.compile(
+_REL_HEAD = (
     rf"-\s*\[\s*(?P<var>{IDENT})?\s*"
     rf"(?P<types>(?::\s*!?{IDENT}(?:\s*\|\s*:?\s*!?{IDENT})*)?)\s*"
     r"(?P<len>\*\s*\d*\s*(?:\.\.\s*\d*)?)?\s*"
-    r"(?P<props>\{[^{}]*\})?\s*\]"
+    r"(?P<props>\{[^{}]*\})?\s*"
+)
+_NODE = re.compile(_NODE_HEAD + r"\)")
+_REL = re.compile(_REL_HEAD + r"\]")
+# check() also reads patterns that end in an inline WHERE (Cypher 5: `(:Label WHERE …)`,
+# `-[:TYPE WHERE …]->`); the condition may hold parentheses (node) or brackets (relationship) nested
+# two deep. join_shape keeps _NODE and _REL, for which such a pattern is "not understood".
+_NODE_CHECK = re.compile(_NODE_HEAD + r"(?P<where>(?i:WHERE)\b(?:[^()]|\((?:[^()]|\([^()]*\))*\))*)?\s*\)")
+_REL_CHECK = re.compile(
+    _REL_HEAD + r"(?P<where>(?i:WHERE)\b(?:[^\[\]]|\[(?:[^\[\]]|\[[^\[\]]*\])*\])*)?\s*\]"
 )
 _NAME = re.compile(IDENT)
 _MAP_KEY = re.compile(rf"(?:^|[{{,])\s*(?P<key>{IDENT})\s*:")
@@ -57,12 +73,18 @@ _LABEL_TEST = re.compile(
 )
 _CHAIN = re.compile(rf"(?<![\w`$.])(?P<chain>{IDENT}(?:\s*\.\s*{IDENT})+)")
 _MAP_LITERAL = re.compile(rf"\{{\s*(?:\}}|{IDENT}\s*:|\.\s*{IDENT}|\*)[^{{}}]*\}}")
-# A write or admin clause keyword as a whole word (so aliases such as `created`, `settled` or
-# `deleted_count` are not writes), and not in a name's place: not a property (`c.set`), a label
-# (`:Set`), a parameter (`$set`), an alias (`AS set`) or a map key (`{set: 1}`). Matched on the query
-# with its whitespace collapsed to single spaces, so `AS  set` is still an alias.
+# A write clause, admin command or procedure call keyword as a whole word (so aliases such as
+# `created`, `settled` or `deleted_count` are not writes), and not in a name's place: not a property
+# (`c.set`), a label (`:Set`), a parameter (`$set`), an alias (`AS set`) or a map key (`{set: 1}`).
+# `CALL` counts when a name follows it, plain or backticked: every procedure (`db.*`, `dbms.*`,
+# `apoc.*`, `` `dbms`.x() ``, …) is rejected, a subquery (`CALL { … }`, `CALL (x) { … }`) is not.
+# Matched on the query with each backticked name replaced by ``` `` ``` (so a backticked name is never
+# read as a keyword, but still counts as the name after `CALL`) and its whitespace collapsed to single
+# spaces, so `AS  set` is still an alias.
 WRITE_CLAUSES = re.compile(
-    r"(?<![\w.:$`])(?<!\bAS )(?P<w>CREATE|MERGE|SET|DELETE|REMOVE|DROP|LOAD\s+CSV|CALL\s+dbms|CALL\s+apoc)"
+    r"(?<![\w.:$`])(?<!\bAS )"
+    r"(?P<w>CREATE|INSERT|MERGE|SET|DELETE|REMOVE|DROP|LOAD\s+CSV|SHOW|GRANT|REVOKE|DENY|ALTER|RENAME|"
+    r"TERMINATE|START\s+DATABASE|STOP\s+DATABASE|CALL(?=\s*[\w`]))"
     r"\b(?!\s*:)",
     re.IGNORECASE,
 )
@@ -196,7 +218,7 @@ def check(cypher: str, schema: Schema | Mapping[str, Any]) -> CheckResult:
     sch = schema if isinstance(schema, Schema) else Schema.from_dict(schema)
     text = strip_literals(cypher)
     no_ticks = re.sub(r"\s+", " ", re.sub(r"`[^`]*`", "``", text))
-    writes = sorted({m.group("w").upper() for m in WRITE_CLAUSES.finditer(no_ticks)})
+    writes = sorted({re.sub(r"\s+", " ", m.group("w").upper()) for m in WRITE_CLAUSES.finditer(no_ticks)})
 
     node_vars: dict[str, set[str]] = {}
     rel_vars: dict[str, set[str]] = {}
@@ -206,31 +228,39 @@ def check(cypher: str, schema: Schema | Mapping[str, Any]) -> CheckResult:
     strict: list[tuple[str, set[str], str]] = []  # (key, labels or types, "node"|"rel")
 
     def blank(m: re.Match[str]) -> str:
-        return " " * (m.end() - m.start())
+        """Blank a pattern but keep its inline WHERE condition, which is read like any other WHERE (and
+        may itself hold patterns, read on the next pass)."""
+        if m.group("where") is None:
+            return " " * (m.end() - m.start())
+        a, b = m.span("where")
+        return " " * (a - m.start()) + m.group("where") + " " * (m.end() - b)
 
-    # relationship patterns first (their brackets cannot hold node patterns), then node patterns
-    for m in _REL.finditer(text):
-        var = _name(m.group("var")) if m.group("var") else None
-        types = [t.lstrip("!") for t in _names(m.group("types") or "")]
-        types_used += types
-        if var:
-            rel_vars.setdefault(var, set()).update(types)
-        for key in _map_keys(m.group("props")):
-            props.append((key, "rel", var or "?"))
-            strict.append((key, set(types), "rel"))
-    text = _REL.sub(blank, text)
-    for m in _NODE.finditer(text):
-        var = _name(m.group("var")) if m.group("var") else None
-        if var and var.upper() in KEYWORDS and not m.group("labels"):
-            continue
-        labels = [t.lstrip("!") for t in _names(m.group("labels") or "")]
-        labels_used += labels
-        if var:
-            node_vars.setdefault(var, set()).update(labels)
-        for key in _map_keys(m.group("props")):
-            props.append((key, "node", var or "?"))
-            strict.append((key, set(labels), "node"))
-    text = _NODE.sub(blank, text)
+    # relationship patterns first (their brackets cannot hold node patterns), then node patterns; each
+    # repeated until none is left, for patterns inside an inline WHERE
+    while rels := list(_REL_CHECK.finditer(text)):
+        for m in rels:
+            var = _name(m.group("var")) if m.group("var") else None
+            types = [t.lstrip("!") for t in _names(m.group("types") or "")]
+            types_used += types
+            if var:
+                rel_vars.setdefault(var, set()).update(types)
+            for key in _map_keys(m.group("props")):
+                props.append((key, "rel", var or "?"))
+                strict.append((key, set(types), "rel"))
+        text = _REL_CHECK.sub(blank, text)
+    while nodes := list(_NODE_CHECK.finditer(text)):
+        for m in nodes:
+            var = _name(m.group("var")) if m.group("var") else None
+            if var and var.upper() in KEYWORDS and not m.group("labels"):
+                continue
+            labels = [t.lstrip("!") for t in _names(m.group("labels") or "")]
+            labels_used += labels
+            if var:
+                node_vars.setdefault(var, set()).update(labels)
+            for key in _map_keys(m.group("props")):
+                props.append((key, "node", var or "?"))
+                strict.append((key, set(labels), "node"))
+        text = _NODE_CHECK.sub(blank, text)
 
     # map literals (RETURN {a: x.b}, map projections): their property reads are unknown-skip
     skipped = 0

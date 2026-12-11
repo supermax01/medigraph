@@ -630,10 +630,19 @@ def cmd_check(cfg: dict[str, Any], threads: int | None = None) -> int:
     out = REPO / cfg["output"]["raw_dir"] / "check-report.json"
     out.write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps(report, indent=2))
-    if differ:
+    # Exit 1 when the two reruns differ from each other (or select other patients), or when they
+    # differ from the committed cohort (no committed manifest yet: nothing to compare, not a failure).
+    rc = 0
+    if differ or not report["selection_identical"]:
         print("Synthea reruns differ after slimming; the committed cohort is the artefact of record.")
-        return 1
-    return 0
+        rc = 1
+    if vs_committed:
+        print(
+            f"Rerun differs from the committed cohort in {len(vs_committed)} file(s); "
+            "the committed cohort is the artefact of record."
+        )
+        rc = 1
+    return rc
 
 
 def main(argv: list[str] | None = None) -> int:

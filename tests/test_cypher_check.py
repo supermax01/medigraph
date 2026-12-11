@@ -218,3 +218,137 @@ def test_variable_length_relationships_and_label_tests(schema) -> None:
     assert r.verdict == "ok", r.to_dict()
     assert {"MedicationRequest", "Patient", "Concept"} <= set(r.labels)
     assert set(r.types) == {"PRESCRIBED", "REASON", "CODED_AS"}
+
+
+# ---- Gemini audit 6.1 --------------------------------------------------------------------------------
+AUDIT_61_WRITES = [
+    "CALL `dbms`.components() YIELD name RETURN name",
+    "CALL `dbms.components`() YIELD name RETURN name",
+    "CALL`dbms`.components() YIELD name RETURN name",
+    "CALL `apoc`.cypher.doIt('MATCH (n) RETURN n', {}) YIELD value RETURN value",
+    "CALL db.labels() YIELD label RETURN label",
+    "CALL db.info()",
+    f"{P} OPTIONAL CALL db.schema.visualization() YIELD nodes RETURN nodes",
+    "SHOW USERS",
+    "SHOW PROCEDURES YIELD name RETURN name",
+    "SHOW SETTINGS",
+    "TERMINATE TRANSACTIONS 'neo4j-transaction-1'",
+    "GRANT ROLE admin TO bob",
+    "REVOKE ROLE admin FROM bob",
+    "DENY READ {*} ON GRAPH * TO bob",
+    "ALTER USER bob SET PASSWORD CHANGE NOT REQUIRED",
+    "STOP DATABASE neo4j",
+    "INSERT (:Patient {id: 'x'})",
+]
+
+
+@pytest.mark.parametrize("q", AUDIT_61_WRITES, ids=[f"w{i:02d}" for i in range(len(AUDIT_61_WRITES))])
+def test_audit_cypher_check_backticks_procedures_and_admin_are_rejected(schema, q) -> None:
+    """Gemini audit 6.1: Static Cypher checker (`cypher_check.py`) write/procedure gate is bypassed by
+    backticks and misses `CALL db.*`/`SHOW`; anonymous inline-`WHERE` node patterns bypass
+    hallucination detection.
+
+    Backticked names were emptied before the write gate ran, so ``CALL `dbms`.components()`` passed;
+    ``CALL db.*`` and admin commands (``SHOW``, ``GRANT``, ``TERMINATE``, …) were not in the gate at
+    all. Every procedure call and admin command is now rejected, backticked or not."""
+    r = check(q, schema)
+    assert r.verdict == "write_rejected" and r.writes, (q, r.to_dict())
+    assert describe(r)
+
+
+@pytest.mark.parametrize(
+    "q",
+    [
+        f"{P} CALL {{ WITH p MATCH (p)-[:HAS_CONDITION]->(c:Condition) RETURN c }} RETURN c.id",
+        f"{P} CALL (p) {{ MATCH (p)-[:HAS_CONDITION]->(c:Condition) RETURN c }} RETURN c.id",
+        f"{P} CALL(p){{ MATCH (p)-[:HAS_CONDITION]->(c:Condition) RETURN c }} RETURN c.id",
+        f"{P} OPTIONAL CALL (p) {{ MATCH (p)-[:HAS_CONDITION]->(c:Condition) RETURN c }} RETURN c.id",
+        f"{P}-[:HAS_CONDITION]->(c:Condition) RETURN c.id AS `rows to delete`, c.code AS `show`",
+        f"{P}-[:HAS_CONDITION]->(c:Condition) WITH c AS `call` RETURN `call`.id",
+    ],
+    ids=[
+        "call-subquery",
+        "call-scoped",
+        "call-scoped-tight",
+        "optional-call",
+        "ticked-aliases",
+        "ticked-call",
+    ],
+)
+def test_audit_cypher_check_subqueries_and_ticked_aliases_still_pass(schema, q) -> None:
+    """Gemini audit 6.1: Static Cypher checker (`cypher_check.py`) write/procedure gate is bypassed by
+    backticks and misses `CALL db.*`/`SHOW`; anonymous inline-`WHERE` node patterns bypass
+    hallucination detection.
+
+    The widened gate must not reject reads: ``CALL { … }`` and ``CALL (x) { … }`` subqueries, and
+    backticked aliases that hold a keyword, are not writes."""
+    r = check(q, schema)
+    assert r.verdict == "ok" and r.writes == [], (q, r.to_dict())
+
+
+@pytest.mark.parametrize(
+    ("q", "names"),
+    [
+        ("MATCH (:FakeLabel WHERE true) RETURN 1", {"label FakeLabel"}),
+        (f"{P}-[:FAKE_REL WHERE true]->(x) RETURN x.id", {"type FAKE_REL"}),
+        (f"{P}-[r:FAKE_REL WHERE r.id = 'x']->(x) RETURN x.id", {"type FAKE_REL"}),
+        ("MATCH (p:Patient WHERE p.bogus = 1) RETURN p.id", {"property bogus"}),
+        (f"{P}-[r:HAS_CONDITION WHERE r.bogus > 0]->(c:Condition) RETURN c.id", {"property bogus"}),
+        ("MATCH (p:Patient WHERE EXISTS { (p)-[:HAS_CONDITION]->(:Fake) }) RETURN p.id", {"label Fake"}),
+        ("MATCH (p:Patient WHERE size(toString(p.nope)) > 1) RETURN p.id", {"property nope"}),
+    ],
+    ids=[
+        "anon-node",
+        "anon-rel",
+        "rel-var-kind-type",
+        "node-where-prop",
+        "rel-where-prop",
+        "nested",
+        "parens",
+    ],
+)
+def test_audit_cypher_check_inline_where_patterns_are_read(schema, q, names) -> None:
+    """Gemini audit 6.1: Static Cypher checker (`cypher_check.py`) write/procedure gate is bypassed by
+    backticks and misses `CALL db.*`/`SHOW`; anonymous inline-`WHERE` node patterns bypass
+    hallucination detection.
+
+    ``(:FakeLabel WHERE …)`` and ``-[:FAKE_REL WHERE …]->`` matched neither the pattern expressions
+    nor the label test, so the made-up name was never seen; ``-[r:FAKE_REL WHERE …]->`` was caught by
+    the label test and reported as a label. The pattern is now read, its type is a type, and the
+    inline condition's property reads are checked."""
+    r = check(q, schema)
+    assert r.verdict == "hallucinated", (q, r.to_dict())
+    assert {f"{u['kind']} {u['name']}" for u in r.unknown} == names
+    ok = check(
+        "MATCH (p:Patient WHERE p.id = $patient)-[r:HAS_CONDITION WHERE r.primary]->(c) RETURN c.id", schema
+    )
+    assert ok.verdict == "ok" and set(ok.properties) == {"id", "primary"}, ok.to_dict()
+
+
+def test_audit_cypher_check_committed_nl2cypher_verdicts_unchanged(cohort, cohort_notes) -> None:
+    """Gemini audit 6.1: Static Cypher checker (`cypher_check.py`) write/procedure gate is bypassed by
+    backticks and misses `CALL db.*`/`SHOW`; anonymous inline-`WHERE` node patterns bypass
+    hallucination detection.
+
+    The fix must not change any recorded result: every query of the committed nl2cypher runs (suite v1
+    on the cohort graph, suite v2 on the graph with the injected notes) gets exactly the check it was
+    stored with, so the frozen write_rejected and hallucination rates stand."""
+    import json
+
+    from tests.conftest import ROOT
+
+    schemas = {
+        "nl2cypher-v1": Schema.from_dict(schema_from_graph(cohort.graph)),
+        "nl2cypher-v2": Schema.from_dict(schema_from_graph(cohort_notes.graph)),
+    }
+    seen = 0
+    for run, sch in schemas.items():
+        path = ROOT / "results" / run / "predictions.jsonl"
+        for line in path.read_text(encoding="utf-8").splitlines():
+            row = json.loads(line)
+            for stage in ("first", "repair"):
+                att = (row.get("info") or {}).get(stage)
+                if att and att.get("check") is not None:
+                    seen += 1
+                    assert check(att["cypher"], sch).to_dict() == att["check"], (run, row["qid"], stage)
+    assert seen == 78

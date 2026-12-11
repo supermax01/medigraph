@@ -25,16 +25,17 @@
  "llm": {
   "baseline": {
    "n": 58,
-   "prompt_overflow": 14,
+   "prompt_overflow": 0,
+   "prompts_denser_than_calibrated": 14,
    "replies_cut_at_num_predict": 6,
-   "truncated_prompts": 42,
+   "truncated_prompts": 34,
    "unreadable_replies": 6,
    "untruncated": {
     "failed_or_unanswered": 0,
-    "macro_f1_all": 0.30228,
-    "macro_f1_discriminative": 0.30228,
-    "n": 16,
-    "n_discriminative": 16,
+    "macro_f1_all": 0.329298,
+    "macro_f1_discriminative": 0.329298,
+    "n": 24,
+    "n_discriminative": 24,
     "truncation_unknown": 0
    }
   },
@@ -42,7 +43,7 @@
    "cached_calls": 0,
    "completion_tokens": 3944,
    "llm_calls": 58,
-   "note": "prompt_tokens counts what the server evaluated; a reused prompt prefix is not counted again",
+   "note": "prompt_tokens sums the server's prompt_eval_count per call; Ollama 0.40.17 counts the whole prompt even when it reuses a cached prefix (only prompt_eval_duration drops), so this is the total prompt size, not the tokens computed",
    "prompt_tokens": 3012836,
    "seconds_per_question_mean": 36.1,
    "seconds_per_question_median": 3.211,

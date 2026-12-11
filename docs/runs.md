@@ -29,6 +29,15 @@ run refuses when the lock has changed since the run. `medigraph prompts check` v
 | prompt budget | characters per token 2.12, 10% headroom: at most `(num_ctx - num_predict) × 2.12 × 0.9` prompt characters, which is 30,772 for RAG and 124,554 for long context. 500 of them are kept for the question (the longest suite v1 question has 239), so what is cut does not depend on the question and every question about a patient gets the same context |
 | answers | NL→Cypher: `RETURN DISTINCT c.system_uri + '\|' + c.code AS answer` on the primary coding; baselines: a JSON list of strings (Ollama `format` schema) |
 
+`PROMPTS.lock` freezes the prompt templates, the few-shot set and `run_config.json` only. The code
+that renders prompts (`baselines/render.py`, `nl2cypher.schema_block`, `QUESTION_ALLOWANCE`) is not
+locked; it is fingerprinted per run instead, as `records_sha256`, `schema_block_sha256` and
+`question_allowance_chars` in `config.json` `system_config`, and a resume refuses a run whose
+`system_config` changed. The suite locks also record inputs outside their `files`: scoring and runs
+check `SUITE_v2.lock`'s `suite_v1_lock_sha256` and `notes_seeds_sha256` against the files, and the
+cohort manifest and notes bundles are pinned by the tests that rebuild the graphs to their recorded
+sha256.
+
 `PROMPTS.lock` (sha256 `e39d5932847dcaac553631d03457c8c4882e11f20529b26f022fad30052dc6e7`):
 
 | file | sha256 |
@@ -39,16 +48,46 @@ run refuses when the lock has changed since the run. `medigraph prompts check` v
 | `run_config.json` | `52a07475532c96354d5844cd15edf2e52c2c6c814161fde8ab01aa91a593ba55` |
 
 **Few-shot examples (D20):** `dev-D1-06`, `dev-D2-06`, `dev-D4-01` and `dev-D1-01`, from the dev templates
-D1, D2 and D4 only, for patients with no test question. The same 4 go to every system: as hand-written
-Cypher for NL→Cypher, and as answer lists with the record lines behind them for the baselines. Tests
-check that the answers equal the dev gold, that the Cypher returns the dev gold on Neo4j, that the
-record lines are lines of the render, and that no prompt holds a test question, a test template's
-wording or a line of its canonical Cypher.
+D1, D2 and D4 only, for patients with no suite v1 test question (the set was frozen before suite v2
+existed). The same 4 go to every system: as hand-written Cypher for NL→Cypher, and as answer lists with
+the record lines behind them for the baselines. Tests check that the answers equal the dev gold, that
+the Cypher returns the dev gold on Neo4j, that the record lines are lines of the render, and that no
+prompt holds a test question, a test template's wording or a line of its canonical Cypher.
+
+**Few-shot overlap with suite v2.** Suites are kept apart from the few-shot set by (patient, params)
+pair, not by patient, and suite v2 reuses this frozen set. `dev-D2-06`'s patient (`48b9e5a5…`) is the
+subject of two of the 10 v2 test questions, `v2-004` and `v2-005`. The example's excerpt, which every
+system's prompt holds, includes that patient's 2022-04-12 `e31` encounter for "Acute viral pharyngitis"
+and its condition line: the encounter reason `v2-004` asks about, and the encounter whose injected
+note holds `v2-004`'s gold fact (`v2-005`'s note is at a 1978 encounter that the excerpt does not
+show). The excerpt holds no note text, and none of the gold or shortcut codes of either question
+(gold: SNOMED 25064002, head pain, for `v2-004` and SNOMED 56018004, wheezing, for `v2-005`), so no
+answer is shown. The same lines are in that patient's own record, which every system reads anyway (the rag-v2-names prompt for `v2-004` retrieved
+them, and the note saying "Head pain was ruled out", by BM25 on the question alone). The overlap cannot
+be undone without changing `PROMPTS.lock` or `SUITE_v2.lock`, so it is disclosed. Its effect, as a
+labelled sensitivity line (the frozen numbers stay the headline): `v2-005` scored 0 for every LLM
+system; `v2-004` scored 0 for every frozen LLM run, so their v2 macro F1 is 0.000 with or without it;
+the post-hoc `rag-v2-names` scored 1.0 on `v2-004`, so its 0.427 is 0.363 without that question, and
+`longctx-v2-names` (0 on `v2-004`) goes from 0.200 to 0.222. A test now pins the overlap to exactly
+these two questions, so any new overlap in a later suite fails
+(`test_prompts.py::test_audit_fewshot_patient_overlap_is_known`).
 
 **What each system reads.** NL→Cypher reads the graph's schema (`schema_from_graph` of `out/cohort.json`,
 the same graph as `results/oracle-*-v1`, sha256 `728dc7dc…`) and runs its queries on that graph loaded
 into the repo-local Neo4j. The baselines read the raw FHIR bundles through `baselines/render.py`, never
 the graph; their rows still record the graph's sha256 so all runs can be matched to one cohort build.
+
+**What the render does not show.** It prints dates only, no time of day. Lines are ordered by the full
+UTC instant, so same-day order is kept, but an exact tie is not visible: a record at exactly another's
+instant prints after it and reads as later. One question depends on such a tie: in `v1-022` (T09), 30
+numeric lab Observations share the first Humulin prescription's exact instant, and gold's strict
+before/after rule leaves them out. A perfect reader of the render would score about 0.75 F1 on that
+question, so the render caps baseline macro F1 about 0.004 below 1.0 on suite v1. The committed
+answers were nowhere near that limit (RAG 0.154 on `v1-022`, long context 0 with an unreadable reply).
+The render also leaves out `Encounter.reasonReference`, a prescription's `recorder` and `performer`,
+contained Medications and `Condition.abatementPeriod.end`, and does not apply S4 duplicate handling;
+the committed cohort has none of these (0 of each, checked by `tests/test_render_cohort_coverage.py`),
+so no committed prompt lost anything to them.
 
 ## Calibration
 
@@ -59,9 +98,15 @@ prompts about 2.15). It is frozen rounded down, as 2.12. Ollama 0.40.17 reports 
 every call measures the ratio.
 
 The budget rests on that ratio, so each baseline row also checks the server's own count at run time:
-when `prompt_eval_count + num_predict` reaches `num_ctx`, or the prompt has fewer characters per token
-than 2.12, Ollama may have cut the prompt, so the row is flagged `prompt_overflow`, and metrics count it
-as truncated and report how many rows were flagged.
+when `prompt_eval_count + num_predict` reaches `num_ctx`, Ollama may have cut the prompt, so the row is
+flagged `prompt_overflow`, and metrics count it as truncated and report how many rows were flagged.
+Since Ollama counts the whole prompt and cuts a prompt to `num_ctx`, a cut shows up as a count that
+reaches `num_ctx`. A prompt with fewer characters per token than 2.12 still fit; it only used more of
+the 10% headroom than calibrated, and metrics report how many there were, apart from truncation
+(`prompts_denser_than_calibrated`). The code frozen before the runs also flagged those dense prompts as
+`prompt_overflow`. That cannot detect a cut (a cut lowers the server's count, which raises the ratio),
+and scoring now recomputes the flag from each row's recorded token count (see
+[Deviations](#deviations)).
 
 ## Dev smoke runs
 
@@ -120,8 +165,17 @@ stays under 2 MB; long prompts are stored in `llm_cache.jsonl` as hashes only). 
 committed RAG and long-context runs and replays them from their caches, and the `neo4j` job re-executes
 the committed NL→Cypher queries (a query the run recorded as timed out is replayed as timed out, and
 the others run with a 120 s timeout, so the CI machine's speed cannot change which repairs happen).
-Commit each results folder whole: a test fails when only some of its files are committed, so the
-replay checks can skip only while no run is committed.
+Commit each results folder whole: a test fails when only some of its files are committed, and every
+published run folder is listed in `tests/test_llm_replay.py` (`PUBLISHED_RUNS`), so a missing or
+uncommitted run fails the replay and rescore tests instead of skipping them. A replay is compared with
+the committed rows on every row and recorded field (answers, errors, the whole `info` but its timing
+block, and each NL→Cypher attempt's query, checker verdict, `EXPLAIN` result and run status).
+
+The repo-local Ollama server is not started by any script. To make one: `brew install ollama` (the
+binary; the runs used 0.40.17), `mise exec -- ollama serve &` (mise.toml sets `OLLAMA_HOST` and
+`OLLAMA_MODELS`), `mise exec -- ollama pull qwen3:30b-a3b-instruct-2507-q4_K_M`, then check that
+`/api/tags` shows the digest in the table above; a registry tag can move, and another digest is not the
+frozen model.
 
 ### Suite v2 (the note questions)
 
@@ -154,17 +208,23 @@ real Anthropic call has been made (there is no key, and it costs money).
 
 No change was made to the model, a `num_ctx`, an option or a frozen prompt after the first test-split
 call. `PROMPTS.lock` and the files it hashes, `SUITE_v1.lock`, `SUITE_v2.lock`, the question and gold
-files, and every file of the frozen runs' `results/<run>/` folders are unchanged.
+files, and the predictions, caches and configurations of the frozen runs are unchanged. Their
+`metrics.json` and `TABLE1.md` were re-scored from those predictions once, after the scoring
+correction below.
 
-Logged after the test-split calls (both are described in
-[Post-hoc measures](#post-hoc-measures-added-after-the-test-split-runs) below):
+Logged after the test-split calls (the two post-hoc measures are described in
+[Post-hoc measures](#post-hoc-measures-added-after-the-test-split-runs) below; the two scoring
+corrections change no prediction and no headline number):
 
 | logged | deviation | why |
 |---|---|---|
 | 2026-12-11 | **Post-hoc measure 1, Cypher join shape.** A new check in `cypher_check.py` and new files `results/nl2cypher-v1/posthoc.json` and `results/nl2cypher-v2/posthoc.json`, computed from the committed queries; no model call | The frozen hallucination rate checks only that labels, relationship types and properties exist. NL→Cypher's queries mostly used real names joined in the wrong direction or between the wrong labels and returned nothing, so a hallucination rate of 0.000 sat next to F1 0.170 |
 | 2026-12-11 | **Post-hoc measure 2, suite v2 scored by concept name.** A new answer prompt and few-shot answers in `src/medigraph/prompts/posthoc/`, frozen in their own `PROMPTS_posthoc.lock`; a gold-side name table (locked in `NAMES_v2.lock` only after the runs); one new run each of the two baselines on the 10 v2 test questions (`results/rag-v2-names`, `results/longctx-v2-names`); NL→Cypher's v2 code answers put on the same concept basis | Suite v2 is scored as codes, and the injected notes the baselines read hold none, so RAG and long context could score only by recalling exact SNOMED CT / RxNorm codes (the design flaw described under the v2 results) |
 
-Both were decided on after the frozen results had been seen, which is why they are labelled post-hoc
+| 2026-12-11 | **Scoring correction after Gemini audit: baseline truncation.** `prompt_overflow` is recomputed at scoring time from each row's recorded `prompt_tokens` and the run's `num_ctx` / `num_predict` (`prompt_tokens + num_predict >= num_ctx`); rows whose prompt only had fewer characters per token than 2.12 are reported apart (`prompts_denser_than_calibrated`) and no longer counted as truncated. Re-scored with `medigraph eval score`, no model call. longctx-v1: prompts flagged `prompt_overflow` 14 → 0, truncated prompts 42 → 34 of 58, macro F1 on the untruncated questions 0.302 (n = 16) → 0.329 (n = 24). rag-v1: `prompt_overflow` 3 → 0. The v2 and names runs: 0 → 0. Headline F1 of every run unchanged | The code frozen before the runs (`b4dc817`) also flagged prompts that tokenised more densely than the calibrated ratio. That can never detect a cut: Ollama counts the whole prompt and cuts to `num_ctx`, so a cut shows as a count reaching `num_ctx`, and a cut lowers the count, which raises the ratio. No prompt reached `num_ctx` (the largest long-context prompt was 59,443 of 65,536 tokens). 8 long-context prompts that dropped no line (`v1-006`, `-018`, `-024`, `-034`, `-026`, `-036`, `-044`, `-045`; 35,194 to 53,149 tokens) were counted as truncated. Predictions and caches unchanged |
+| 2026-12-11 | **Scoring correction after Gemini audit: `calls.note`.** The note next to `calls.prompt_tokens` in the 8 LLM `metrics.json` files said "a reused prompt prefix is not counted again" → it now says the sum counts the whole prompt of every call (Ollama 0.40.17 reports the whole prompt in `prompt_eval_count` even when it reuses a cached prefix), so it is the total prompt size, not the tokens computed | The old note contradicted the server's behaviour described under Calibration; the numbers themselves are unchanged |
+
+Both post-hoc measures were decided on after the frozen results had been seen, which is why they are labelled post-hoc
 everywhere they appear. They are shown next to the frozen numbers and never replace them; the frozen
 numbers stay the headline.
 
@@ -177,7 +237,7 @@ Full tables: `results/<system>-v1/TABLE1.md`.
 |---|---|---|---|
 | NL→Cypher | 0.170 (0.069–0.264); target ≥ 0.75 **not met** | first-attempt hallucination 0.000 (target ≤ 0.05 met), no query missing; syntax errors 0.103, empty results 0.741 | 2.7 min |
 | RAG | 0.221 (0.153–0.301) | 3 unreadable replies | 9.8 min |
-| long context | 0.331 (0.203–0.465) | 42 of 58 prompts truncated; 0.302 on the 16 untruncated | 34.9 min |
+| long context | 0.331 (0.203–0.465) | 34 of 58 prompts truncated; 0.329 on the 24 untruncated | 34.9 min |
 | best shortcut (reference, no system) | 0.549 | | |
 
 **Why NL→Cypher scores low with no hallucinations.** The hallucination metric only asks whether every
@@ -304,7 +364,9 @@ lines changed: the answer instruction ("a JSON list of the names of the answer e
 exactly as it appears in quotes in the record ..., or, for something that appears only in the text of a
 note, the words the note uses for it") and the last line ("Answer with a JSON list of names."). Its
 few-shot examples (`fewshot_names_v1.json`) are the same 4 dev examples with each answer code replaced by
-the display its excerpt line shows. Both files are frozen in their own `PROMPTS_posthoc.lock` (sha256
+the display its excerpt line shows (so `dev-D2-06`'s patient overlap with `v2-004` and `v2-005`,
+described under [Frozen configuration](#frozen-configuration), applies to these runs too). Both files
+are frozen in their own `PROMPTS_posthoc.lock` (sha256
 `682b477de7a3cdd9cc1fa36feb811fb4a61c5674dad989a512028463f690fc15`), which also records the sha256 of the
 `PROMPTS.lock` it builds on; `PROMPTS.lock` is unchanged. The systems check both locks when they start,
 run on suite v2 only, and every row records both locks. The budget is computed on the new system

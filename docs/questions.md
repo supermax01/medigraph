@@ -275,7 +275,11 @@ extractor and never reads the graph (a test checks that building v2 loads neithe
 - **10 test questions**, all from **R7**, **all 10 discriminative**, over 7 patients:
   [`data/eval/questions_v2.jsonl`](../data/eval/questions_v2.jsonl) and
   [`data/eval/gold/gold_answers_v2.jsonl`](../data/eval/gold/gold_answers_v2.jsonl). There are no v2 dev
-  questions: the few-shot examples are suite v1's, frozen in `PROMPTS.lock`.
+  questions: the few-shot examples are suite v1's, frozen in `PROMPTS.lock`. They are disjoint from v2
+  by (patient, parameters) pair, not by patient: `dev-D2-06`'s patient is the subject of `v2-004` and
+  `v2-005`, and its excerpt shows the 2022-04-12 "Acute viral pharyngitis" encounter whose note holds
+  `v2-004`'s gold fact. The excerpt has no note text and no gold or shortcut code of either question
+  ([runs.md](runs.md) "Few-shot overlap with suite v2" gives the scores with and without `v2-004`).
 - The plan's target was **20 questions from T05 and T10. It was missed**: both failed the 50%
   discriminative rule (see "Selection, v2"). T05 was replaced by the note reserve R7; T10 was dropped.
 - **v2 has no temporal join**: R7 has 3 traversals and none. T10 and R8, the note templates with one,

@@ -7,13 +7,21 @@ treating a missing part as the earliest possible value and a missing timezone as
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime
+
+# The FHIR date / dateTime / instant grammar (the same shape gold/raw.py checks, written out here so the
+# two modules stay independent). Anything else, such as "2022/03", "+202" or "20220305", is not a time.
+_FHIR_TIME = re.compile(r"\d{4}(-\d{2}(-\d{2}(T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?)?)?)?")
 
 
 def parse(value: str | None) -> datetime | None:
+    """A FHIR date, dateTime or instant as an aware UTC datetime; None when empty or not of that form."""
     if not value:
         return None
     v = value.strip()
+    if not _FHIR_TIME.fullmatch(v):
+        return None
     try:
         if len(v) == 4:  # YYYY
             return datetime(int(v), 1, 1, tzinfo=UTC)

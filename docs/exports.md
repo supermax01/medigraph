@@ -53,8 +53,11 @@ A folder that PyTorch Geometric's `HeteroData` can be built from:
 
 `medigraph.export.pyg.load_heterodata(folder)` builds `HeteroData` with `num_nodes` per node type and an
 `edge_index` per edge type, and no features. It imports torch and torch_geometric only when called.
-**medigraph does not install either**, so its test is skipped in CI and was skipped here too: the loader
-has not been run. The tests check the folder without torch: every index is in range, points at the row
+**medigraph does not install either**, so its test with the real libraries is skipped in CI and was
+skipped here too: the loader has not been run against real torch/PyG. Its mapping (`num_nodes` per
+label, one `edge_index` of shape [2, E] and dtype long per (src, type, dst) key, in CSV order) is tested
+in every job with stand-in `torch` and `torch_geometric.data` modules
+(`test_audit_load_heterodata_with_stub_modules`). The tests check the folder without torch: every index is in range, points at the row
 of the node the edge names, and the edge counts per type equal `g.stats()`, on the fixture and on the
 cohort graph.
 

@@ -104,6 +104,34 @@ def test_v2_lock_refuses_a_changed_file(tmp_path) -> None:
     verify_lock(copy, "v1")  # the v1 lock is untouched by a v2 edit
 
 
+def test_audit_verify_lock_checks_recorded_inputs(tmp_path) -> None:
+    """Gemini audit 2.3: "Lock verification gaps in `SUITE_v1.lock`, `SUITE_v2.lock`, `PROMPTS.lock`, and
+    `NAMES_v2.lock`". ``verify_lock`` (run by ``eval run`` and ``eval score``) also checks the inputs
+    ``SUITE_v2.lock`` records outside ``files``: the v1 lock it builds on and the note seeds. A changed
+    v1 lock or seeds file is refused; the committed files pass."""
+    verify_lock(EVAL, "v2")
+    for name, key in (
+        (gold_suite.LOCK, "suite_v1_lock_sha256"),
+        ("gold/notes_seeds.jsonl", "notes_seeds_sha256"),
+    ):
+        copy = tmp_path / key / "eval"
+        shutil.copytree(EVAL, copy)
+        verify_lock(copy, "v2")
+        f = copy / name
+        f.write_text(f.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+        with pytest.raises(LockError, match=key):
+            verify_lock(copy, "v2")
+    copy = tmp_path / "missing" / "eval"
+    shutil.copytree(EVAL, copy)
+    (copy / gold_suite.LOCK).unlink()
+    with pytest.raises(LockError, match="suite_v1_lock_sha256"):
+        verify_lock(copy, "v2")
+    runs_doc = (ROOT / "docs" / "runs.md").read_text(encoding="utf-8")
+    assert (
+        "`PROMPTS.lock` freezes the prompt templates, the few-shot set and `run_config.json` only" in runs_doc
+    )
+
+
 def test_gold_cli_writes_v2_without_touching_v1_or_the_seeds(tmp_path, monkeypatch, capsys) -> None:
     """From another folder, `medigraph gold --suite v2` finds the notes and seeds next to the cohort, writes
     exactly the v2 files, and writes no v1 file and no seeds."""

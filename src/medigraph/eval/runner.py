@@ -165,7 +165,9 @@ def write_json(path: Path, obj: Any) -> None:
 
 
 def verify_lock(eval_dir: Path, suite: str) -> dict[str, Any]:
-    """The lock, after checking every locked suite file's sha256; raises LockError on any difference."""
+    """The lock, after checking every locked suite file's sha256, and the v1 lock and note seeds a lock
+    records as inputs (``suite_v1_lock_sha256``, ``notes_seeds_sha256``); raises LockError on any
+    difference."""
     lock_path = eval_dir / suite_files(suite)["lock"]
     if not lock_path.is_file():
         raise LockError(f"no {lock_path}; run `medigraph gold --suite {suite}` first")
@@ -176,6 +178,19 @@ def verify_lock(eval_dir: Path, suite: str) -> dict[str, Any]:
         got = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
         if got != sha:
             bad.append(f"{name}: locked {sha[:12]}, found {got[:12] if got else 'no file'}")
+    # Inputs a lock records outside ``files`` that can be checked without rebuilding anything: the v1
+    # lock a later suite builds on, and the note seeds (when they are next to the suite). The cohort
+    # manifest and the notes bundles are pinned by the graph sha256 tests instead.
+    inputs = {"suite_v1_lock_sha256": (suite_files("v1")["lock"], True),
+              "notes_seeds_sha256": ("gold/notes_seeds.jsonl", False)}  # fmt: skip
+    for key, (name, required) in inputs.items():
+        sha = lock.get(key)
+        path = eval_dir / name
+        if not sha or (not required and not path.is_file()):
+            continue
+        got = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+        if got != sha:
+            bad.append(f"{key} ({name}): locked {sha[:12]}, found {got[:12] if got else 'no file'}")
     if bad:
         raise LockError(f"{lock_path} does not match the suite files (refusing): " + "; ".join(bad))
     return lock
@@ -773,7 +788,9 @@ def llm_section(
         out["nl2cypher"] = llm_metrics.nl2cypher_metrics(questions, preds, first_f1, disc)
     else:
         base = base_system(system)
-        out["baseline"] = llm_metrics.baseline_metrics(base, questions, preds, rows, config.get("plan"))
+        out["baseline"] = llm_metrics.baseline_metrics(
+            base, questions, preds, rows, config.get("plan"), config.get("system_config")
+        )
     out["calls"] = llm_metrics.call_stats(questions, preds)
     return out
 
@@ -873,14 +890,19 @@ def llm_table_lines(m: dict[str, Any]) -> list[str]:
         )
         if "prompt_overflow" in bl:
             out.append(
-                f"| Prompts the server may have cut (its token count reached num_ctx, or fewer characters "
-                f"per token than calibrated; counted as truncated) | {bl['prompt_overflow']} of "
-                f"{bl['n']} | | | {bl['n']} | | |"
+                f"| Prompts whose server token count reached num_ctx (the server may have cut them; counted "
+                f"as truncated) | {bl['prompt_overflow']} of {bl['n']} | | | {bl['n']} | | |"
+            )
+        if "prompts_denser_than_calibrated" in bl:
+            out.append(
+                f"| Prompts denser than the calibrated characters per token (they fit; informational, not "
+                f"truncation) | {bl['prompts_denser_than_calibrated']} of {bl['n']} | | | {bl['n']} | | |"
             )
         if "truncated_prompts" in bl:
             u = bl["untruncated"]
             out += [
-                f"| Prompts truncated (oldest lines dropped) | {bl['truncated_prompts']} of {bl['n']} | | | "
+                f"| Prompts truncated (oldest lines dropped), or whose server token count reached num_ctx "
+                f"| {bl['truncated_prompts']} of {bl['n']} | | | "
                 f"{bl['n']} | | |",
                 f"| Macro F1 on untruncated questions, discriminative / all (failed and unanswered ones "
                 f"score 0: {u.get('failed_or_unanswered', 0)}) "

@@ -152,7 +152,9 @@ class Neo4jExecutor:
                 "error": f"{code}: {_first_line(exc)}",
             }
         answers = answers_from_rows(rows)
-        return {"status": "ok" if rows else "empty", "rows": len(rows), "answers": answers}
+        # "empty" means no non-null answer value: rows of nulls only are empty too (a COUNT of 0 is an
+        # answer, since answers_from_rows keeps 0 and False). ``rows`` keeps the raw row count.
+        return {"status": "ok" if answers else "empty", "rows": len(rows), "answers": answers}
 
 
 class ReplayExecutor:

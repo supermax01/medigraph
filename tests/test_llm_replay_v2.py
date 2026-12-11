@@ -1,13 +1,15 @@
 """Committed suite-v2 LLM runs (the note questions) replay in CI, like the v1 runs in test_llm_replay.py.
 
-The orchestrator makes these runs (``scripts/run_llm_suite.sh --suite v2``) and commits them; until a run
-is committed (tracked by git) its tests skip, and a run folder committed with only some of its files
-fails. Default job: each committed v2 baseline run re-scores to its committed files, and re-running it
-from its ``llm_cache.jsonl`` gives the committed answers, with records rendered from the raw cohort
-plus the injected notes; rows carry the frozen model digest, the notes graph's sha256 and the current
-lock hashes (``SUITE_v2.lock``). ``neo4j`` job (selected only once ``results/nl2cypher-v2`` is
-committed): the committed NL→Cypher queries re-execute on the notes graph to the committed answers.
-Synthetic data only.
+The orchestrator made these runs (``scripts/run_llm_suite.sh --suite v2``) and committed them; they are
+published, so a missing or uncommitted run fails instead of skipping (``need``;
+``tests/test_llm_replay.py::test_audit_published_runs_are_committed``), and a run folder committed with
+only some of its files fails. Default job: each committed v2 baseline run re-scores to its committed
+files, and re-running it from its ``llm_cache.jsonl`` gives the committed rows (answers, errors and the
+whole ``info`` but its timing block), with records rendered from the raw cohort plus the injected
+notes; rows carry the frozen model digest, the notes graph's sha256 and the current lock hashes
+(``SUITE_v2.lock``). ``neo4j`` job: the committed NL→Cypher queries re-execute on the notes graph to the
+committed answers, final choices and per-attempt checker, ``EXPLAIN`` and run results. Synthetic data
+only.
 """
 
 from __future__ import annotations
@@ -25,7 +27,14 @@ from medigraph.baselines.render import render_cohort
 from medigraph.eval import runner
 from medigraph.nl2cypher import REPLAY_TIMEOUT_S, Neo4jExecutor, NL2Cypher, ReplayExecutor
 from tests.conftest import COHORT_DIR, NOTES_DIR, ROOT, committed_file
-from tests.test_llm_replay import MAX_BYTES, RUN_FILES, missing_run_files, tracked_files
+from tests.test_llm_replay import (
+    MAX_BYTES,
+    RUN_FILES,
+    assert_baseline_replay_matches,
+    assert_nl2cypher_replay_matches,
+    missing_run_files,
+    tracked_files,
+)
 
 EVAL = ROOT / "data" / "eval"
 RUNS = {name: ROOT / "results" / f"{name}-v2" for name in ("nl2cypher", "rag", "longctx")}
@@ -36,8 +45,8 @@ def committed(name: str) -> bool:
 
 
 def need(name: str):
-    if not committed(name):
-        pytest.skip(f"no committed {name} run on suite v2 yet (results/{name}-v2)")
+    """The committed run folder; a missing or uncommitted run fails (it is published), it does not skip."""
+    assert committed(name), f"results/{name}-v2 is not committed (published run)"
     return RUNS[name]
 
 
@@ -73,12 +82,8 @@ def test_committed_v2_baseline_run_replays_from_its_cache(name, cls, tmp_path) -
 
     out = tmp_path / "replay"
     runner.run(name, out, eval_dir=EVAL, suite="v2", split=config["split"], factory=make)
-    got = {r["qid"]: r for r in runner.read_jsonl(out / "predictions.jsonl")}
-    rows = [r for r in runner.read_jsonl(run / "predictions.jsonl") if not r.get("error")]
-    assert rows
-    for r in rows:
-        assert got[r["qid"]]["answer"] == r["answer"], r["qid"]
-        assert got[r["qid"]]["info"]["prompt_chars"] == r["info"]["prompt_chars"], r["qid"]
+    got = runner.read_jsonl(out / "predictions.jsonl")
+    assert_baseline_replay_matches(got, runner.read_jsonl(run / "predictions.jsonl"), config["system_config"])
 
 
 @pytest.mark.parametrize("name", sorted(RUNS))
@@ -99,18 +104,13 @@ def test_committed_v2_llm_rows_carry_digest_graph_and_locks(name, cohort_notes) 
     assert sum(p.stat().st_size for p in run.rglob("*") if p.is_file()) < MAX_BYTES
 
 
-_NL2CYPHER_V2 = (
-    pytest.mark.neo4j if committed("nl2cypher") else pytest.mark.skip(reason="no committed nl2cypher-v2 run")
-)
-
-
-@_NL2CYPHER_V2
+@pytest.mark.neo4j
 def test_committed_v2_nl2cypher_queries_reexecute_to_the_committed_answers(
     neo4j_driver, cohort_notes, tmp_path
 ) -> None:
     neo4j_io.wipe(neo4j_driver)
     neo4j_io.load(neo4j_driver, cohort_notes.graph)
-    run = RUNS["nl2cypher"]
+    run = need("nl2cypher")
     config = json.loads((run / "config.json").read_text(encoding="utf-8"))
     schema = neo4j_io.schema_from_graph(cohort_notes.graph)
     committed_rows = runner.read_jsonl(run / "predictions.jsonl")
@@ -122,9 +122,4 @@ def test_committed_v2_nl2cypher_queries_reexecute_to_the_committed_answers(
 
     out = tmp_path / "replay"
     runner.run("nl2cypher", out, eval_dir=EVAL, suite="v2", split=config["split"], factory=make)
-    got = {r["qid"]: r for r in runner.read_jsonl(out / "predictions.jsonl")}
-    rows = [r for r in committed_rows if not r.get("error")]
-    assert rows
-    for r in rows:
-        assert got[r["qid"]]["answer"] == r["answer"], r["qid"]
-        assert got[r["qid"]]["info"]["final"] == r["info"]["final"], r["qid"]
+    assert_nl2cypher_replay_matches(runner.read_jsonl(out / "predictions.jsonl"), committed_rows)

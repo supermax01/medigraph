@@ -92,13 +92,11 @@ def export(g: Graph, out_dir: str | Path) -> dict[str, Any]:
     a folder with anything else in it is refused.
     """
     out = Path(out_dir)
-    if out.exists() and any(out.iterdir()):
-        if not _earlier_export(out):
-            raise PyGExportError(f"{out} is not empty and is not an earlier PyG export; give another folder")
-        for sub in ("nodes", "edges"):
-            for f in (out / sub).glob("*.csv") if (out / sub).is_dir() else ():
-                f.unlink()
-        (out / "meta.json").unlink()
+    replace = out.exists() and any(out.iterdir())
+    if replace and not _earlier_export(out):
+        raise PyGExportError(f"{out} is not empty and is not an earlier PyG export; give another folder")
+    # Check every label, edge type and edge endpoint before an earlier export is deleted, so a graph
+    # that cannot be exported leaves the earlier export as it was.
     by_label: dict[str, list[str]] = defaultdict(list)
     for n in g.nodes:
         by_label[n.label].append(n.id)
@@ -113,6 +111,11 @@ def export(g: Graph, out_dir: str | Path) -> dict[str, Any]:
         _check_name("edge type", e.type)
         groups[(g.node(e.src).label, e.type, g.node(e.dst).label)].append(e)
 
+    if replace:
+        for sub in ("nodes", "edges"):
+            for f in (out / sub).glob("*.csv") if (out / sub).is_dir() else ():
+                f.unlink()
+        (out / "meta.json").unlink()
     (out / "nodes").mkdir(parents=True, exist_ok=True)
     (out / "edges").mkdir(parents=True, exist_ok=True)
     for label in sorted(by_label):

@@ -61,6 +61,9 @@ mise exec -- uv run python scripts/cohort/make_cohort.py --check  # two fresh ru
 On 2026-12-11 `--check` found both reruns identical to each other and to the committed files. A run
 with Synthea's default thread pool was not: two such runs differed in one CarePlan, which is why the
 cohort uses one thread. If a future rerun differs, the committed files are the artefact of record.
+`--check` exits 1 when the two reruns differ from each other (files or patient selection) or from the
+committed files (`differs_from_committed` in `output/synthea/check-report.json`), so a drift from the
+committed cohort is not reported as a pass; with no committed manifest yet it only compares the reruns.
 
 ## Attribution
 

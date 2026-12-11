@@ -4,10 +4,15 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p tools/synthea tools/neo4j
+# Check "sha256  path" lines from stdin: sha256sum (GNU coreutils) where there is one, else shasum (macOS,
+# Perl); both read the same format.
+sha256_check() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum -c -; else shasum -a 256 -c -; fi
+}
 get() { # url dest sha256
-  if [ -f "$2" ] && echo "$3  $2" | shasum -a 256 -c - >/dev/null 2>&1; then echo "ok (cached) $2"; return; fi
+  if [ -f "$2" ] && echo "$3  $2" | sha256_check >/dev/null 2>&1; then echo "ok (cached) $2"; return; fi
   curl -fL --retry 5 --retry-delay 5 -C - -o "$2" "$1" || curl -fL --retry 5 -o "$2" "$1"
-  echo "$3  $2" | shasum -a 256 -c -
+  echo "$3  $2" | sha256_check
 }
 get https://github.com/synthetichealth/synthea/releases/download/v4.0.0/synthea-with-dependencies.jar \
     tools/synthea/synthea-with-dependencies.jar ed43c20ad40ba5c3bc724503a5af032715fe3c491620b766148e7c2361e6ecc1

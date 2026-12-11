@@ -92,6 +92,75 @@ def test_fewshot_pairs_are_disjoint_from_test_questions() -> None:
         assert ex["template"] not in {q["template"] for q in test}
 
 
+# The one known overlap between a few-shot patient and a test question, frozen with suite v2 (which
+# reuses the v1 few-shot set): dev-D2-06's patient is the subject of v2-004 and v2-005. Any new overlap,
+# in v1, v2 or a later suite, fails test_audit_fewshot_patient_overlap_is_known.
+KNOWN_FEWSHOT_PATIENT_OVERLAP = {
+    ("dev-D2-06", "Patient/48b9e5a5-b48e-5027-f205-0be64b842b13"): {"v2-004", "v2-005"},
+}
+
+
+def _all_test_questions() -> list[dict]:
+    """Every test question of every suite on disk (``questions_<suite>.jsonl``), so a later suite is
+    checked as soon as it exists."""
+    suites = sorted(p.name[len("questions_") : -len(".jsonl")] for p in EVAL.glob("questions_*.jsonl"))
+    assert {"v1", "v2"} <= set(suites)
+    return [q for s in suites for q in runner.load_questions(EVAL, s, "test")]
+
+
+def _fewshot_sets() -> list[list[dict]]:
+    """The frozen few-shot set and its post-hoc names variant (the same 4 dev examples)."""
+    return [prompting.fewshot(), prompting.fewshot(prompting.POSTHOC_DIR, "fewshot_names_v1.json")]
+
+
+def test_audit_fewshot_pairs_disjoint_from_every_suite() -> None:
+    """Gemini audit 2.1 / 4.1: "Few-shot leakage tests miss suite-v2 patient/encounter overlap". The
+    (patient, params) pair of each few-shot example is disjoint from the test questions of every suite,
+    v2 included, not only v1."""
+    dev = {q["qid"]: q for q in runner.load_questions(EVAL, "v1", "dev")}
+    test_pairs = {(q["patient"], json.dumps(q["params"], sort_keys=True)) for q in _all_test_questions()}
+    for examples in _fewshot_sets():
+        for ex in examples:
+            q = dev[ex["qid"]]
+            assert (q["patient"], json.dumps(q["params"], sort_keys=True)) not in test_pairs, ex["qid"]
+
+
+def test_audit_fewshot_patient_overlap_is_known() -> None:
+    """Gemini audit 2.1: "Few-shot example `dev-D2-06` leaks a suite-v2 test patient and the exact target
+    encounter/reason of `v2-004` into every prompt". The overlap cannot be undone (the few-shot set and
+    suite v2 are frozen), so it is pinned and disclosed: the few-shot patients meet the test questions
+    of all suites exactly in {dev-D2-06: v2-004, v2-005}, so any new overlap fails; the example shows no
+    note line and no gold or shortcut code of those questions; and docs/runs.md no longer says the
+    examples are for patients with no test question."""
+    test = _all_test_questions()
+    by_patient: dict[str, set[str]] = {}
+    for q in test:
+        by_patient.setdefault(q["patient"], set()).add(q["qid"])
+    gold = {r["qid"]: r for r in runner.read_jsonl(EVAL / "gold" / "gold_answers_v2.jsonl")}
+    for examples in _fewshot_sets():
+        overlap = {
+            (ex["qid"], ex["patient"]): by_patient[ex["patient"]]
+            for ex in examples
+            if ex["patient"] in by_patient
+        }
+        assert overlap == KNOWN_FEWSHOT_PATIENT_OVERLAP
+        for (qid, _), qids in overlap.items():
+            ex = next(e for e in examples if e["qid"] == qid)
+            shown = "\n".join([*ex["excerpt"], *ex["answer"]])
+            assert not any(
+                "DocumentReference" in line or "injected-note" in line for line in ex["excerpt"]
+            ), qid
+            for tq in qids:
+                codes = set(gold[tq]["gold"]) | {c for s in gold[tq]["shortcuts"].values() for c in s}
+                for code in codes:  # gold and shortcut codes, as stored and in the render's short form
+                    assert code.rsplit("|", 1)[1] not in shown, (qid, tq, code)
+    runs_doc = (ROOT / "docs" / "runs.md").read_text(encoding="utf-8")
+    assert "for patients with no test question." not in runs_doc
+    for doc in ("docs/runs.md", "docs/questions.md", "docs/REPORT.md"):
+        text = (ROOT / doc).read_text(encoding="utf-8")
+        assert "dev-D2-06" in text and "v2-004" in text and "v2-005" in text, doc
+
+
 # ---- leakage -------------------------------------------------------------------------------------
 def _test_templates() -> list[str]:
     test = runner.load_questions(EVAL, "v1", "test")

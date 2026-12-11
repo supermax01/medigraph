@@ -27,6 +27,25 @@ instant; undated resources last):
   ``DiagnosticReport`` twins, whose text was stripped) are left out, as are providers, locations,
   billing and ``Medication`` resources (their codes appear on the prescriptions).
 
+What the render does not show (known limits; the committed baseline runs were made with it as it is,
+so changing its output would change their prompts and cache keys):
+
+* Dates only, no time of day. Lines are ordered by the full UTC instant, so same-day order is kept,
+  but a tie at one instant is not visible: a record at exactly another's instant prints after it (an
+  encounter first, then by resource type) and reads as later. In suite v1 this matters for one
+  question, v1-022 (T09): 30 numeric lab Observations share the first Humulin prescription's exact
+  instant, which gold's strict before/after rule leaves out; a perfect reader of the render would
+  score about 0.75 F1 on it. No other v1 or v2 question depends on such a tie.
+* ``Encounter.reasonReference``, a MedicationRequest's ``recorder`` and ``performer``, a practitioner
+  reference that does not start with ``Practitioner``, ``#contained`` Medications, S4 duplicate
+  handling, ``Condition.abatementPeriod.end`` and any ``verificationStatus`` coding after the first.
+  The committed cohort (``data/cohort`` plus ``data/cohort/notes``) has none of these:
+  0 Encounter ``reasonReference`` (734 with ``reasonCode``), all 1,470 encounter participants and all
+  969 prescription requesters are ``Practitioner`` references, 0 ``recorder`` / ``performer``, 0
+  contained resources (all 129 ``medicationReference`` values are bundle entries), 0 duplicate
+  type/id pairs, 0 ``abatementPeriod``, 0 multi-coding ``verificationStatus``, 0 entered-in-error
+  resources. ``tests/test_render_cohort_coverage.py`` keeps those counts at 0.
+
 All data this repo renders is synthetic (Synthea).
 """
 

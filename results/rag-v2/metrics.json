@@ -27,6 +27,7 @@
    "chunks_dropped_for_budget": 0,
    "n": 10,
    "prompt_overflow": 0,
+   "prompts_denser_than_calibrated": 0,
    "replies_cut_at_num_predict": 0,
    "unreadable_replies": 0
   },
@@ -34,7 +35,7 @@
    "cached_calls": 0,
    "completion_tokens": 622,
    "llm_calls": 10,
-   "note": "prompt_tokens counts what the server evaluated; a reused prompt prefix is not counted again",
+   "note": "prompt_tokens sums the server's prompt_eval_count per call; Ollama 0.40.17 counts the whole prompt even when it reuses a cached prefix (only prompt_eval_duration drops), so this is the total prompt size, not the tokens computed",
    "prompt_tokens": 69196,
    "seconds_per_question_mean": 5.17,
    "seconds_per_question_median": 4.781,

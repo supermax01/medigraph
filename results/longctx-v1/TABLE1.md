@@ -12,9 +12,10 @@ Graph sha256: `728dc7dc31337acf94c856deb6bc9604fa2c94318c15cc93ee75d3b09c597ff1`
 | Exact-match rate | 0.172 | | | 58 | | |
 | Empty answers / errors / unanswered | 14 / 0 / 0 | | | 58 | | |
 | Unreadable replies / replies cut at num_predict | 6 / 6 | | | 58 | | |
-| Prompts the server may have cut (its token count reached num_ctx, or fewer characters per token than calibrated; counted as truncated) | 14 of 58 | | | 58 | | |
-| Prompts truncated (oldest lines dropped) | 42 of 58 | | | 58 | | |
-| Macro F1 on untruncated questions, discriminative / all (failed and unanswered ones score 0: 0) | 0.302 / 0.302 | | | 16 | | |
+| Prompts whose server token count reached num_ctx (the server may have cut them; counted as truncated) | 0 of 58 | | | 58 | | |
+| Prompts denser than the calibrated characters per token (they fit; informational, not truncation) | 14 of 58 | | | 58 | | |
+| Prompts truncated (oldest lines dropped), or whose server token count reached num_ctx | 34 of 58 | | | 58 | | |
+| Macro F1 on untruncated questions, discriminative / all (failed and unanswered ones score 0: 0) | 0.329 / 0.329 | | | 24 | | |
 | Reference, not a system: best shortcut per question, discriminative / all questions | 0.549 / 0.549 | | | 58 | | |
 
 Per template (indicative; 10 or fewer questions each). The best-shortcut column is the mean, over the template's questions, of the highest F1 any shortcut answer scores against gold: discriminative only means no shortcut equals gold.

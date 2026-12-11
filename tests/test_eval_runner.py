@@ -114,11 +114,19 @@ def test_boundary_checker_catches_violations(tmp_path) -> None:
     assert len(boundary_violations(f)) == 4
 
 
+def test_audit_every_system_side_pattern_names_a_module() -> None:
+    """Gemini audit 4.3: Incomplete replay assertions and silent-skip traps in CI tests.
+
+    A SYSTEM_SIDE pattern that matched no file used to skip its gold-leakage check (a leftover from
+    before M7), so renaming a module silently dropped the check. Every pattern must match a file."""
+    for pattern in SYSTEM_SIDE:
+        assert sorted(SRC.glob(pattern)), f"src/medigraph/{pattern} matches nothing; update SYSTEM_SIDE"
+
+
 @pytest.mark.parametrize("pattern", SYSTEM_SIDE)
 def test_system_side_modules_never_reach_gold(pattern) -> None:
     files = sorted(SRC.glob(pattern))
-    if not files:
-        pytest.skip(f"src/medigraph/{pattern} does not exist yet (M7); this test covers it once it does")
+    assert files, f"src/medigraph/{pattern} matches nothing; update SYSTEM_SIDE"
     for f in files:
         assert not boundary_violations(f), (f.name, boundary_violations(f))
 

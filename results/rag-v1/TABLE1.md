@@ -12,7 +12,8 @@ Graph sha256: `728dc7dc31337acf94c856deb6bc9604fa2c94318c15cc93ee75d3b09c597ff1`
 | Exact-match rate | 0.086 | | | 58 | | |
 | Empty answers / errors / unanswered | 6 / 0 / 0 | | | 58 | | |
 | Unreadable replies / replies cut at num_predict | 3 / 3 | | | 58 | | |
-| Prompts the server may have cut (its token count reached num_ctx, or fewer characters per token than calibrated; counted as truncated) | 3 of 58 | | | 58 | | |
+| Prompts whose server token count reached num_ctx (the server may have cut them; counted as truncated) | 0 of 58 | | | 58 | | |
+| Prompts denser than the calibrated characters per token (they fit; informational, not truncation) | 3 of 58 | | | 58 | | |
 | Retrieved chunks left out for the budget | 0 | | | 58 | | |
 | Reference, not a system: best shortcut per question, discriminative / all questions | 0.549 / 0.549 | | | 58 | | |
 

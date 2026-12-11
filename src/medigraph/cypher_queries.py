@@ -15,14 +15,17 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from .fhir import EVENT_EDGE_TYPES
 from .graph import GraphError
 from .neo4j_io import ENTITY, run_read, to_epoch_ms
 from .query import Event, _bound
 
 # $label / $code / $after_ms / $before_ms are null when not filtering. The label check compares the
-# node's medigraph label (not :Entity), as query.events compares Node.label.
+# node's medigraph label (not :Entity), as query.events compares Node.label. $event_types is
+# fhir.EVENT_EDGE_TYPES: as in query.events, only patient-to-event edges count (not PERFORMED_BY).
 EVENTS_CYPHER = f"""
-MATCH (p:{ENTITY} {{id: $patient}})-->(n:{ENTITY})
+MATCH (p:{ENTITY} {{id: $patient}})-[r]->(n:{ENTITY})
+WHERE type(r) IN $event_types
 WITH DISTINCT n, [l IN labels(n) WHERE l <> '{ENTITY}'][0] AS label
 WHERE ($label IS NULL OR label = $label)
   AND ($include_negated OR coalesce(n.negated, false) = false)
@@ -72,6 +75,7 @@ def _events_ms(
         "after_ms": after_ms,
         "before_ms": before_ms,
         "include_negated": include_negated,
+        "event_types": sorted(EVENT_EDGE_TYPES),
     }
     return [_event(r) for r in run_read(driver, EVENTS_CYPHER, params, timeout_s=timeout_s, quiet=True)]
 

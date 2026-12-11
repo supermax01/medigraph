@@ -204,7 +204,13 @@ class KGSubset:
     def names(self, kind: str) -> dict[str, list[KGNode]]:
         nodes = self.drugs if kind == "drug" else self.diseases
         out: dict[str, list[KGNode]] = defaultdict(list)
-        for n in sorted(nodes.values(), key=lambda n: int(n.index) if n.index.isdigit() else n.index):
+
+        # numeric indexes (all of PrimeKG's) in number order, then any others by text: one key type,
+        # so a mixed set cannot raise TypeError
+        def order(n: KGNode) -> tuple[int, int, str]:
+            return (0, int(n.index), "") if n.index.isdigit() else (1, 0, n.index)
+
+        for n in sorted(nodes.values(), key=order):
             out[key(n.name)].append(n)
         return dict(out)
 
@@ -479,6 +485,9 @@ def contraindicated_prescriptions(
     when one of its codes has a ``CONTRAINDICATES`` edge to a code of one of the patient's Conditions.
     With ``at_prescription_time`` (default) the Condition must have started at or before the
     prescription's start and not ended by then; without it, any of the patient's Conditions counts.
+    A Condition with no end date that is still marked as over (``abated`` from an undated FHIR
+    abatement, or a ``clinical_status`` of resolved, inactive or remission) has an unknown end, so it
+    is not counted as active at the prescription.
 
     One row per (prescription, drug code, condition code, Condition) match: a prescription with two
     matching Conditions gives two rows (:func:`prescription_counts` counts prescriptions and pairs).
@@ -498,7 +507,10 @@ def contraindicated_prescriptions(
                         onset = parse(cond.props.get("effective_start"))
                         end = parse(cond.props.get("effective_end"))
                         active = (
-                            t is not None and onset is not None and onset <= t and (end is None or end > t)
+                            t is not None
+                            and onset is not None
+                            and onset <= t
+                            and (end > t if end is not None else not _ended_undated(cond))
                         )
                         if at_prescription_time and not active:
                             continue
@@ -526,3 +538,10 @@ def contraindicated_prescriptions(
 
 
 _LAST = datetime.max.replace(tzinfo=UTC)
+_OVER = frozenset({"resolved", "inactive", "remission"})
+
+
+def _ended_undated(cond: Node) -> bool:
+    """Whether a Condition is marked as over (abated, or resolved/inactive/remission) though it has
+    no end date."""
+    return bool(cond.props.get("abated")) or cond.props.get("clinical_status") in _OVER

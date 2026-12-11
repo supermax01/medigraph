@@ -94,6 +94,34 @@ def test_manifest_is_labelled_and_has_no_local_paths() -> None:
         assert needle not in text, needle
 
 
+LOCAL_PATH_NEEDLES = ("/Users/", "/home/", "C:\\", str(Path.home()))
+
+
+def test_audit_tracked_text_has_no_local_paths() -> None:
+    """Gemini audit 6.2: Local developer home-directory path committed in `docs/IMPLEMENTATION.md`.
+
+    docs/IMPLEMENTATION.md named the author's local checkout path, and the only local-path test read the
+    cohort manifest alone. Every text file git tracks (except this test, which lists the needles) must
+    hold no home-directory or drive path."""
+    tracked = _tracked()
+    if tracked is None:
+        pytest.skip("not a git checkout")
+    me = Path(__file__).resolve().relative_to(ROOT.resolve()).as_posix()
+    bad = []
+    for rel in tracked:
+        if rel == me or rel.startswith(NEVER_TRACKED_DIRS):
+            continue
+        path = ROOT / rel
+        if not path.is_file():  # deleted in the working tree, not yet committed
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:  # binary
+            continue
+        bad += [(rel, needle) for needle in LOCAL_PATH_NEEDLES if needle in text]
+    assert not bad, bad
+
+
 def test_pytest_tmp_path_stays_in_repo(tmp_path, tmp_path_factory) -> None:
     """Review findings "pytest writes temp files outside the repo (system TMPDIR)" and "New M3 tests
     write scratch files outside the repo (pytest's default tmp_path in $TMPDIR)".

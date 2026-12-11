@@ -9,13 +9,15 @@ model digest, the cohort graph's sha256 and the current lock hashes; folders sta
 checker and ``EXPLAIN`` agree on the canonical (good) queries and the crafted bad ones; the 4 few-shot
 queries return the dev gold.
 
-Before a run is committed these tests skip. A run folder committed with only some of its files fails
-``test_committed_llm_runs_are_whole`` (default job), so a skip only ever means that no run is
-committed yet. The NL→Cypher replay is marked ``neo4j`` only once ``results/nl2cypher-v1`` exists, so
-the CI ``neo4j`` job (where ``MEDIGRAPH_REQUIRE_NEO4J=1`` turns a skip into a failure) neither skips nor
-passes it vacuously: before the run it is not selected, after it it must run. It replays query
-timeouts as recorded (``ReplayExecutor``) instead of re-deciding them by the CI machine's clock.
-Synthetic data only.
+Every published run is committed, so these tests never skip for a missing run: a run folder that is
+deleted, or committed with only some of its files, fails (``test_audit_published_runs_are_committed``,
+``test_committed_llm_runs_are_whole``), and ``need`` fails instead of skipping. A replay is compared
+with the committed rows on every row and every recorded field (the answer, the error, the whole
+``info`` but its timing block, and for NL→Cypher each attempt's query, checker verdict, ``EXPLAIN``
+result and run status), not on the answer alone. The NL→Cypher replay is a plain ``neo4j`` test, so
+the CI ``neo4j`` job (where ``MEDIGRAPH_REQUIRE_NEO4J=1`` turns a skip into a failure) must run it. It
+replays query timeouts as recorded (``ReplayExecutor``) instead of re-deciding them by the CI
+machine's clock. Synthetic data only.
 """
 
 from __future__ import annotations
@@ -33,7 +35,7 @@ from medigraph.baselines.rag import RAG
 from medigraph.baselines.render import render_cohort
 from medigraph.cypher.templates import TEMPLATES
 from medigraph.cypher_check import Schema, check
-from medigraph.eval import runner
+from medigraph.eval import llm_metrics, runner
 from medigraph.nl2cypher import REPLAY_TIMEOUT_S, Neo4jExecutor, NL2Cypher, ReplayExecutor
 from tests.conftest import ROOT, committed_file
 from tests.test_cypher_check import BAD, NOTE_TIDS
@@ -51,8 +53,9 @@ def committed(name: str) -> bool:
 
 
 def need(name: str) -> Path:
-    if not committed(name):
-        pytest.skip(f"no committed {name} run yet (results/{name}-v1)")
+    """The committed run folder; a missing or uncommitted run fails (it is published, see
+    ``PUBLISHED_RUNS``), it does not skip."""
+    assert committed(name), f"results/{name}-v1 is not committed (published run; see PUBLISHED_RUNS)"
     return RUNS[name]
 
 
@@ -75,6 +78,77 @@ def tracked_files(folder: Path) -> set[str] | None:
     return {Path(line).name for line in out.splitlines() if Path(line).parent == folder.relative_to(ROOT)}
 
 
+# Every run folder the README, docs/REPORT.md and results/final report on. They are all committed, so
+# a test that needs one of them fails, never skips, when it is gone (Gemini audit 4.3).
+_SYSTEMS = ("nl2cypher", "rag", "longctx", "oracle-cypher", "oracle-python")
+PUBLISHED_RUNS = (*(f"{s}-{v}" for v in ("v1", "v2") for s in _SYSTEMS), "rag-v2-names", "longctx-v2-names")
+LLM_RUNS = tuple(r for r in PUBLISHED_RUNS if not r.startswith("oracle-"))
+# info fields a replay recomputes instead of copying: the per-call timing block, and the prompt
+# overflow flags, which the corrected rule recomputes from the recorded prompt token count (the
+# committed v1 rows carry the pre-correction flag; docs/runs.md, Deviations)
+RECOMPUTED_INFO = ("llm", "prompt_overflow", "denser_than_calibrated")
+
+
+def _stable_info(info: dict | None) -> dict:
+    return {k: v for k, v in (info or {}).items() if k not in RECOMPUTED_INFO}
+
+
+def assert_baseline_replay_matches(
+    got_rows: list[dict], committed_rows: list[dict], system_config: dict
+) -> None:
+    """A baseline replay equals the committed run on every row: same questions, answers, errors and
+    recorded ``info`` (truncation, lines dropped, chunks, retrieval, reply, parse error, prompt size),
+    and its ``prompt_overflow`` is the flag scoring recomputes from the committed row's token count."""
+    got = {r["qid"]: r for r in got_rows}
+    assert committed_rows, "no committed rows"
+    assert set(got) == {r["qid"] for r in committed_rows}, "the replay answered other questions"
+    for r in committed_rows:
+        g = got[r["qid"]]
+        assert g["answer"] == r["answer"], r["qid"]
+        assert g.get("error") == r.get("error"), r["qid"]
+        assert _stable_info(g.get("info")) == _stable_info(r.get("info")), r["qid"]
+        if r.get("info") and not r.get("error"):
+            assert bool(g["info"].get("prompt_overflow")) == llm_metrics.server_overflow(
+                r["info"], system_config
+            ), r["qid"]
+            assert bool(g["info"].get("denser_than_calibrated")) == llm_metrics.denser_than_calibrated(
+                r["info"], system_config
+            ), r["qid"]
+
+
+def _attempt_view(att: dict | None) -> dict | None:
+    if att is None:
+        return None
+    run = att.get("run") or {}
+    ex = att.get("explain") or {}
+    return {
+        "cypher": att.get("cypher"),
+        "check": att.get("check"),
+        "compiled": ex.get("ok"),
+        "syntax_error": bool(ex.get("syntax_error")),
+        "run_status": run.get("status"),
+        "answers": run.get("answers"),
+        "problem_kind": (att.get("problem") or "")[:20],
+    }
+
+
+def assert_nl2cypher_replay_matches(got_rows: list[dict], committed_rows: list[dict]) -> None:
+    """An NL→Cypher replay equals the committed run on every row: same questions, answers, errors and
+    final choice, and for the first and the repair attempt the same query, checker verdict, ``EXPLAIN``
+    result, syntax error, run status, answers and problem kind."""
+    got = {r["qid"]: r for r in got_rows}
+    assert committed_rows, "no committed rows"
+    assert set(got) == {r["qid"] for r in committed_rows}, "the replay answered other questions"
+    for r in committed_rows:
+        g = got[r["qid"]]
+        assert g["answer"] == r["answer"], r["qid"]
+        assert g.get("error") == r.get("error"), r["qid"]
+        gi, ri = g.get("info") or {}, r.get("info") or {}
+        assert gi.get("final") == ri.get("final"), r["qid"]
+        for k in ("first", "repair"):
+            assert _attempt_view(gi.get(k)) == _attempt_view(ri.get(k)), (r["qid"], k)
+
+
 # ---- default job ---------------------------------------------------------------------------------
 def test_committed_llm_runs_are_whole() -> None:
     """Regression: "The replay and acceptance tests skip silently when a committed LLM run is missing a
@@ -93,6 +167,68 @@ def test_committed_llm_runs_are_whole() -> None:
             f"results/{run.name} is committed without {missing_run_files(tracked)}; commit the whole run "
             "folder (or none of it), or the replay and acceptance checks skip without testing anything"
         )
+
+
+def test_audit_published_runs_are_committed() -> None:
+    """Gemini audit 4.3: Incomplete replay assertions and silent-skip traps in CI tests.
+
+    Deleting a whole committed run folder used to pass the "whole" checks (no tracked file, nothing
+    missing) and turn every replay, rescore and row test of that run into a skip. Every published run
+    is listed here and must be committed with the files its tests read."""
+    assert len(PUBLISHED_RUNS) == 12 and len(set(PUBLISHED_RUNS)) == 12
+    on_disk = {p.parent.name for p in (ROOT / "results").glob("*/predictions.jsonl")}
+    assert on_disk <= set(PUBLISHED_RUNS), f"unlisted run folders {sorted(on_disk - set(PUBLISHED_RUNS))}"
+    for run in PUBLISHED_RUNS:
+        files = ("config.json", "predictions.jsonl", "metrics.json", "TABLE1.md")
+        files += (llm.CACHE_FILE,) if run in LLM_RUNS else ()
+        for f in files:
+            assert committed_file(ROOT / "results" / run / f), f"results/{run}/{f} is not committed"
+
+
+def test_audit_replay_comparison_checks_more_than_the_answer() -> None:
+    """Gemini audit 4.3: Incomplete replay assertions and silent-skip traps in CI tests.
+
+    The replay tests compared only the answer and the prompt size (baselines) or the answer and the
+    final choice (NL→Cypher v2). The shared comparisons must catch a drift that leaves the answer
+    alone: a truncation flag, an error, a missing question, a checker or EXPLAIN verdict."""
+    cfg = {"num_ctx": 100, "num_predict": 10, "chars_per_token": 2.0}
+    info = {"prompt_chars": 300, "truncated": False, "lines_dropped": 0, "prompt_overflow": False,
+            "denser_than_calibrated": False, "llm": [{"prompt_tokens": 50, "cached": False}]}  # fmt: skip
+    base = [{"qid": "q1", "answer": ["a"], "error": None, "info": info}]
+    replay = [{**base[0], "info": {**info, "llm": [{"prompt_tokens": 50, "cached": True}]}}]
+    assert_baseline_replay_matches(replay, base, cfg)  # the timing block may differ
+    for bad in (
+        [{**replay[0], "info": {**replay[0]["info"], "truncated": True}}],
+        [{**replay[0], "info": {**replay[0]["info"], "lines_dropped": 3}}],
+        [{**replay[0], "error": "boom"}],
+        [{**replay[0], "info": {**replay[0]["info"], "prompt_overflow": True}}],
+        [],
+        [*replay, {**replay[0], "qid": "q2"}],
+    ):
+        with pytest.raises(AssertionError):
+            assert_baseline_replay_matches(bad, base, cfg)
+    # the corrected overflow rule: 95 + 10 >= 100 is an overflow whatever the stored flag says
+    over = [{**base[0], "info": {**info, "llm": [{"prompt_tokens": 95}]}}]
+    assert_baseline_replay_matches(
+        [{**over[0], "info": {**over[0]["info"], "prompt_overflow": True}}], over, cfg
+    )
+
+    att = {"cypher": "MATCH (n) RETURN n", "check": {"verdict": "ok"}, "explain": {"ok": True},
+           "run": {"status": "ok", "answers": ["a"]}, "problem": None}  # fmt: skip
+    row = {
+        "qid": "q1",
+        "answer": ["a"],
+        "error": None,
+        "info": {"final": "first", "first": att, "repair": None},
+    }
+    assert_nl2cypher_replay_matches([row], [row])
+    for k, v in (("check", {"verdict": "hallucinated"}), ("explain", {"ok": False, "syntax_error": "x"}),
+                 ("run", {"status": "timeout", "answers": ["a"]})):  # fmt: skip
+        drift = {**row, "info": {**row["info"], "first": {**att, k: v}}}
+        with pytest.raises(AssertionError):
+            assert_nl2cypher_replay_matches([drift], [row])
+    with pytest.raises(AssertionError):
+        assert_nl2cypher_replay_matches([], [row])
 
 
 @pytest.mark.parametrize("name", ["rag", "longctx"])
@@ -119,12 +255,8 @@ def test_committed_baseline_run_replays_from_its_cache(name, cls, tmp_path) -> N
 
     out = tmp_path / "replay"
     runner.run(name, out, eval_dir=EVAL, split=config["split"], factory=make)
-    got = {r["qid"]: r for r in runner.read_jsonl(out / "predictions.jsonl")}
-    rows = [r for r in runner.read_jsonl(run / "predictions.jsonl") if not r.get("error")]
-    assert rows
-    for r in rows:
-        assert got[r["qid"]]["answer"] == r["answer"], r["qid"]
-        assert got[r["qid"]]["info"]["prompt_chars"] == r["info"]["prompt_chars"], r["qid"]
+    got = runner.read_jsonl(out / "predictions.jsonl")
+    assert_baseline_replay_matches(got, runner.read_jsonl(run / "predictions.jsonl"), config["system_config"])
 
 
 @pytest.mark.parametrize("name", sorted(RUNS))
@@ -214,30 +346,9 @@ def test_fewshot_cypher_returns_the_dev_gold(loaded) -> None:
         assert sorted(r["answer"] for r in rows) == sorted(gold[ex["qid"]]["gold"]), ex["qid"]
 
 
-_NL2CYPHER = (
-    pytest.mark.neo4j if committed("nl2cypher") else pytest.mark.skip(reason="no committed nl2cypher run")
-)
-
-
-def _attempt_view(att: dict | None) -> dict | None:
-    if att is None:
-        return None
-    run = att.get("run") or {}
-    ex = att.get("explain") or {}
-    return {
-        "cypher": att.get("cypher"),
-        "check": att.get("check"),
-        "compiled": ex.get("ok"),
-        "syntax_error": bool(ex.get("syntax_error")),
-        "run_status": run.get("status"),
-        "answers": run.get("answers"),
-        "problem_kind": (att.get("problem") or "")[:20],
-    }
-
-
-@_NL2CYPHER
+@pytest.mark.neo4j
 def test_committed_nl2cypher_queries_reexecute_to_the_committed_answers(loaded, cohort, tmp_path) -> None:
-    run = RUNS["nl2cypher"]
+    run = need("nl2cypher")
     config = json.loads((run / "config.json").read_text(encoding="utf-8"))
     schema = neo4j_io.schema_from_graph(cohort.graph)
 
@@ -253,12 +364,4 @@ def test_committed_nl2cypher_queries_reexecute_to_the_committed_answers(loaded, 
 
     out = tmp_path / "replay"
     runner.run("nl2cypher", out, eval_dir=EVAL, split=config["split"], factory=make)
-    got = {r["qid"]: r for r in runner.read_jsonl(out / "predictions.jsonl")}
-    rows = [r for r in runner.read_jsonl(run / "predictions.jsonl") if not r.get("error")]
-    assert rows
-    for r in rows:
-        g = got[r["qid"]]
-        assert g["answer"] == r["answer"], r["qid"]
-        assert g["info"]["final"] == r["info"]["final"], r["qid"]
-        for k in ("first", "repair"):
-            assert _attempt_view(g["info"][k]) == _attempt_view(r["info"][k]), (r["qid"], k)
+    assert_nl2cypher_replay_matches(runner.read_jsonl(out / "predictions.jsonl"), committed_rows)

@@ -166,6 +166,20 @@ def llm_tables(runs: list[Path]) -> list[str]:
                 else "n/a"
             )
             out.append(f"| {_name(run, m)} | {b['unreadable_replies']} | {trunc} |")
+        rule = (
+            "A long-context prompt counts as truncated when its build dropped the record's oldest lines for "
+            "the budget or the server's prompt token count reached num_ctx. A prompt that only tokenised "
+            "more densely than the calibrated characters-per-token ratio is not: it fit."
+        )
+        if any(run.name == "longctx-v1" for run, _ in bl):
+            rule += (
+                " The code frozen before the runs also counted those (14 of 58 longctx-v1 prompts and 3 of "
+                "58 rag-v1 prompts, none of which reached num_ctx), which gave 42 of 58 truncated and 0.302 "
+                "on 16 untruncated questions for longctx-v1; scoring was corrected on 2026-12-11 after an "
+                "audit, from the committed predictions with no model call (docs/runs.md, Deviations). "
+                "Headline F1 is unchanged."
+            )
+        out += ["", rule]
     if nl or bl:
         cfgs: dict[tuple[str, str], dict[str, Any]] = {}
         for _, m in nl + bl:
