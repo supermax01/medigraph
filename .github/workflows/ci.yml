@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -22,4 +26,37 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .
-      - run: uv run pytest
+      - run: uv run pytest -m "not neo4j"
+
+  neo4j:
+    runs-on: ubuntu-latest
+    services:
+      neo4j:
+        # neo4j:5.26.35-community, pinned by its multi-arch index digest (same as docker-compose.yml)
+        image: neo4j:5.26.35-community@sha256:11840c0d05d796e092205eea604aec64d447e3f259fb7bde105d0adc14c8dd4f
+        env:
+          NEO4J_AUTH: neo4j/medigraph-ci-pass  # CI-only password for a throwaway container
+          NEO4J_server_memory_heap_initial__size: 1G
+          NEO4J_server_memory_heap_max__size: 1G
+          NEO4J_server_memory_pagecache_size: 512M
+          NEO4J_dbms_usage__report_enabled: "false"
+        ports:
+          - 7687:7687
+        options: >-
+          --health-cmd "cypher-shell -u neo4j -p medigraph-ci-pass 'RETURN 1'"
+          --health-interval 10s
+          --health-timeout 10s
+          --health-retries 30
+    env:
+      MEDIGRAPH_NEO4J_URI: bolt://localhost:7687
+      MEDIGRAPH_NEO4J_PASSWORD: medigraph-ci-pass
+      MEDIGRAPH_REQUIRE_NEO4J: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked --extra neo4j
+      - name: Wait for Neo4j
+        run: uv run medigraph neo4j wait --timeout 180
+      - run: uv run pytest -m neo4j

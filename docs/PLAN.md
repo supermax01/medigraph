@@ -88,6 +88,12 @@ reading the converter and, where this plan was silent, mostly follows the conver
   metric would have caught G0. Six more converter bugs were found on crafted shapes that the cohort
   does not contain; see [eval-disagreements.md](eval-disagreements.md).)*
 - **M4, Neo4j:** Cypher loader (batched `UNWIND`), docker-compose, an integration test against a live Neo4j in CI.
+  *(works on the test fixture and the 25-patient synthetic cohort with Neo4j Community 5.26.35: `medigraph neo4j
+  load` reads back to the same content hash, a second load creates nothing, and Cypher versions of `timeline`,
+  `events`, `series` and `started_after` return the same answers as `query.py` in the cases tested for each of the
+  25 patients. Loading the
+  cohort with `--wipe` took 5.2 to 5.6 s over 3 runs on the repo-local tarball. The CI `neo4j` job runs the same
+  tests against the digest-pinned container; see [neo4j.md](neo4j.md).)*
 - **M5, notes:** generator for injected note-only facts, an open dictionary + negation extractor, a MedCAT v2 adapter (optional extra).
 - **M6, gold + eval:** separate gold builder, the 100-question multi-hop suite (template-based, ≥ 3 hops), the metrics above, `medigraph eval`.
 - **M7, NL → Cypher:** LLM translator, schema checker, hallucination metric, the RAG and long-context baselines.

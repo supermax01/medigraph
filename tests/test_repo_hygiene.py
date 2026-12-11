@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 import tomllib
@@ -107,3 +108,75 @@ def test_pytest_tmp_path_stays_in_repo(tmp_path, tmp_path_factory) -> None:
     with open(ROOT / "pyproject.toml", "rb") as f:
         addopts = tomllib.load(f)["tool"]["pytest"]["ini_options"]["addopts"]
     assert "--basetemp=.cache/pytest" in addopts.split()
+
+
+def test_env_file_is_ignored_and_never_tracked() -> None:
+    """.env holds the local Neo4j password (scripts/neo4j_local.sh); only .env.example is committed."""
+    ignored = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert ".env" in ignored
+    example = (ROOT / ".env.example").read_text(encoding="utf-8")
+    assert "MEDIGRAPH_NEO4J_PASSWORD=" in example and "LOCAL-ONLY" in example
+    tracked = _tracked()
+    if tracked is None:
+        pytest.skip("not a git checkout")
+    assert ".env" not in tracked
+
+
+NEO4J_IMAGE_RE = re.compile(r"^\s*image:\s*(neo4j:\S+)\s*$", re.MULTILINE)
+
+
+def test_neo4j_image_digest_same_in_compose_and_ci() -> None:
+    """Review finding "The CI digest and the docker-compose digest are tied only by a comment".
+
+    docker-compose.yml and the CI neo4j service must name the same image, pinned by a sha256 digest,
+    and the README and docs/neo4j.md must name that image's tag, so a bump of one file alone fails.
+    """
+    compose = NEO4J_IMAGE_RE.findall((ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
+    ci = NEO4J_IMAGE_RE.findall((ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
+    assert len(compose) == 1 and len(ci) == 1, (compose, ci)
+    assert compose == ci
+    pinned = re.fullmatch(r"(neo4j:(\d+\.\d+\.\d+)-community)@sha256:[0-9a-f]{64}", compose[0])
+    assert pinned, f"{compose[0]} is not pinned as neo4j:<x.y.z>-community@sha256:<digest>"
+    tag, version = pinned.groups()
+    for doc in ("README.md", "docs/neo4j.md"):
+        text = (ROOT / doc).read_text(encoding="utf-8")
+        assert tag in text, f"{doc} does not name {tag}"
+        assert not set(re.findall(r"neo4j:\d+\.\d+\.\d+-community", text)) - {tag}, doc
+    assert f"Community {version}" in (ROOT / "docs" / "neo4j.md").read_text(encoding="utf-8")
+
+
+ENV_COPY_DOCS = ("README.md", "docs/neo4j.md", "docker-compose.yml")
+
+
+def test_env_copy_step_is_separate_and_safe_to_rerun(tmp_path) -> None:
+    """Review finding "README one-liner `cp -n .env.example .env && docker compose up -d --wait` stops on
+    every run after the first".
+
+    `cp -n` exits 1 once .env exists, so chained with && it stopped `docker compose up`, and on the
+    first run it started the container before the password could be changed. The copy step must be
+    its own line, must not use `cp -n`, and must exit 0 without touching an existing .env.
+    """
+    copy_lines = []
+    for doc in ENV_COPY_DOCS:
+        for line in (ROOT / doc).read_text(encoding="utf-8").splitlines():
+            if "cp -n" in line:
+                raise AssertionError(f"{doc}: {line.strip()!r} uses cp -n, which exits 1 once .env exists")
+            if "cp .env.example .env" in line:
+                assert "&&" not in line and "docker compose" not in line, (doc, line)
+                copy_lines.append(line.lstrip("# ").split("  #")[0].strip())
+    assert len(copy_lines) == len(ENV_COPY_DOCS), copy_lines
+    assert len(set(copy_lines)) == 1, copy_lines
+    bash = shutil.which("bash")
+    if bash is None:
+        pytest.skip("no bash")
+    (tmp_path / ".env.example").write_text("MEDIGRAPH_NEO4J_PASSWORD=placeholder\n")
+
+    def run_copy() -> None:
+        proc = subprocess.run([bash, "-c", copy_lines[0]], cwd=tmp_path, capture_output=True, text=True)
+        assert proc.returncode == 0, proc.stderr
+
+    run_copy()  # first run: copies the example
+    assert (tmp_path / ".env").read_text() == "MEDIGRAPH_NEO4J_PASSWORD=placeholder\n"
+    (tmp_path / ".env").write_text("MEDIGRAPH_NEO4J_PASSWORD=my-own\n")  # the user's edit
+    run_copy()  # later runs: exit 0 and leave the edited .env alone
+    assert (tmp_path / ".env").read_text() == "MEDIGRAPH_NEO4J_PASSWORD=my-own\n"

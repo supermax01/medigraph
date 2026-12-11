@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
+import time
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -12,6 +14,7 @@ from . import __version__
 from .cohort_stats import DEFAULT_AS_OF, build_cohort, cohort_stats_markdown
 from .fhir import DEFAULT_EXCLUDE, build_graph, is_bundle, load_bundles, read_json_file
 from .graph import Graph, GraphError
+from .neo4j_io import PASSWORD_ENV, Neo4jIOError
 from .query import events, explain, patients, series, started_after, timeline
 from .temporal import add_time_edges
 
@@ -184,6 +187,64 @@ def cmd_query(args: argparse.Namespace) -> int:
     return 0
 
 
+def _neo4j_settings(args: argparse.Namespace):
+    """Settings from flags, then the environment, then the --env-file (default .env), then defaults."""
+    from . import neo4j_io
+
+    neo4j_io.import_driver()  # fail first, and clearly, if the extra is missing
+    env = {**neo4j_io.read_env_file(args.env_file), **os.environ}
+    return neo4j_io, neo4j_io.resolve_settings(args.uri, args.user, password_env=args.password_env, env=env)
+
+
+def cmd_neo4j_load(args: argparse.Namespace) -> int:
+    neo4j_io, settings = _neo4j_settings(args)
+    errors = neo4j_io.driver_exceptions()
+    t0 = time.perf_counter()
+    try:
+        with neo4j_io.connect(settings) as driver:  # checks the password; connects on first use
+            g = Graph.read_json(args.graph)
+            summary = neo4j_io.load(driver, g, wipe_first=args.wipe)
+    except errors as exc:
+        raise Neo4jIOError(f"Neo4j at {settings.uri}: {exc}") from exc
+    _print(
+        {
+            "graph": str(args.graph),
+            "uri": settings.uri,
+            **summary,
+            "seconds": round(time.perf_counter() - t0, 2),
+        }
+    )
+    return 0
+
+
+def cmd_neo4j_wait(args: argparse.Namespace) -> int:
+    neo4j_io, settings = _neo4j_settings(args)
+    errors = neo4j_io.driver_exceptions()
+    try:
+        waited = neo4j_io.wait_for_neo4j(settings, timeout=args.timeout)
+    except errors as exc:
+        raise Neo4jIOError(f"Neo4j at {settings.uri}: {exc}") from exc
+    _print({"uri": settings.uri, "ready_after_seconds": round(waited, 1)})
+    return 0
+
+
+def _neo4j_connection_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--uri", help="bolt URI (default: $MEDIGRAPH_NEO4J_URI, else bolt://127.0.0.1:7687)")
+    p.add_argument("--user", help="user name (default: $MEDIGRAPH_NEO4J_USER, else neo4j)")
+    p.add_argument(
+        "--password-env",
+        default=PASSWORD_ENV,
+        metavar="NAME",
+        help=f"environment variable that holds the password (default: {PASSWORD_ENV})",
+    )
+    p.add_argument(
+        "--env-file",
+        type=Path,
+        default=Path(".env"),
+        help="KEY=VALUE file read for variables not set in the environment (default: .env, if present)",
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="medigraph", description=__doc__)
     p.add_argument("--version", action="version", version=f"medigraph {__version__}")
@@ -216,6 +277,29 @@ def build_parser() -> argparse.ArgumentParser:
     fe.add_argument("-o", "--output", type=Path, default=Path("results/structural/feasibility.json"))
     fe.set_defaults(func=cmd_eval_feasibility)
 
+    neo = sub.add_parser("neo4j", help="load a built graph into Neo4j 5 (needs the neo4j extra)")
+    neos = neo.add_subparsers(dest="neo4j_command", required=True)
+    ld = neos.add_parser(
+        "load",
+        help="load GRAPH.json with batched MERGE; loading the same graph again changes nothing",
+        description="Load a medigraph graph into Neo4j. Refuses a database with nodes, labels or "
+        "relationships that medigraph did not load, and one that holds a different medigraph graph unless "
+        "--wipe is given. Property edits on loaded nodes are not detected (see docs/neo4j.md).",
+    )
+    ld.add_argument("graph", type=Path, help="a graph JSON written by medigraph build")
+    _neo4j_connection_args(ld)
+    ld.add_argument(
+        "--wipe",
+        action="store_true",
+        help="first delete the medigraph graph already in the database (refused if it has nodes, labels "
+        "or relationships medigraph did not load; property edits on loaded nodes are deleted with it)",
+    )
+    ld.set_defaults(func=cmd_neo4j_load)
+    wt = neos.add_parser("wait", help="wait until Neo4j answers RETURN 1 (for CI and scripts)")
+    _neo4j_connection_args(wt)
+    wt.add_argument("--timeout", type=float, default=180.0, help="seconds to wait (default: 180)")
+    wt.set_defaults(func=cmd_neo4j_wait)
+
     s = sub.add_parser("stats", help="node and edge counts for a built graph")
     s.add_argument("graph", type=Path)
     s.set_defaults(func=cmd_stats)
@@ -237,7 +321,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return int(args.func(args))
-    except (GraphError, ValueError, FileNotFoundError) as exc:
+    except (GraphError, ValueError, FileNotFoundError, Neo4jIOError, TimeoutError) as exc:
         print(f"medigraph: error: {exc}", file=sys.stderr)
         return 2
 
