@@ -186,12 +186,15 @@ Oracle rows are a graph construction check, not question answering. On suite v1 
 | system | suite (split) | questions | discriminative | macro F1, discriminative (95% CI, cluster bootstrap by patient) | macro F1, all | micro F1 | exact match | empty / errors / unanswered | unreadable items (scored as false positives) |
 |---|---|---|---|---|---|---|---|---|---|
 | longctx (`results/longctx-v1`) | v1 (test) | 58 | 58 | 0.331 (0.203 to 0.465) | 0.331 | 0.240 | 0.172 | 14 / 0 / 0 | 0 |
+| longctx (`results/longctx-v2`) | v2 (test) | 10 | 10 | 0.000 (0.000 to 0.000) | 0.000 | 0.000 | 0.000 | 4 / 0 / 0 | 0 |
 | nl2cypher (`results/nl2cypher-v1`) | v1 (test) | 58 | 58 | 0.170 (0.069 to 0.264) | 0.170 | 0.133 | 0.155 | 47 / 0 / 0 | 0 |
+| nl2cypher (`results/nl2cypher-v2`) | v2 (test) | 10 | 10 | 0.000 (0.000 to 0.000) | 0.000 | 0.000 | 0.000 | 5 / 0 / 0 | 0 |
 | oracle-cypher (`results/oracle-cypher-v1`) | v1 (test) | 58 | 58 | 1.000 (1.000 to 1.000) | 1.000 | 1.000 | 1.000 | 0 / 0 / 0 | 0 |
 | oracle-cypher (`results/oracle-cypher-v2`) | v2 (test) | 10 | 10 | 0.867 (0.625 to 1.000) | 0.867 | 0.909 | 0.800 | 1 / 0 / 0 | 0 |
 | oracle-python (`results/oracle-python-v1`) | v1 (test) | 58 | 58 | 1.000 (1.000 to 1.000) | 1.000 | 1.000 | 1.000 | 0 / 0 / 0 | 0 |
 | oracle-python (`results/oracle-python-v2`) | v2 (test) | 10 | 10 | 0.867 (0.625 to 1.000) | 0.867 | 0.909 | 0.800 | 1 / 0 / 0 | 0 |
 | rag (`results/rag-v1`) | v1 (test) | 58 | 58 | 0.221 (0.153 to 0.301) | 0.221 | 0.228 | 0.086 | 6 / 0 / 0 | 0 |
+| rag (`results/rag-v2`) | v2 (test) | 10 | 10 | 0.000 (0.000 to 0.000) | 0.000 | 0.000 | 0.000 | 0 / 0 / 0 | 0 |
 | reference, not a system: each question's best shortcut | v1 (test) | 58 | 58 | 0.549 | 0.549 | | | | |
 | reference, not a system: each question's best shortcut | v2 (test) | 10 | 10 | 0.693 | 0.693 | | | | |
 
@@ -209,17 +212,26 @@ Paired differences in macro F1 on discriminative questions (cluster bootstrap by
 | oracle-cypher minus oracle-python | v1 (test) | 0.000 | 0.000 to 0.000 | 58 (16) |
 | oracle-cypher minus rag | v1 (test) | 0.779 | 0.699 to 0.847 | 58 (16) |
 | oracle-python minus rag | v1 (test) | 0.779 | 0.699 to 0.847 | 58 (16) |
+| longctx minus nl2cypher | v2 (test) | 0.000 | 0.000 to 0.000 | 10 (7) |
+| longctx minus oracle-cypher | v2 (test) | -0.867 | -1.000 to -0.625 | 10 (7) |
+| longctx minus oracle-python | v2 (test) | -0.867 | -1.000 to -0.625 | 10 (7) |
+| longctx minus rag | v2 (test) | 0.000 | 0.000 to 0.000 | 10 (7) |
+| nl2cypher minus oracle-cypher | v2 (test) | -0.867 | -1.000 to -0.625 | 10 (7) |
+| nl2cypher minus oracle-python | v2 (test) | -0.867 | -1.000 to -0.625 | 10 (7) |
+| nl2cypher minus rag | v2 (test) | 0.000 | 0.000 to 0.000 | 10 (7) |
 | oracle-cypher minus oracle-python | v2 (test) | 0.000 | 0.000 to 0.000 | 10 (7) |
+| oracle-cypher minus rag | v2 (test) | 0.867 | 0.625 to 1.000 | 10 (7) |
+| oracle-python minus rag | v2 (test) | 0.867 | 0.625 to 1.000 | 10 (7) |
 
 Structured (v1) against notes (v2), test split: macro F1 on discriminative questions, with n. "Both" pools the discriminative questions of both suites for systems that ran both (95% CI, cluster bootstrap by patient). On v2 the oracles can only return what the note extractor found.
 
 | system | v1, structured | v2, notes | both (95% CI) |
 |---|---|---|---|
-| longctx | 0.331 (58) | not run | not run on both |
-| nl2cypher | 0.170 (58) | not run | not run on both |
+| longctx | 0.331 (58) | 0.000 (10) | 0.283 (0.168 to 0.402), n 68 |
+| nl2cypher | 0.170 (58) | 0.000 (10) | 0.145 (0.055 to 0.228), n 68 |
 | oracle-cypher | 1.000 (58) | 0.867 (10) | 0.980 (0.941 to 1.000), n 68 |
 | oracle-python | 1.000 (58) | 0.867 (10) | 0.980 (0.941 to 1.000), n 68 |
-| rag | 0.221 (58) | not run | not run on both |
+| rag | 0.221 (58) | 0.000 (10) | 0.189 (0.124 to 0.260), n 68 |
 
 Discriminative test questions over the suites: 58 (v1) + 10 (v2) = 68; the plan's floor for v1 and v2 together is at least 62: met.
 
@@ -228,13 +240,16 @@ NL→Cypher (targets from the proposal: macro F1 ≥ 0.75 on discriminative ques
 | run | macro F1, discriminative | F1 target | hallucination rate | among queries written | hallucination target | no query produced | after one repair: hallucination / no query | syntax / runtime error / empty result | EXPLAIN agreement |
 |---|---|---|---|---|---|---|---|---|---|
 | nl2cypher (`results/nl2cypher-v1`) | 0.170 | not met | 0.000 | 0.000 | met | 0.000 | 0.000 / 0.000 | 0.103 / 0.000 / 0.741 | 1.000 |
+| nl2cypher (`results/nl2cypher-v2`) | 0.000 | not met | 0.000 | 0.000 | met | 0.000 | 0.000 / 0.000 | 0.400 / 0.000 / 0.200 | 1.000 |
 
 Baselines (reported, no target):
 
 | run | unreadable replies | long context: prompts truncated, macro F1 on the untruncated questions (all) |
 |---|---|---|
 | longctx (`results/longctx-v1`) | 6 | 42 of 58, 0.302 |
+| longctx (`results/longctx-v2`) | 0 | 1 of 10, 0.000 |
 | rag (`results/rag-v1`) | 3 | n/a |
+| rag (`results/rag-v2`) | 0 | n/a |
 
 LLM rows with `qwen3:30b-a3b-instruct-2507-q4_K_M` (digest `19e422b02313`): One run of one local model, `qwen3:30b-a3b-instruct-2507-q4_K_M` (4-bit quantised, as its tag says), through Ollama at temperature 0, seed 16; the proposal's targets did not assume a local model.
 
@@ -254,7 +269,7 @@ The reference row answers each question with the shortcut answer (D26) closest t
 | Note extraction | works on medigraph's own injected synthetic notes only (75 templated notes on the 25-patient synthetic cohort): an open dictionary + NegEx-style extractor writes `Mention` nodes with span provenance and a negation flag. Its scores there are largely set by design (see [Evaluation](#evaluation)); it has not been tried on real notes. A MedCAT v2 adapter exists and is tested with a fake object only ([docs/notes.md](docs/notes.md)) |
 | Structural evaluation (gold facts from raw FHIR, completeness, code binding) | works on a 25-patient synthetic Synthea cohort: completeness 1.0 and code binding 1.0 on the first gold run, with no fix made in response to it (see [docs/eval-disagreements.md](docs/eval-disagreements.md)) |
 | Multi-hop question suite, `medigraph eval run` | suite v1 frozen: 58 structured questions on the 25-patient synthetic cohort, all discriminative, only 10 of them with a temporal join (the plan's 80 questions from 8 templates was missed: 6 templates passed the selection rules). Each question's closest shortcut scores a mean F1 of 0.549. The Python and Cypher oracles agree with gold on every question: a graph construction check, not question answering. Suite v2 frozen: 10 questions about medigraph's own injected synthetic note facts, all discriminative, from one template (the plan's 20 from T05 and T10 was missed: both failed the selection rules), none with a temporal join; 68 discriminative questions over both suites (floor 62, met). On the graph built with the notes, the oracles agree with each other and miss only the 2 of 12 gold items written in held-out forms (F1 0.867), by design. `medigraph eval run --suite v2` and `scripts/run_llm_suite.sh --suite v2` run the note questions; the LLM systems have not run them yet |
-| Plain-English → Cypher, RAG and long-context baselines | works on suite v1 (58 questions), one run of one local 4-bit model (`qwen3:30b-a3b-instruct-2507-q4_K_M`) through Ollama. NL→Cypher: macro F1 0.170 on discriminative questions (95% cluster-bootstrap CI 0.069–0.264), **target ≥ 0.75 not met**; first-attempt hallucination rate 0.000 (target ≤ 0.05 met) with no query missing. 43 of 58 first-attempt queries ran and returned nothing: the model used real labels and relationship types but in the wrong direction or on the wrong record, which an identifier-level hallucination check does not catch. Baselines (raw FHIR, not the graph): RAG 0.221, long context 0.331 (42 of 58 prompts had their oldest lines dropped). All three are below the best-shortcut reference of 0.549. Prompts, model and settings were frozen in `PROMPTS.lock` before any test question was sent ([docs/runs.md](docs/runs.md)) |
+| Plain-English → Cypher, RAG and long-context baselines | works on suite v1 (58 questions), one run of one local 4-bit model (`qwen3:30b-a3b-instruct-2507-q4_K_M`) through Ollama. NL→Cypher: macro F1 0.170 on discriminative questions (95% cluster-bootstrap CI 0.069–0.264), **target ≥ 0.75 not met**; first-attempt hallucination rate 0.000 (target ≤ 0.05 met) with no query missing. 43 of 58 first-attempt queries ran and returned nothing: the model used real labels and relationship types but in the wrong direction or on the wrong record, which an identifier-level hallucination check does not catch. Baselines (raw FHIR, not the graph): RAG 0.221, long context 0.331 (42 of 58 prompts had their oldest lines dropped). All three are below the best-shortcut reference of 0.549. Prompts, model and settings were frozen in `PROMPTS.lock` before any test question was sent ([docs/runs.md](docs/runs.md)) On suite v2 (10 note questions) all three LLM systems score 0.000: NL→Cypher reversed the Mention→Note edge and joined to structured records; for RAG and long context v2 is **not a fair test**, because answers are scored as codes and the injected notes carry no codes, so those two can score only by recalling exact SNOMED/RxNorm codes (a design flaw found after the run, [docs/runs.md](docs/runs.md)) |
 
 The full plan is in [docs/PLAN.md](docs/PLAN.md).
 

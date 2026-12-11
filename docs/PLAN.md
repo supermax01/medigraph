@@ -131,7 +131,8 @@ reading the converter and, where this plan was silent, mostly follows the conver
   *(done for suite v1, one run of one local 4-bit model (`qwen3:30b-a3b-instruct-2507-q4_K_M`) with frozen
   prompts: NL→Cypher macro F1 0.170, target ≥ 0.75 not met; hallucination rate 0.000, target met, but most
   queries used real names in the wrong direction and returned nothing. Baselines on raw FHIR: RAG 0.221,
-  long context 0.331; all below the best-shortcut reference 0.549. See [runs.md](runs.md). The baselines
+  long context 0.331; all below the best-shortcut reference 0.549. Suite v2 (10 note questions): all three
+  score 0.000; for the two baselines v2 is not a fair test, because answers are codes and the notes hold none. See [runs.md](runs.md). The baselines
   read the raw FHIR, not the graph.)*
 - **M8, extras:** PrimeKG cross-links, `CONTRAINDICATES`, RDF export, a GNN-ready export (PyG `HeteroData`).
 

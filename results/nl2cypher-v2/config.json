@@ -1,0 +1,51 @@
+{
+ "data_label": "synthetic",
+ "graph_sha256": "922512214d81cc997e54d1215ab75d848ef0f67a68b9386091c5b3be2adf59d7",
+ "lock_files": {
+  "coding_map_v2.json": "d7300efab12a28b98d00403ae4d29302f01ea1920a4c6813f18904322bc47d50",
+  "gold/gold_answers_v2.jsonl": "cd117d0342308e44be821805dcb9d983a83397c4b1479ecd1cbe3b0aef3289c0",
+  "questions_v2.jsonl": "559f644b6779eca8ec12603601a19892e9100433eb6c47c63288f53d29917bbb",
+  "selection_v2.json": "abeb273f81ff847f3503a83ecad9a5ba54665752e60120734bd564024c392a42"
+ },
+ "locks": {
+  "PROMPTS.lock": "e39d5932847dcaac553631d03457c8c4882e11f20529b26f022fad30052dc6e7",
+  "SUITE_v2.lock": "ffbcbb617dac77ebe959dbe1a1192be727faa06d12918fcf7351baebe869143e"
+ },
+ "max_minutes": 30.0,
+ "medigraph_version": "0.1.0.dev0",
+ "note": "one local LLM writes Cypher from the question, checked against the schema, run read-only on Neo4j",
+ "options": {},
+ "python": "3.13.18",
+ "questions": 10,
+ "run_id": "nl2cypher-v2",
+ "sessions": [
+  {
+   "answered": 10,
+   "seconds": 56.328
+  }
+ ],
+ "split": "test",
+ "stopped_by_budget": false,
+ "suite": "v2",
+ "system": "nl2cypher",
+ "system_config": {
+  "backend": "ollama",
+  "digest": "19e422b0231392335cfc49cfd172de7034bb1aeabb08aa307cce745c60b272fe",
+  "model": "qwen3:30b-a3b-instruct-2507-q4_K_M",
+  "num_ctx": 16384,
+  "num_predict": 512,
+  "ollama_version": "0.40.17",
+  "options": {
+   "num_ctx": 16384,
+   "num_predict": 512,
+   "query_timeout_s": 10,
+   "repair_rounds": 1
+  },
+  "prompts_lock_sha256": "e39d5932847dcaac553631d03457c8c4882e11f20529b26f022fad30052dc6e7",
+  "schema_block_sha256": "8d678843b55146808a9bea7af723f0e1caf961a7eb8416820b90ce37069d8b68",
+  "seed": 16,
+  "system_prompt_chars": 10089,
+  "temperature": 0.0
+ },
+ "system_kind": "system"
+}

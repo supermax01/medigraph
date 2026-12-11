@@ -173,3 +173,24 @@ always used real names but wired them wrongly: for example `(enc)-[:PRESCRIBED]-
 observations in it. Those queries pass the checker and return nothing. So a 0.000 hallucination rate here
 does not mean the queries were right; the F1 is the measure that matters. No prompt was changed after
 these runs; any later prompt change would be a new, labelled run.
+
+## Test-split runs (suite v2, 10 note questions)
+
+Run once each with the same frozen configuration, on the notes graph (sha `922512214d81…`) for NL→Cypher
+and with the injected notes in the baselines' records. Full tables: `results/<system>-v2/TABLE1.md`.
+
+| system | macro F1, discriminative (n = 10, 7 patients) | note |
+|---|---|---|
+| oracle-python / oracle-cypher (graph construction check) | 0.867 | both misses are held-out surface forms |
+| NL→Cypher | 0.000; target ≥ 0.75 **not met** | hallucination 0.000 (met). Queries reversed `MENTIONED_IN` (the graph has Mention → Note) and joined the mentioned concepts to structured records, which by design never hold these facts |
+| RAG | 0.000 | not a fair measure, see below |
+| long context | 0.000 | not a fair measure, see below |
+
+**Design flaw in v2 for the baselines (found after the run).** Answers are scored as codes
+(`system|code`), and the injected notes carry no codes by design (the injector writes plain text such as
+"No exhaustion."). RAG and long context see only that text, so they can score above 0 only if the model
+recalls the exact SNOMED CT or RxNorm code for each finding. NL→Cypher can reach the codes through the
+extractor's `REFERS_TO` edges; the baselines have no such path. The v2 baseline numbers therefore say
+nothing about how well those systems read notes, and v2 is not a fair three-way comparison. A fair
+version would score the baselines on concept names, or give them the lexicon; neither was done, because
+the scoring rule was frozen before the run and changing it after seeing results would be a deviation.
