@@ -13,6 +13,13 @@ FIX = Path(__file__).parent / "fixtures"
 PAT = "Patient/00000000-0000-4000-8000-000000000001"
 
 
+def pytest_configure(config: pytest.Config) -> None:
+    # --basetemp=.cache/pytest (pyproject) needs its parent to exist; a fresh checkout has no .cache.
+    basetemp = config.option.basetemp
+    if basetemp:
+        Path(basetemp).resolve().parent.mkdir(parents=True, exist_ok=True)
+
+
 def nid(rtype: str, n: int) -> str:
     return f"{rtype}/00000000-0000-4000-8000-{n:012d}"
 
