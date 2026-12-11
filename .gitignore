@@ -12,3 +12,8 @@ build/
 tools/synthea/*.jar
 synthea-output/
 out/
+
+# Repo-local tools, caches and generated output (never committed)
+.cache/
+tools/
+output/
