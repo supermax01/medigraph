@@ -185,3 +185,23 @@ def neo4j_driver():
         driver.close()
         if lock is not None:
             lock.close()
+
+
+def committed_file(path: Path) -> bool:
+    """Whether ``path`` is tracked by git (a committed result), not just present on disk.
+
+    A run still going under results/ (scripts/run_llm_suite.sh) must not count as committed. Outside a
+    git checkout, a file that exists counts.
+    """
+    import shutil
+    import subprocess
+
+    if not path.is_file():
+        return False
+    git = shutil.which("git")
+    if git is None or not (ROOT / ".git").exists():
+        return True
+    proc = subprocess.run(
+        [git, "ls-files", "--error-unmatch", str(path.relative_to(ROOT))], cwd=ROOT, capture_output=True
+    )
+    return proc.returncode == 0

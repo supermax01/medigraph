@@ -6,8 +6,12 @@ with exactly two keys, ``text`` and ``patient``; everything else a system needs 
 model) it gets once, from the :class:`RunContext`, when it is created.
 
 Entries are import paths, so this module imports no system code: ``create`` imports the one asked
-for. M7 registers ``nl2cypher``, ``rag`` and ``longctx`` here with :func:`register` (or by adding them
-to ``REGISTRY``). Synthetic data only.
+for. M7 registered ``nl2cypher`` (kind ``system``), and ``rag`` and ``longctx`` (kind ``baseline``).
+
+A system may also offer ``describe()`` (recorded in ``config.json`` as ``system_config`` and compared
+on ``--resume``), ``row_fields()`` (merged into every prediction row: model digest, graph sha256, lock
+hashes) and ``order_by_patient`` (questions are then answered grouped by patient, so a prompt prefix
+can be reused). Synthetic data only.
 """
 
 from __future__ import annotations
@@ -22,16 +26,40 @@ ORACLE_NOTE = "graph construction check, not question answering"
 
 
 @dataclass(frozen=True)
+class SystemAnswer:
+    """What a system returns for one question: answer items, plus anything worth recording."""
+
+    items: list[Any]
+    info: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
 class Entry:
     target: str  # "package.module:Class.factory", called with the RunContext
-    kind: str  # oracle | system
+    kind: str  # oracle | system | baseline
     note: str = ""
 
 
 REGISTRY: dict[str, Entry] = {
     "oracle-python": Entry("medigraph.eval.oracle:PythonOracle.from_context", "oracle", ORACLE_NOTE),
     "oracle-cypher": Entry("medigraph.eval.oracle:CypherOracle.from_context", "oracle", ORACLE_NOTE),
+    "nl2cypher": Entry(
+        "medigraph.nl2cypher:NL2Cypher.from_context",
+        "system",
+        "one local LLM writes Cypher from the question, checked against the schema, run read-only on Neo4j",
+    ),
+    "rag": Entry(
+        "medigraph.baselines.rag:RAG.from_context",
+        "baseline",
+        "baseline: BM25 over 20-line chunks of the raw-FHIR render, top 8 chunks, one local LLM",
+    ),
+    "longctx": Entry(
+        "medigraph.baselines.longctx:LongContext.from_context",
+        "baseline",
+        "baseline: the whole raw-FHIR render in context (oldest lines dropped to fit), one local LLM",
+    ),
 }
+LLM_SYSTEMS = ("nl2cypher", "rag", "longctx")
 
 
 def register(name: str, target: str, *, kind: str = "system", note: str = "") -> None:
@@ -70,6 +98,7 @@ class RunContext:
     neo4j_user: str | None = None
     neo4j_password_env: str = "MEDIGRAPH_NEO4J_PASSWORD"
     options: dict[str, Any] = field(default_factory=dict)
+    run_dir: Path | None = None  # the results folder of the run (set by the runner; LLM caches go there)
     _graph: Any = None
 
     def graph(self) -> Any:

@@ -108,6 +108,12 @@ reading the converter and, where this plan was silent, mostly follows the conver
   coding and any value type); both are fixed, with trap cases for each (see
   [eval-disagreements.md](eval-disagreements.md)). M6b, the 20 note questions, waits for M5.)*
 - **M7, NL → Cypher:** LLM translator, schema checker, hallucination metric, the RAG and long-context baselines.
+  *(code done, test-split runs pending: `medigraph ask`, `medigraph eval run --system nl2cypher|rag|longctx`,
+  the static schema checker, the metrics, CI replay of committed runs, and frozen prompts (`PROMPTS.lock`)
+  with one local model, `qwen3:30b-a3b-instruct-2507-q4_K_M`, through a repo-local Ollama. Only dev
+  questions have been sent to the model so far (smoke runs for timing and the characters-per-token
+  ratio, [runs.md](runs.md)); there are no test-split numbers yet. The baselines read the raw FHIR, not
+  the graph.)*
 - **M8, extras:** PrimeKG cross-links, `CONTRAINDICATES`, RDF export, a GNN-ready export (PyG `HeteroData`).
 
 ## Not in v0.1

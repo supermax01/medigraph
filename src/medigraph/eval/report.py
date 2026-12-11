@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from . import stats
-from .runner import fmt, fmt_ci
+from .runner import fmt, fmt_ci, hallucination_verdict, model_note, partial_label
 
 START, END = "<!-- results:start -->", "<!-- results:end -->"
 
@@ -35,7 +35,9 @@ def _load(run: Path) -> dict[str, Any]:
 
 
 def _name(run: Path, m: dict[str, Any]) -> str:
-    return f"{m['system']} (`{run.as_posix()}`)"
+    """The run's name in a table, with a partial-run label when some question was never answered."""
+    label = partial_label(m)
+    return f"{m['system']} (`{run.as_posix()}`" + (f"; **{label}**" if label else "") + ")"
 
 
 def table(runs: list[Path]) -> str:
@@ -93,6 +95,69 @@ def table(runs: list[Path]) -> str:
     return "\n".join(lines)
 
 
+def llm_tables(runs: list[Path]) -> list[str]:
+    """NL→Cypher targets and checks, and baseline truncation, for the LLM runs among ``runs`` (if any)."""
+    ms = [(r, _load(r)) for r in runs]
+    nl = [(r, m) for r, m in ms if (m.get("llm") or {}).get("nl2cypher")]
+    bl = [(r, m) for r, m in ms if (m.get("llm") or {}).get("baseline")]
+    out: list[str] = []
+    if nl:
+        out += [
+            "",
+            "NL→Cypher (targets from the proposal: macro F1 ≥ 0.75 on discriminative questions, Cypher "
+            "hallucination rate ≤ 0.05; rates over all questions of the split, first attempt unless "
+            "marked). Questions without a query cannot hallucinate, so the hallucination target is judged "
+            "on the rate among the queries written, and not at all on a partial run unless it is already "
+            "missed:",
+            "",
+            "| run | macro F1, discriminative | F1 target | hallucination rate | among queries written "
+            "| hallucination target | no query produced | after one repair: hallucination / no query "
+            "| syntax / runtime error / empty result | EXPLAIN agreement |",
+            "|---|---|---|---|---|---|---|---|---|---|",
+        ]
+        for run, m in nl:
+            nc, h = m["llm"]["nl2cypher"], m["headline_macro_f1_discriminative"]
+            fa, ar, hz = nc["first_attempt"], nc["after_repair"], nc["hallucination"]
+            met = "n/a" if m.get("met") is None else ("met" if m["met"] else "not met")
+            hmet = hallucination_verdict(nc, short=True)
+            out.append(
+                f"| {_name(run, m)} | {fmt(h['value']) if h else 'n/a'} | {met} | {fmt(hz['rate'])} "
+                f"| {fmt(hz.get('rate_among_queries'))} | {hmet} "
+                f"| {fmt(nc['no_query_rate'])} "
+                f"| {fmt(ar['hallucination_rate'])} / {fmt(ar['no_query_rate'])} "
+                f"| {fmt(fa['syntax_error_rate'])} / {fmt(fa['runtime_error_rate'])} / "
+                f"{fmt(fa['empty_result_rate'])} | {fmt(nc['explain_agreement']['rate'])} |"
+            )
+    if bl:
+        out += [
+            "",
+            "Baselines (reported, no target):",
+            "",
+            "| run | unreadable replies | long context: prompts truncated, macro F1 on the untruncated "
+            "questions (all) |",
+            "|---|---|---|",
+        ]
+        for run, m in bl:
+            b = m["llm"]["baseline"]
+            trunc = (
+                f"{b['truncated_prompts']} of {b['n']}, {fmt(b['untruncated']['macro_f1_all'])}"
+                if "truncated_prompts" in b
+                else "n/a"
+            )
+            out.append(f"| {_name(run, m)} | {b['unreadable_replies']} | {trunc} |")
+    if nl or bl:
+        cfgs: dict[tuple[str, str], dict[str, Any]] = {}
+        for _, m in nl + bl:
+            c = (m.get("llm") or {}).get("system_config") or {}
+            cfgs[(str(c.get("model")), str(c.get("digest")))] = c
+        out.append("")
+        out += [
+            f"LLM rows with `{model}` (digest `{digest[:12]}`): {model_note(c)}"
+            for (model, digest), c in sorted(cfgs.items())
+        ]
+    return out
+
+
 def block(runs: list[Path]) -> str:
     """The README results block, markers included."""
     kinds = {_load(r)["system_kind"] for r in runs}
@@ -109,6 +174,7 @@ def block(runs: list[Path]) -> str:
             "separate code (same author, same spec, same session)."
         )
     lines += ["", table(runs) if runs else "No question-suite results yet."]
+    lines += llm_tables(runs)
     refs = [_load(r).get("shortcut_reference") for r in runs]
     if any(refs):
         lines += [

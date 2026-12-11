@@ -10,14 +10,18 @@ from pathlib import Path
 import pytest
 
 from medigraph.eval import report, runner
-from tests.conftest import ROOT
+from tests.conftest import ROOT, committed_file
 
 EVAL = ROOT / "data" / "eval"
 
 
 # The committed question-suite runs, named explicitly: a run someone makes locally under results/ (the
-# README's examples write to out/) must not change what these tests compare. M7 adds its runs here.
-COMMITTED_RUNS = ("oracle-cypher-v1", "oracle-python-v1")
+# README's examples write to out/) must not change what these tests compare. The M7 test-split runs
+# join once they are committed (scripts/run_llm_suite.sh writes exactly these folders); sorted by name,
+# the order `medigraph eval report --readme README.md` uses.
+LLM_RUNS = ("longctx-v1", "nl2cypher-v1", "rag-v1")
+_LLM_COMMITTED = [n for n in LLM_RUNS if committed_file(ROOT / "results" / n / "metrics.json")]
+COMMITTED_RUNS = tuple(sorted(["oracle-cypher-v1", "oracle-python-v1", *_LLM_COMMITTED]))
 
 
 @pytest.fixture

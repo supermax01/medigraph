@@ -14,6 +14,7 @@ from . import __version__
 from .cohort_stats import DEFAULT_AS_OF, build_cohort, cohort_stats_markdown
 from .fhir import DEFAULT_EXCLUDE, build_graph, is_bundle, load_bundles, read_json_file
 from .graph import Graph, GraphError
+from .llm import LLMError
 from .neo4j_io import PASSWORD_ENV, Neo4jIOError
 from .query import events, explain, patients, series, started_after, timeline
 from .temporal import add_time_edges
@@ -211,6 +212,7 @@ def cmd_gold(args: argparse.Namespace) -> int:
 def _run_context(args: argparse.Namespace):
     from .eval.systems import RunContext
 
+    options = {k: v for k, v in (("llm", args.llm), ("backend", args.backend)) if v}
     return RunContext(
         graph_path=args.graph,
         cohort=list(args.cohort),
@@ -218,6 +220,7 @@ def _run_context(args: argparse.Namespace):
         neo4j_uri=args.uri,
         neo4j_user=args.user,
         neo4j_password_env=args.password_env,
+        options=options,
     )
 
 
@@ -297,6 +300,67 @@ def cmd_eval_explain(args: argparse.Namespace) -> int:
                     }
                 )
     _print({"data_label": "synthetic", "question": questions[args.qid], **gold, "predictions": predictions})
+    return 0
+
+
+def cmd_ask(args: argparse.Namespace) -> int:
+    """Translate one question to Cypher, check it, run it read-only, print everything."""
+    from . import llm, neo4j_io, prompting
+    from .nl2cypher import Neo4jExecutor, NL2Cypher
+
+    g = Graph.read_json(args.graph)
+    pid = _patient(g, args.patient)
+    model = llm.from_env(args.llm, default=prompting.run_config()["llm"], backend_flag=args.backend)
+    driver = None
+    executor = None
+    neo4j_error = None
+    if not args.no_run:
+        try:
+            io, settings = _neo4j_settings(args)
+            driver = io.connect(settings)
+            rows = io.run_read(driver, "MATCH (m:MedigraphMeta) RETURN m.graph_sha256 AS sha", quiet=True)
+            loaded = rows[0]["sha"] if len(rows) == 1 else None
+            if loaded != g.content_sha256():
+                raise Neo4jIOError(f"Neo4j holds graph {loaded}, not {args.graph}; load it first")
+            executor = Neo4jExecutor(driver)
+        except Exception as exc:  # show the query and its check even without a database
+            neo4j_error = f"{type(exc).__name__}: {exc}"
+            if driver is not None:
+                driver.close()
+                driver = None
+    try:
+        system = NL2Cypher(neo4j_io.schema_from_graph(g), executor, model, graph_sha256=g.content_sha256())
+        out = system.ask(pid, args.question)
+    finally:
+        if driver is not None:
+            driver.close()
+    last = out["repair"] or out["first"]
+    _print(
+        {
+            "data_label": "synthetic",
+            "patient": pid,
+            "question": args.question,
+            "cypher": last["cypher"],
+            "check": last["check"],
+            "answers": out["answers"] if executor is not None else None,
+            "final": out["final"],
+            "first_attempt": out["first"],
+            "repair": out["repair"],
+            "neo4j": neo4j_error or ("not run (--no-run)" if args.no_run else "ok"),
+        }
+    )
+    return 0
+
+
+def cmd_prompts(args: argparse.Namespace) -> int:
+    from . import prompting
+
+    if args.prompts_command == "lock":
+        path = prompting.write_lock()
+        _print({"wrote": str(path), "files": prompting.file_hashes()})
+    else:
+        lock = prompting.verify_lock()
+        _print({"ok": True, "lock_sha256": prompting.lock_sha256(), "files": lock["files"]})
     return 0
 
 
@@ -402,6 +466,20 @@ def _neo4j_connection_args(p: argparse.ArgumentParser) -> None:
     )
 
 
+def _llm_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument(
+        "--llm",
+        metavar="SPEC",
+        help="ollama:<tag> | anthropic:<model id> | replay:<results dir> | fake (default: $MEDIGRAPH_LLM, "
+        "else the frozen model in src/medigraph/prompts/run_config.json)",
+    )
+    p.add_argument(
+        "--backend",
+        choices=["ollama", "anthropic", "replay", "fake"],
+        help="must match --llm; the paid anthropic backend runs only when this says anthropic",
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="medigraph", description=__doc__)
     p.add_argument("--version", action="version", version=f"medigraph {__version__}")
@@ -439,7 +517,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="answer a frozen question suite with one system (passes it only the text and the patient)",
     )
     run.add_argument(
-        "--system", required=True, help="oracle-python or oracle-cypher (M7 adds nl2cypher, rag, longctx)"
+        "--system", required=True, help="oracle-python, oracle-cypher, nl2cypher, rag or longctx"
     )
     run.add_argument("--suite", default="v1")
     run.add_argument("--split", choices=["test", "dev"], default="test")
@@ -451,6 +529,7 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--resume", action="store_true", help="continue an interrupted run in --out")
     run.add_argument("--max-minutes", type=float, help="stop starting new questions after this many minutes")
     run.add_argument("--out", type=Path, required=True, help="results folder, e.g. results/oracle-python-v1")
+    _llm_args(run)
     _neo4j_connection_args(run)
     run.set_defaults(func=cmd_eval_run)
     sc = evs.add_parser("score", help="recompute metrics.json and TABLE1.md of results folders")
@@ -511,6 +590,24 @@ def build_parser() -> argparse.ArgumentParser:
     wt.add_argument("--timeout", type=float, default=180.0, help="seconds to wait (default: 180)")
     wt.set_defaults(func=cmd_neo4j_wait)
 
+    ak = sub.add_parser(
+        "ask",
+        help="answer one plain-English question with NL->Cypher: shows the Cypher, its check and the answers",
+    )
+    ak.add_argument("graph", type=Path, help="the graph JSON loaded into Neo4j (gives the schema)")
+    ak.add_argument("question")
+    ak.add_argument("--patient", help="patient id (needed when the graph has more than one patient)")
+    ak.add_argument("--no-run", action="store_true", help="only write and check the query; no Neo4j")
+    _llm_args(ak)
+    _neo4j_connection_args(ak)
+    ak.set_defaults(func=cmd_ask)
+
+    pr = sub.add_parser("prompts", help="freeze or check PROMPTS.lock (the M7 prompt files)")
+    prs = pr.add_subparsers(dest="prompts_command", required=True)
+    prs.add_parser("lock", help="write PROMPTS.lock from the current prompt files")
+    prs.add_parser("check", help="check the prompt files against PROMPTS.lock")
+    pr.set_defaults(func=cmd_prompts)
+
     s = sub.add_parser("stats", help="node and edge counts for a built graph")
     s.add_argument("graph", type=Path)
     s.set_defaults(func=cmd_stats)
@@ -532,7 +629,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return int(args.func(args))
-    except (GraphError, ValueError, FileNotFoundError, Neo4jIOError, TimeoutError, KeyError) as exc:
+    except (GraphError, ValueError, FileNotFoundError, Neo4jIOError, TimeoutError, KeyError, LLMError) as exc:
         print(f"medigraph: error: {exc}", file=sys.stderr)
         return 2
 

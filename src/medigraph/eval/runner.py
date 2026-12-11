@@ -7,14 +7,24 @@ written **before** the first question, and answers are appended to ``predictions
 at a time, so a run can stop and continue with ``--resume``. A resume is refused when the system, suite,
 split, suite files, graph or options differ from the recorded run, or when a prediction row names
 another system, so one results folder never mixes two runs. ``--max-minutes`` stops starting new
-questions once the budget is spent, and questions left unanswered score 0 and are counted.
+questions once the budget is spent, and questions left unanswered score 0 and are counted; such a run
+is labelled partial in ``metrics.json``, ``TABLE1.md``, its ``README.md`` and the README results block.
+
+A system error on one question (an exception from ``answer``) is recorded in its row and scores 0. A
+model error (:class:`medigraph.llm.LLMError`: the server is unreachable, failed, or a replay has no
+cached reply) is not the system's answer: the session stops at once with no row for that question
+(:class:`ModelUnavailable`), and ``--resume`` asks it and every later question again. Rows that an
+older version wrote for model errors are asked again on ``--resume`` too.
 
 Scoring is set-F1 per question. A secondary coding of a gold item's evidence resource counts as that
 gold item (``medigraph.eval.normalize.answer_context``); an item that cannot be read is dropped and
 counted as a false positive, so a malformed or invented item always costs precision.
 
-A results folder holds ``config.json``, ``predictions.jsonl``, ``metrics.json`` and ``TABLE1.md``
-(M7 adds ``llm_cache.jsonl``). Every JSON file, and every row of ``predictions.jsonl``, carries
+A results folder holds ``config.json``, ``predictions.jsonl``, ``metrics.json`` and ``TABLE1.md``, and
+for the LLM systems ``llm_cache.jsonl`` (``medigraph.llm``). LLM rows also carry the model digest, the
+graph sha256 and the sha256 of ``PROMPTS.lock`` and of the suite lock; scoring an LLM run refuses
+when ``PROMPTS.lock`` changed since the run, and adds the NL→Cypher and baseline metrics of
+``medigraph.eval.llm_metrics``. Every JSON file, and every row of ``predictions.jsonl``, carries
 ``data_label: "synthetic"``.
 """
 
@@ -23,6 +33,7 @@ from __future__ import annotations
 import hashlib
 import json
 import platform
+import re
 import time
 from collections import Counter, defaultdict
 from collections.abc import Callable
@@ -31,12 +42,14 @@ from types import MappingProxyType
 from typing import Any
 
 from .. import __version__
-from . import stats
+from ..llm import LLMError
+from . import llm_metrics, stats
 from .normalize import Normalized, answer_context, normalize
-from .systems import ORACLE_NOTE, RunContext, create, entry
+from .systems import LLM_SYSTEMS, ORACLE_NOTE, RunContext, create, entry
 
 DATA_LABEL = "synthetic"
 TARGET_F1 = 0.75  # PLAN.md / Table 1 target for multi-hop F1 (NL->Cypher, discriminative subset)
+TARGETED_SYSTEMS = ("nl2cypher",)  # the baselines are reported, with no target
 SPLITS = ("test", "dev")
 
 
@@ -48,8 +61,17 @@ class LockError(RunError):
     pass
 
 
+class ModelUnavailable(RunError):
+    """The model failed mid-run; the session stopped with no row for the question it was on."""
+
+
+def model_failure(row: dict[str, Any]) -> bool:
+    """A row recording a model error (LLMError) rather than an answer: ``--resume`` asks it again."""
+    return str(row.get("error") or "").startswith(f"{LLMError.__name__}:")
+
+
 # What must equal the recorded run before ``--resume`` may add answers to it.
-RESUME_KEYS = ("system", "suite", "split", "lock_files", "graph_sha256", "options")
+RESUME_KEYS = ("system", "suite", "split", "lock_files", "graph_sha256", "options", "system_config")
 
 
 # ---- suite files ---------------------------------------------------------------------------------
@@ -172,8 +194,9 @@ def run(
         raise RunError(
             f"{pred_path} holds answers from {', '.join(others)}, not {system}; choose another --out"
         )
-    done = {r["qid"] for r in previous_rows}
+    done = {r["qid"] for r in previous_rows if not model_failure(r)}  # model errors are asked again
 
+    ctx.run_dir = out
     sys_obj = factory(system, ctx)
     try:
         graph_sha = sys_obj.graph_sha256() if hasattr(sys_obj, "graph_sha256") else None
@@ -196,8 +219,21 @@ def run(
             "sessions": list(previous.get("sessions", [])),
             "options": {k: v for k, v in sorted(ctx.options.items())},
         }
+        row_extra: dict[str, Any] = {}
+        if hasattr(sys_obj, "describe"):
+            config["system_config"] = sys_obj.describe()
+        if hasattr(sys_obj, "row_fields"):
+            lock_name = suite_files(suite)["lock"]
+            suite_lock = hashlib.sha256((eval_dir / lock_name).read_bytes()).hexdigest()
+            row_extra = dict(sys_obj.row_fields())
+            row_extra["locks"] = {**row_extra.get("locks", {}), lock_name: suite_lock}
+            config["locks"] = row_extra["locks"]
+        if getattr(sys_obj, "order_by_patient", False):
+            questions = sorted(questions, key=lambda q: q["patient"])  # stable: file order within a patient
+        if hasattr(sys_obj, "plan"):  # what each prompt will be, known before any model call
+            config["plan"] = {q["qid"]: _plan(sys_obj, q) for q in sorted(questions, key=lambda q: q["qid"])}
         if previous:
-            changed = [k for k in RESUME_KEYS if previous.get(k) != config[k]]
+            changed = [k for k in RESUME_KEYS if previous.get(k) != config.get(k)]
             if changed:
                 raise RunError(
                     f"{out} holds a different run (it differs in {', '.join(changed)}: recorded "
@@ -214,6 +250,7 @@ def run(
     stopped = False
     answered = 0
     seconds = 0.0
+    failure: tuple[str, LLMError] | None = None
     try:
         with pred_path.open("a", encoding="utf-8") as f:
             for q in questions:
@@ -223,11 +260,19 @@ def run(
                     stopped = True
                     break
                 t0 = clock()
-                row: dict[str, Any] = {"qid": q["qid"], "system": system, "data_label": DATA_LABEL}
+                row: dict[str, Any] = {
+                    "qid": q["qid"],
+                    "system": system,
+                    "data_label": DATA_LABEL,
+                    **row_extra,
+                }
                 try:
                     ans = sys_obj.answer(question_view(q))
                     row.update(answer=list(ans.items), info=dict(ans.info), error=None)
-                except Exception as exc:  # any failure scores 0 and is recorded
+                except LLMError as exc:  # the model failed, not the system: stop, write no row
+                    failure = (q["qid"], exc)
+                    break
+                except Exception as exc:  # any other failure scores 0 and is recorded
                     row.update(answer=[], info={}, error=f"{type(exc).__name__}: {exc}"[:500])
                 row["seconds"] = round(clock() - t0, 4)
                 seconds += row["seconds"]
@@ -239,21 +284,48 @@ def run(
             sys_obj.close()
 
     config["stopped_by_budget"] = stopped
-    config["sessions"] = [*config["sessions"], {"answered": answered, "seconds": round(seconds, 3)}]
+    session: dict[str, Any] = {"answered": answered, "seconds": round(seconds, 3)}
+    if failure is not None:
+        session["stopped_by_model_error"] = f"{failure[0]}: {type(failure[1]).__name__}: {failure[1]}"[:500]
+    config["sessions"] = [*config["sessions"], session]
     write_json(config_path, config)
-    readme = out / "README.md"
-    if not readme.exists():
-        readme.write_text(results_readme(config), encoding="utf-8")
-    return score(out, eval_dir=eval_dir)
+    metrics = score(out, eval_dir=eval_dir)
+    (out / "README.md").write_text(results_readme(config, metrics), encoding="utf-8")
+    if failure is not None:
+        qid, exc = failure
+        raise ModelUnavailable(
+            f"the model failed on {qid} ({type(exc).__name__}: {exc}); the session stopped after "
+            f"{answered} answered question(s), with no row for {qid}. Fix the model server, then run "
+            "the same command with --resume to ask it and the rest."
+        ) from exc
+    return metrics
 
 
-def results_readme(config: dict[str, Any]) -> str:
+def _plan(sys_obj: Any, q: dict[str, Any]) -> dict[str, Any]:
+    try:
+        return dict(sys_obj.plan(question_view(q)))
+    except Exception as exc:  # the question will fail the same way when it is answered
+        return {"error": f"{type(exc).__name__}: {exc}"[:200]}
+
+
+def partial_label(m: dict[str, Any]) -> str | None:
+    """``partial run: k of n questions answered (why)`` for a run with unanswered questions, else None."""
+    p = m.get("partial_run")
+    if not p:
+        return None
+    return f"partial run: {p['answered']} of {p['questions']} questions answered ({p['reason']})"
+
+
+def results_readme(config: dict[str, Any], metrics: dict[str, Any] | None = None) -> str:
     oracle = config.get("system_kind") == "oracle"
     lines = [
         f"# {config['run_id']}: {config['system']} on suite {config['suite']} ({config['split']} split)",
         "",
         "All data is synthetic (Synthea); nothing here is clinically validated.",
     ]
+    label = partial_label(metrics or {})
+    if label:
+        lines += ["", f"**{label[0].upper()}{label[1:]}.** The unanswered questions score 0 and are counted."]
     if oracle:
         lines += [
             "",
@@ -262,14 +334,30 @@ def results_readme(config: dict[str, Any]) -> str:
             "with gold (computed from the raw FHIR by separate code by the same author) shows that two "
             "implementations agree, not that either is right.",
         ]
+    llm = config.get("system") in LLM_SYSTEMS
+    if llm:
+        cfg = config.get("system_config") or {}
+        lines += ["", f"Model: `{cfg.get('model')}` (digest `{cfg.get('digest')}`). " + model_note(cfg)]
     lines += [
         "",
         "- `config.json`: the system, the suite lock hashes it ran against, and the graph's sha256.",
-        "- `predictions.jsonl`: one row per question: the raw answer items, any error, seconds.",
+        "- `predictions.jsonl`: one row per question: the raw answer items, any error, seconds"
+        + (
+            "; for LLM systems also what each attempt did, the model digest and the lock hashes."
+            if llm
+            else "."
+        ),
         "- `metrics.json` and `TABLE1.md`: scores; `medigraph eval score results/" + config["run_id"] + "`"
         " recomputes them.",
-        "",
     ]
+    if llm:
+        lines.append(
+            "- `llm_cache.jsonl`: every model reply, keyed by sha256 of the backend, model, digest, options "
+            "and prompt (long prompts are stored as hashes only). `MEDIGRAPH_LLM=replay:results/"
+            + config["run_id"]
+            + "` re-runs the system from it without the model."
+        )
+    lines.append("")
     return "\n".join(lines)
 
 
@@ -341,6 +429,25 @@ def shortcut_reference(rows: list[dict[str, Any]]) -> dict[str, Any] | None:
     }
 
 
+def _partial_run(rows: list[dict[str, Any]], status: Counter[str], config: dict[str, Any]) -> dict[str, Any]:
+    sessions = config.get("sessions") or []
+    last = sessions[-1] if sessions else {}
+    if config.get("stopped_by_budget"):
+        mm = config.get("max_minutes")
+        reason = f"stopped by the --max-minutes {mm:g} budget" if mm is not None else "stopped by its budget"
+    elif last.get("stopped_by_model_error"):
+        reason = "stopped by a model error; --resume asks the rest"
+    else:
+        reason = "the run did not finish"
+    return {
+        "answered": len(rows) - status.get("unanswered", 0),
+        "questions": len(rows),
+        "unanswered": status.get("unanswered", 0),
+        "stopped_by_budget": bool(config.get("stopped_by_budget")),
+        "reason": reason,
+    }
+
+
 def metrics_from_rows(rows: list[dict[str, Any]], config: dict[str, Any]) -> dict[str, Any]:
     disc = [r for r in rows if r["discriminative"]]
     by_template: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -349,8 +456,10 @@ def metrics_from_rows(rows: list[dict[str, Any]], config: dict[str, Any]) -> dic
     scores = [stats.Score(r["tp"], r["fp"], r["fn"]) for r in rows]
     status = Counter(r["status"] for r in rows)
     oracle = config.get("system_kind") == "oracle"
+    targeted = not oracle and config.get("system") in TARGETED_SYSTEMS
     headline = stats.summary(disc) if disc else None
     exact = stats.macro([1.0 if r["exact"] else 0.0 for r in rows])
+    partial = {"partial_run": _partial_run(rows, status, config)} if status.get("unanswered") else {}
     return {
         "kind": "question-suite",
         "data_label": DATA_LABEL,
@@ -390,14 +499,15 @@ def metrics_from_rows(rows: list[dict[str, Any]], config: dict[str, Any]) -> dic
             for t, rs in sorted(by_template.items())
         },
         "shortcut_reference": shortcut_reference(rows),
-        "target": None if oracle else {"macro_f1_discriminative": TARGET_F1},
-        "met": None if oracle or headline is None else headline["value"] >= TARGET_F1,
+        "target": {"macro_f1_discriminative": TARGET_F1} if targeted else None,
+        "met": None if not targeted or headline is None else headline["value"] >= TARGET_F1,
         "normalization": {
             "dropped_items": sum(r["dropped_items"] for r in rows),
             "dropped_items_scored_as": "false positives",
             "mapped_secondary": sum(r["mapped_secondary"] for r in rows),
         },
         "bootstrap": {"resamples": stats.RESAMPLES, "seed": stats.SEED, "cluster": "patient"},
+        **partial,  # only when some question is unanswered: committed complete runs keep their format
         "per_question": rows,
     }
 
@@ -409,18 +519,54 @@ def score(run_dir: Path, *, eval_dir: Path = Path("data/eval")) -> dict[str, Any
     lock = verify_lock(eval_dir, suite)
     if config.get("lock_files") and config["lock_files"] != lock["files"]:
         raise LockError(f"{run_dir} was run against other suite files than {eval_dir} holds now")
+    run_prompts = (config.get("system_config") or {}).get("prompts_lock_sha256")
+    if run_prompts:
+        from .. import prompting
+
+        try:
+            now = prompting.checked_lock_sha256()
+        except prompting.PromptLockError as exc:
+            raise LockError(str(exc)) from exc
+        if now != run_prompts:
+            raise LockError(f"{run_dir} was run with other prompts than PROMPTS.lock freezes now (refusing)")
     questions = load_questions(eval_dir, suite, split)
     preds: dict[str, dict[str, Any]] = {}
     pred_path = run_dir / "predictions.jsonl"
     for r in read_jsonl(pred_path) if pred_path.is_file() else []:
         preds[r["qid"]] = r  # a later row for the same question wins
-    rows = score_rows(
-        questions, load_answers(eval_dir, suite, split), preds, load_coding_map(eval_dir, suite)
-    )
+    answers = load_answers(eval_dir, suite, split)
+    coding = load_coding_map(eval_dir, suite)
+    rows = score_rows(questions, answers, preds, coding)
     metrics = metrics_from_rows(rows, config)
+    if config.get("system") in LLM_SYSTEMS:
+        metrics["llm"] = llm_section(config, questions, preds, rows, answers, coding)
     write_json(run_dir / "metrics.json", metrics)
     (run_dir / "TABLE1.md").write_text(table1(metrics), encoding="utf-8")
     return metrics
+
+
+def llm_section(
+    config: dict[str, Any],
+    questions: list[dict[str, Any]],
+    preds: dict[str, dict[str, Any]],
+    rows: list[dict[str, Any]],
+    answers: dict[str, dict[str, Any]],
+    coding: dict[str, Any],
+) -> dict[str, Any]:
+    """The NL→Cypher or baseline metrics of an LLM run, plus call counts and the run configuration."""
+    system = config["system"]
+    out: dict[str, Any] = {"system_config": config.get("system_config")}
+    if system == "nl2cypher":
+
+        def first_f1(q: dict[str, Any], items: list[Any] | None) -> float:
+            return 0.0 if items is None else score_answer(items, answers[q["qid"]], coding)[1].f1
+
+        disc = {r["qid"]: bool(r["discriminative"]) for r in rows}
+        out["nl2cypher"] = llm_metrics.nl2cypher_metrics(questions, preds, first_f1, disc)
+    else:
+        out["baseline"] = llm_metrics.baseline_metrics(system, questions, preds, rows, config.get("plan"))
+    out["calls"] = llm_metrics.call_stats(questions, preds)
+    return out
 
 
 # ---- Table 1 for one run -------------------------------------------------------------------------
@@ -432,10 +578,137 @@ def fmt_ci(ci: list[float] | None) -> str:
     return "n/a" if not ci else f"{ci[0]:.3f} to {ci[1]:.3f}"
 
 
+def _met(flag: bool | None) -> str:
+    return "n/a" if flag is None else ("met" if flag else "not met")
+
+
+_QUANT = re.compile(r"(?:^|[-_:])q(\d+)(?:_|$)", re.IGNORECASE)
+_FLOAT = re.compile(r"(?:^|[-_:])(fp16|bf16|fp32)(?:$|[-_])", re.IGNORECASE)
+
+
+def quantisation(model: str | None) -> str | None:
+    """The weight precision a model tag names (``q4_K_M``: 4-bit quantised), or None if it names none."""
+    m = _QUANT.search(model or "")
+    if m:
+        return f"{m.group(1)}-bit quantised"
+    f = _FLOAT.search(model or "")
+    return f"{f.group(1).lower()} weights" if f else None
+
+
+def sends_seed(cfg: dict[str, Any]) -> bool:
+    """Whether the run's backend sends a seed: Ollama does; the Anthropic Messages API takes none."""
+    return (cfg.get("replays") or cfg.get("backend")) in ("ollama", "fake")
+
+
+def model_note(cfg: dict[str, Any]) -> str:
+    """What produced an LLM run's answers, built from its recorded configuration (model tag, backend,
+    temperature, and the seed only when the backend sends one), so it is true for any model or backend."""
+    backend = cfg.get("backend")
+    source = cfg.get("replays") or backend
+    model = cfg.get("model")
+    settings = []
+    if cfg.get("temperature") is not None:
+        settings.append(f"temperature {cfg['temperature']:g}")
+    if cfg.get("seed") is not None and sends_seed(cfg):
+        settings.append(f"seed {cfg['seed']}")
+    at = f" at {', '.join(settings)}" if settings else ""
+    replay = " (replayed from its completion cache)" if backend == "replay" else ""
+    if source == "ollama":
+        quant = quantisation(model)
+        return (
+            f"One run of one local model, `{model}`"
+            + (f" ({quant}, as its tag says)" if quant else "")
+            + f", through Ollama{at}{replay}; the proposal's targets did not assume a local model."
+        )
+    if source == "anthropic":
+        return f"One run of `{model}` through the Anthropic API{at}{replay}; the API takes no seed."
+    return f"Backend `{backend}`: not a real model (tests and checks only)."
+
+
+def llm_table_lines(m: dict[str, Any]) -> list[str]:
+    """Table 1 rows of an LLM run: the NL→Cypher rates (hallucination target ≤ 0.05) or baseline counts."""
+    llm = m.get("llm") or {}
+    out: list[str] = []
+    nc = llm.get("nl2cypher")
+    if nc:
+        n, h, fa, ar = nc["n"], nc["hallucination"], nc["first_attempt"], nc["after_repair"]
+        ea = nc["explain_agreement"]
+        queries = h.get("queries", n - nc["no_query_count"])
+        out += [
+            f"| Cypher hallucination rate, first attempt | {fmt(h['rate'])} ({h['count']} of {n}) | | | {n} "
+            f"| ≤ {h['target_max']} | {hallucination_verdict(nc)} |",
+            f"| Cypher hallucination rate among the first-attempt queries written "
+            f"| {fmt(h.get('rate_among_queries'))} ({h['count']} of {queries}) | | | {queries} | | |",
+            f"| No query produced, first attempt (shown next to the hallucination rate) "
+            f"| {fmt(nc['no_query_rate'])} ({nc['no_query_count']} of {n}) | | | {n} | | |",
+            f"| Strict per-label hallucination rate, first attempt (checker only) | {fmt(nc['strict_rate'])} "
+            f"| | | {n} | | |",
+            f"| First attempt: write rejected / syntax error / runtime error (incl. timeouts) / empty result "
+            f"| {fmt(fa['write_rejected_rate'])} / {fmt(fa['syntax_error_rate'])} / "
+            f"{fmt(fa['runtime_error_rate'])} / {fmt(fa['empty_result_rate'])} | | | {n} | | |",
+            f"| After one repair round: hallucination rate / no query ({ar['repairs']} repairs) "
+            f"| {fmt(ar['hallucination_rate'])} / {fmt(ar['no_query_rate'])} | | | {n} | | |",
+            f"| Macro F1 from first-attempt queries only, discriminative / all "
+            f"| {fmt(fa['macro_f1_discriminative'])} / {fmt(fa['macro_f1_all'])} | | | {n} | | |",
+            f"| Checker coverage (property references checked) | {fmt(nc['checker_coverage'])} | | | "
+            f"{nc['property_references']['checked'] + nc['property_references']['skipped']} | | |",
+            f"| EXPLAIN agreement (labels, types, global property keys) | {fmt(ea['rate'])} "
+            f"({ea['agree']} of {ea['queries']}; checker only {ea['checker_only']}, EXPLAIN only "
+            f"{ea['explain_only']}) | | | {ea['queries']} | | |",
+        ]
+    bl = llm.get("baseline")
+    if bl:
+        out.append(
+            f"| Unreadable replies / replies cut at num_predict | {bl['unreadable_replies']} / "
+            f"{bl['replies_cut_at_num_predict']} | | | {bl['n']} | | |"
+        )
+        if "prompt_overflow" in bl:
+            out.append(
+                f"| Prompts the server may have cut (its token count reached num_ctx, or fewer characters "
+                f"per token than calibrated; counted as truncated) | {bl['prompt_overflow']} of "
+                f"{bl['n']} | | | {bl['n']} | | |"
+            )
+        if "truncated_prompts" in bl:
+            u = bl["untruncated"]
+            out += [
+                f"| Prompts truncated (oldest lines dropped) | {bl['truncated_prompts']} of {bl['n']} | | | "
+                f"{bl['n']} | | |",
+                f"| Macro F1 on untruncated questions, discriminative / all (failed and unanswered ones "
+                f"score 0: {u.get('failed_or_unanswered', 0)}) "
+                f"| {fmt(u['macro_f1_discriminative'])} / {fmt(u['macro_f1_all'])} | | | {u['n']} | | |",
+            ]
+        if "chunks_dropped_for_budget" in bl:
+            dropped = bl["chunks_dropped_for_budget"]
+            out.append(f"| Retrieved chunks left out for the budget | {dropped} | | | {bl['n']} | | |")
+    return out
+
+
+def hallucination_verdict(nc: dict[str, Any], *, short: bool = False) -> str:
+    """The hallucination target's met / not met cell, with why it is n/a or what it was judged on."""
+    h, n = nc["hallucination"], nc["n"]
+    verdict = _met(h["met"])
+    if h["met"] is None:
+        why = h.get("not_judged")
+        return verdict if not why else f"{verdict} ({why if not short else why.split(':', 1)[0]})"
+    if short or not nc["no_query_count"]:
+        return verdict  # every question produced a query: both rates are the same
+    if h.get("judged_on") == "rate_among_queries":
+        return verdict + (
+            f" (judged on the {h.get('queries')} of {n} questions that produced a query: "
+            f"{fmt(h.get('rate_among_queries'))})"
+        )
+    return verdict + " (the rate over all questions is already above the target)"
+
+
 def table1(m: dict[str, Any]) -> str:
     oracle = m["system_kind"] == "oracle"
     h, a = m["headline_macro_f1_discriminative"], m["macro_f1_all"]
-    target = "none (graph construction check)" if oracle else f"≥ {TARGET_F1}"
+    if oracle:
+        target = "none (graph construction check)"
+    elif m.get("target"):
+        target = f"≥ {TARGET_F1}"
+    else:
+        target = "none (baseline, reported)"
     met = "n/a" if m["met"] is None else ("met" if m["met"] else "not met")
     n = m["n"]
     lines = [
@@ -451,6 +724,15 @@ def table1(m: dict[str, Any]) -> str:
         "",
         f"Graph sha256: `{m['graph_sha256']}`.",
         "",
+    ]
+    label = partial_label(m)
+    if label:
+        lines += [
+            f"**{label[0].upper()}{label[1:]}.** The {m['partial_run']['unanswered']} unanswered questions "
+            "score 0 and are counted.",
+            "",
+        ]
+    lines += [
         "| metric | value | 95% CI, cluster bootstrap by patient | 95% CI, iid | n | target | met |",
         "|---|---|---|---|---|---|---|",
     ]
@@ -469,6 +751,7 @@ def table1(m: dict[str, Any]) -> str:
         f"| Empty answers / errors / unanswered | {n['empty']} / {n['errors']} / {n['unanswered']} | | | "
         f"{n['questions']} | | |",
     ]
+    lines += llm_table_lines(m)
     sc = m.get("shortcut_reference")
     if sc:
         lines.append(
@@ -489,6 +772,20 @@ def table1(m: dict[str, Any]) -> str:
         f"| {t} | {v['n']} | {fmt(v['macro_f1'])} | {fmt(sc_t.get(t))} |"
         for t, v in m["per_template"].items()
     ]
+    cfg = (m.get("llm") or {}).get("system_config") or {}
+    if cfg:
+        server = [f"backend {cfg.get('backend')}"]
+        if cfg.get("replays"):
+            server.append(f"replaying {cfg['replays']}")
+        server.append(f"digest `{cfg.get('digest')}`")
+        if cfg.get("ollama_version"):
+            server.append(f"Ollama {cfg['ollama_version']}")
+        lines += [
+            "",
+            f"Model: `{cfg.get('model')}` ({', '.join(server)}), num_ctx {cfg.get('num_ctx')}, "
+            f"num_predict {cfg.get('num_predict')}; PROMPTS.lock sha256 `{cfg.get('prompts_lock_sha256')}`. "
+            + model_note(cfg),
+        ]
     norm = m["normalization"]
     lines += [
         "",

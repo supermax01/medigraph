@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
@@ -28,6 +28,7 @@ from ..cypher.templates import TEMPLATES as CYPHER
 from ..cypher.templates import CypherTemplate, parse_question
 from ..graph import Graph, Kind
 from ..timeutil import parse
+from .systems import SystemAnswer
 
 EVENT_LABELS = frozenset(
     {"Encounter", "Condition", "Observation", "MedicationRequest", "Procedure", "Immunization",
@@ -37,14 +38,6 @@ EVENT_LABELS = frozenset(
 
 class OracleError(ValueError):
     """A question the oracle cannot answer (unknown wording, display not found or ambiguous)."""
-
-
-@dataclass(frozen=True)
-class SystemAnswer:
-    """What a system returns for one question: answer items, plus anything worth recording."""
-
-    items: list[Any]
-    info: dict[str, Any] = field(default_factory=dict)
 
 
 # ---- the Python oracle ---------------------------------------------------------------------------

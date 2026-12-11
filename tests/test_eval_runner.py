@@ -103,7 +103,7 @@ def boundary_violations(path: Path, forbidden: tuple[str, ...] = FORBIDDEN_FOR_S
     return bad
 
 
-SYSTEM_SIDE = ("nl2cypher.py", "llm.py", "baselines/*.py")  # M7 writes these
+SYSTEM_SIDE = ("nl2cypher.py", "llm.py", "baselines/*.py", "cypher_check.py", "prompting.py")  # M7
 
 
 def test_boundary_checker_catches_violations(tmp_path) -> None:

@@ -1,0 +1,10 @@
+{
+ "about": "sha256 of each prompt file, the few-shot set and the run configuration (D21); frozen before the first test-split LLM call. Synthetic data only.",
+ "data_label": "synthetic",
+ "files": {
+  "answer.txt": "5c662c8c47dbdf77483300315f309661847894e6102cd161c058802015d19454",
+  "fewshot_v1.json": "9a8d5dbbe0709f168ac6333c0b27592454f01deaa55b125fb132f64a2a813b49",
+  "nl2cypher.txt": "87fdf1ee4f7b271b10b16d6917c50c02dc297a4dbdac86382976531a24027084",
+  "run_config.json": "52a07475532c96354d5844cd15edf2e52c2c6c814161fde8ab01aa91a593ba55"
+ }
+}
