@@ -6,6 +6,7 @@ nothing writes back.
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Iterator
@@ -97,8 +98,9 @@ class Graph:
     def __init__(self) -> None:
         self._nodes: dict[str, Node] = {}
         self._edges: dict[tuple[str, str, str], Edge] = {}
-        self._out: dict[str, list[tuple[str, str, str]]] = defaultdict(list)
-        self._in: dict[str, list[tuple[str, str, str]]] = defaultdict(list)
+        # Adjacency as insertion-ordered dicts used as sets: removal is O(1), order is stable.
+        self._out: dict[str, dict[tuple[str, str, str], None]] = defaultdict(dict)
+        self._in: dict[str, dict[tuple[str, str, str], None]] = defaultdict(dict)
         self.meta: dict[str, Any] = {"schema_version": SCHEMA_VERSION}
 
     # ---- nodes -------------------------------------------------------------
@@ -148,20 +150,26 @@ class Graph:
             return existing
         edge = Edge(src, type, dst, provenance, {k: v for k, v in props.items() if v is not None})
         self._edges[key] = edge
-        self._out[src].append(key)
-        self._in[dst].append(key)
+        self._out[src][key] = None
+        self._in[dst][key] = None
         return edge
 
     def remove_edge(self, src: str, type: str, dst: str) -> bool:
         key = (src, type, dst)
         if self._edges.pop(key, None) is None:
             return False
-        self._out[src].remove(key)
-        self._in[dst].remove(key)
+        del self._out[src][key]
+        del self._in[dst][key]
         return True
 
-    def remove_edges(self, predicate: Callable[[Edge], bool]) -> int:
-        doomed = [e.key for e in self._edges.values() if predicate(e)]
+    def remove_edges(self, predicate: Callable[[Edge], bool], *, at: str | None = None) -> int:
+        """Remove every edge matching ``predicate``; with ``at``, only edges touching that node."""
+        if at is None:
+            candidates: Iterable[Edge] = self._edges.values()
+        else:
+            keys = dict.fromkeys([*self._out.get(at, ()), *self._in.get(at, ())])  # a self-loop once
+            candidates = [self._edges[k] for k in keys]
+        doomed = [e.key for e in candidates if predicate(e)]
         for key in doomed:
             self.remove_edge(*key)
         return len(doomed)
@@ -216,10 +224,21 @@ class Graph:
             )
         return g
 
+    def content_sha256(self) -> str:
+        """sha256 of the canonical JSON: nodes by id, edges by key, sorted keys, compact separators.
+
+        Equal graphs give the same hash however they were built or written (results files record it).
+        """
+        d = self.to_dict()
+        d["nodes"] = sorted(d["nodes"], key=lambda n: n["id"])
+        d["edges"] = sorted(d["edges"], key=lambda e: (e["src"], e["type"], e["dst"]))
+        blob = json.dumps(d, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        return hashlib.sha256(blob.encode("utf-8")).hexdigest()
+
     def write_json(self, path: str | Path) -> None:
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(self.to_dict(), indent=1, sort_keys=False) + "\n")
+        path.write_text(json.dumps(self.to_dict(), separators=(",", ":")) + "\n")
 
     @classmethod
     def read_json(cls, path: str | Path) -> Graph:

@@ -1,0 +1,210 @@
+{
+ "about": "Structural metrics: the graph compared with gold facts computed from the raw FHIR bundles by separate code (docs/eval-spec.md). Synthetic Synthea data; nothing here is clinically validated. Values near 1.0 mostly confirm that the converter agrees with a second reading of the same well-formed FHIR; independence is at the code level only. The spec was written after reading the converter and, where PLAN.md was silent, mostly follows its choices; agreement shows two implementations agree, not that the rules are right.",
+ "code_binding": {
+  "by_label": {
+   "AllergyIntolerance": {
+    "events": 31,
+    "exact": 31,
+    "lenient": 31
+   },
+   "CarePlan": {
+    "events": 105,
+    "exact": 105,
+    "lenient": 105
+   },
+   "Condition": {
+    "events": 1114,
+    "exact": 1114,
+    "lenient": 1114
+   },
+   "DiagnosticReport": {
+    "events": 3168,
+    "exact": 3168,
+    "lenient": 3168
+   },
+   "Encounter": {
+    "events": 1470,
+    "exact": 1470,
+    "lenient": 1470
+   },
+   "Immunization": {
+    "events": 351,
+    "exact": 351,
+    "lenient": 351
+   },
+   "MedicationAdministration": {
+    "events": 129,
+    "exact": 129,
+    "lenient": 129
+   },
+   "MedicationRequest": {
+    "events": 969,
+    "exact": 969,
+    "lenient": 969
+   },
+   "Note": {
+    "events": 1470,
+    "exact": 1470,
+    "lenient": 1470
+   },
+   "Observation": {
+    "events": 12317,
+    "exact": 12317,
+    "lenient": 12317
+   },
+   "Procedure": {
+    "events": 3350,
+    "exact": 3350,
+    "lenient": 3350
+   }
+  },
+  "denominator": 24474,
+  "exact": {
+   "matched": 24474,
+   "value": 1.0
+  },
+  "exact_miss_examples": [],
+  "lenient": {
+   "matched": 24474,
+   "value": 1.0
+  }
+ },
+ "data_label": "synthetic",
+ "gold": {
+  "counts": {
+   "folded": {
+    "Medication": 129
+   },
+   "out_of_scope_elements": {
+    "CarePlan.activity.detail.reasonReference": 165,
+    "CarePlan.careTeam": 105,
+    "DocumentReference.custodian": 1470,
+    "Encounter.location.location": 1470,
+    "Immunization.location": 351,
+    "Procedure.location": 3350
+   },
+   "out_of_scope_types": {
+    "CareTeam": 105,
+    "Device": 60,
+    "ImagingStudy": 71,
+    "Location": 86,
+    "PractitionerRole": 85,
+    "SupplyDelivery": 556
+   }
+  },
+  "events_with_codes": 24474,
+  "facts": 142411,
+  "facts_by_type": {
+   "CODED_AS": 27649,
+   "DIAGNOSIS": 0,
+   "DURING": 22973,
+   "EVENT": 24669,
+   "MEMBER_OF": 0,
+   "PATIENT_LINK": 24474,
+   "PERFORMED_BY": 7689,
+   "REASON": 1988,
+   "RESULT_OF": 8495,
+   "START_TIME": 24474
+  }
+ },
+ "graph": {
+  "edges": 113691,
+  "nodes": 26477
+ },
+ "graph_coverage": {
+  "asserted_edges": 97139,
+  "checked_by_a_gold_fact": 93268,
+  "not_checked": {
+   "CareTeam:DURING": 105,
+   "CareTeam:PERFORMED_BY": 315,
+   "CareTeam:REASON": 68,
+   "Device:CODED_AS": 60,
+   "ImagingStudy:BODY_SITE": 71,
+   "ImagingStudy:CODED_AS": 71,
+   "ImagingStudy:DURING": 71,
+   "ImagingStudy:MODALITY": 71,
+   "Location:PERFORMED_BY": 85,
+   "Observation:HAS_VALUE": 1606,
+   "Patient:HAS_CARETEAM": 105,
+   "Patient:HAS_DEVICE": 60,
+   "Patient:HAS_IMAGING": 71,
+   "Patient:SUPPLIED": 556,
+   "SupplyDelivery:CODED_AS": 556
+  },
+  "share_checked": 0.9601498883043885
+ },
+ "graph_edges_without_gold_fact": {
+  "by_type": {},
+  "edges_to_unresolved_stubs": {},
+  "examples": {}
+ },
+ "graph_sha256": "289ef138fac2f7a5b03f754ee2ae27ebacafd18fb92ae9d60c4a97db8d4fa3a6",
+ "inputs": {
+  "bundles": 27,
+  "cohort": [
+   "data/cohort"
+  ],
+  "skipped_non_bundle_files": 0
+ },
+ "structured_completeness": {
+  "by_type": {
+   "CODED_AS": {
+    "matched": 27649,
+    "total": 27649,
+    "value": 1.0
+   },
+   "DIAGNOSIS": {
+    "matched": 0,
+    "note": "0 in cohort",
+    "total": 0,
+    "value": null
+   },
+   "DURING": {
+    "matched": 22973,
+    "total": 22973,
+    "value": 1.0
+   },
+   "EVENT": {
+    "matched": 24669,
+    "total": 24669,
+    "value": 1.0
+   },
+   "MEMBER_OF": {
+    "matched": 0,
+    "note": "0 in cohort",
+    "total": 0,
+    "value": null
+   },
+   "PATIENT_LINK": {
+    "matched": 24474,
+    "total": 24474,
+    "value": 1.0
+   },
+   "PERFORMED_BY": {
+    "matched": 7689,
+    "total": 7689,
+    "value": 1.0
+   },
+   "REASON": {
+    "matched": 1988,
+    "total": 1988,
+    "value": 1.0
+   },
+   "RESULT_OF": {
+    "matched": 8495,
+    "total": 8495,
+    "value": 1.0
+   },
+   "START_TIME": {
+    "matched": 24474,
+    "total": 24474,
+    "value": 1.0
+   }
+  },
+  "matched": 142411,
+  "micro": 1.0,
+  "miss_examples": {},
+  "missed_by_type": {},
+  "total": 142411
+ }
+}

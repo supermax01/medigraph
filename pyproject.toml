@@ -42,4 +42,6 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q"
+# tmp_path goes to the repo's gitignored .cache/pytest (relative to where pytest runs, normally the
+# repo root), not the system temp folder; pytest empties it at the start of each run.
+addopts = "-q --basetemp=.cache/pytest"

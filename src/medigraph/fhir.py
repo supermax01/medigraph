@@ -9,10 +9,12 @@ from __future__ import annotations
 
 import base64
 import binascii
+import gzip
 import json
 from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -26,9 +28,13 @@ SYSTEMS: dict[str, str] = {
     "http://www.nlm.nih.gov/research/umls/rxnorm": "RXNORM",
     "http://hl7.org/fhir/sid/cvx": "CVX",
     "http://hl7.org/fhir/sid/icd-10-cm": "ICD10CM",
+    "http://hl7.org/fhir/sid/icd-10": "ICD10",  # what Synthea v4.0.0 writes
+    "http://www.ada.org/cdt": "CDT",  # dental procedure codes (Synthea v4.0.0 dental module)
     "http://www.ama-assn.org/go/cpt": "CPT",
     "http://unitsofmeasure.org": "UCUM",
     "http://dicom.nema.org/resources/ontology/DCM": "DCM",
+    # Synthea's ImagingStudy.series.modality system: the page that lists DICOM CID 29 (modalities)
+    "http://dicom.nema.org/medical/dicom/current/output/chtml/part16/sect_CID_29.html": "DICOM-CID29",
 }
 
 # Billing and audit resources carry no clinical facts of their own; skipped unless asked for.
@@ -76,6 +82,10 @@ CODE_ELEMENT: dict[str, str] = {
     "Goal": "description",
     "ImagingStudy": "procedureCode",
 }
+# US Core puts a fixed "assess-plan" classification first in every CarePlan.category (Synthea
+# does too). It says nothing about which plan it is, so it is kept as the ``category`` prop and
+# left out of CODED_AS and the display.
+US_CORE_CAREPLAN_CATEGORY = "http://hl7.org/fhir/us/core/CodeSystem/careplan-category"
 MEDICATION_TYPES = frozenset(
     {"MedicationRequest", "MedicationAdministration", "MedicationStatement", "MedicationDispense"}
 )
@@ -123,21 +133,40 @@ def concept_id(system: str, code: str) -> str:
     return f"Concept/{SYSTEMS.get(system, system)}|{code}"
 
 
+def read_json_file(path: str | Path) -> Any:
+    """Parse a ``.json`` or gzip-compressed ``.json.gz`` file."""
+    p = Path(path)
+    if p.name.endswith(".gz"):
+        with gzip.open(p, "rb") as f:
+            return json.loads(f.read().decode("utf-8"))
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+def is_bundle(data: Any) -> bool:
+    return isinstance(data, dict) and data.get("resourceType") == "Bundle"
+
+
 def load_bundles(paths: Iterable[str | Path]) -> list[dict[str, Any]]:
+    """Read FHIR Bundle files (``.json`` or ``.json.gz``); anything that is not a Bundle is an error."""
     out = []
     for p in paths:
-        data = json.loads(Path(p).read_text())
-        if data.get("resourceType") != "Bundle":
-            raise ValueError(f"{p}: expected a FHIR Bundle, got {data.get('resourceType')!r}")
+        data = read_json_file(p)
+        if not is_bundle(data):
+            got = data.get("resourceType") if isinstance(data, dict) else type(data).__name__
+            raise ValueError(f"{p}: expected a FHIR Bundle, got {got!r}")
         out.append(data)
     return out
 
 
-def _version_key(res: dict[str, Any]) -> tuple[Any, ...]:
-    meta = res.get("meta") or {}
-    updated = parse(meta.get("lastUpdated"))
-    version = str(meta.get("versionId") or "")
-    return (updated is not None, updated.timestamp() if updated else 0.0, version)
+_NO_LAST_UPDATED = datetime.min.replace(tzinfo=UTC)
+
+
+def _version_key(res: dict[str, Any]) -> tuple[bool, datetime]:
+    """Order of copies of one resource (eval-spec S4): by ``meta.lastUpdated`` as a UTC instant, a copy
+    without it older than any copy with it. ``versionId`` is not used; equal keys are a tie, and the
+    caller keeps the copy that comes later in input order."""
+    updated = parse((res.get("meta") or {}).get("lastUpdated"))
+    return (updated is not None, updated or _NO_LAST_UPDATED)
 
 
 class _Builder:
@@ -148,7 +177,13 @@ class _Builder:
         self.by_ref: dict[str, dict[str, Any]] = {}  # canonical "Type/id" -> resource
         self.canon: dict[str, str] = {}  # any alias (fullUrl, Type/id) -> canonical "Type/id"
         self.by_identifier: dict[tuple[str, str, str], str] = {}  # (type, system, value) -> canonical
+        self.ambiguous: set[tuple[str, str, str]] = set()  # identifiers that more than one resource carries
         self._seed_from_graph()
+
+    def _register_identifier(self, key: tuple[str, str, str], canonical: str) -> None:
+        if self.by_identifier.get(key, canonical) != canonical:
+            self.ambiguous.add(key)
+        self.by_identifier[key] = canonical
 
     def _seed_from_graph(self) -> None:
         """When extending a graph, references to nodes already in it must resolve to them."""
@@ -157,7 +192,7 @@ class _Builder:
                 continue
             self.canon[n.id] = n.id
             for system, value in n.props.get("identifiers", []) or []:
-                self.by_identifier[(n.props["resource_type"], system, value)] = n.id
+                self._register_identifier((n.props["resource_type"], system, value), n.id)
             for alias in n.props.get("full_urls", []) or []:
                 self.canon[alias] = n.id
 
@@ -184,6 +219,7 @@ class _Builder:
                 canonical = f"{rtype}/{rid}"
                 if canonical in self.by_ref:
                     self.report.resources_duplicated[rtype] += 1
+                    # S4: the later lastUpdated wins; on a tie the copy later in input order wins.
                     if _version_key(res) < _version_key(self.by_ref[canonical]):
                         res = self.by_ref[canonical]  # keep the newer copy already indexed
                 else:
@@ -195,9 +231,14 @@ class _Builder:
                     res.setdefault("_full_urls", [])
                     if full not in res["_full_urls"]:
                         res["_full_urls"] = [*res["_full_urls"], full]
-                for ident in _as_list(res.get("identifier")):
-                    if isinstance(ident, dict) and ident.get("system") and ident.get("value"):
-                        self.by_identifier[(rtype, ident["system"], ident["value"])] = canonical
+        # Identifiers come from the kept copy only (S4, S5): a copy that lost the duplicate check must
+        # not leave an identifier behind for conditional references to resolve through.
+        for canonical in order:
+            res = self.by_ref[canonical]
+            rtype = res["resourceType"]
+            for ident in _as_list(res.get("identifier")):
+                if isinstance(ident, dict) and ident.get("system") and ident.get("value"):
+                    self._register_identifier((rtype, ident["system"], ident["value"]), canonical)
         return [self.by_ref[c] for c in order]
 
     def resolve(self, ref: str) -> str | None:
@@ -207,7 +248,7 @@ class _Builder:
         if "?identifier=" in ref:  # e.g. Practitioner?identifier=http://hl7.org/fhir/sid/us-npi|999
             rtype, _, query = ref.partition("?identifier=")
             system, _, value = query.partition("|")
-            return self.by_identifier.get((rtype.rsplit("/", 1)[-1], system, value))
+            return self._by_identifier((rtype.rsplit("/", 1)[-1], system, value))
         if "/" in ref:  # absolute URL ending in Type/id, or Type/id/_history/n
             parts = ref.split("/")
             if "_history" in parts:
@@ -220,9 +261,16 @@ class _Builder:
         if not system or not value:
             return None
         if rtype:
-            return self.by_identifier.get((rtype, system, value))
-        hits = {c for (t, s, v), c in self.by_identifier.items() if s == system and v == value}
-        return hits.pop() if len(hits) == 1 else None  # ambiguous matches never make an edge
+            return self._by_identifier((rtype, system, value))
+        keys = [k for k in self.by_identifier if k[1] == system and k[2] == value]
+        hits = {self.by_identifier[k] for k in keys}
+        if len(hits) != 1 or any(k in self.ambiguous for k in keys):
+            return None  # ambiguous matches never make an edge
+        return hits.pop()
+
+    def _by_identifier(self, key: tuple[str, str, str]) -> str | None:
+        """The one resource carrying this identifier; None when none or several do (never pick one)."""
+        return None if key in self.ambiguous else self.by_identifier.get(key)
 
     # ---- helpers -----------------------------------------------------------
     @staticmethod
@@ -374,9 +422,12 @@ class _Builder:
         existing = self.g.get(nid)
         if existing is not None and existing.props.get("resource_type"):
             # Re-lift of a resource already in the graph (extending a graph): newest wins, and the
-            # old version's own asserted edges go with it.
+            # old version's own asserted edges go with it. Every edge whose provenance source is this
+            # resource touches its node, so only the node's own edges are scanned.
             existing.props.clear()
-            self.g.remove_edges(lambda e: e.provenance.kind is Kind.ASSERTED and e.provenance.source == nid)
+            self.g.remove_edges(
+                lambda e: e.provenance.kind is Kind.ASSERTED and e.provenance.source == nid, at=nid
+            )
         self.g.add_node(nid, self.label(rtype), **props)
         contained = self.lift_contained(nid, res)
         L = lambda ref, etype, path, **kw: self.link(nid, ref, etype, path, contained, **kw)  # noqa: E731
@@ -384,7 +435,7 @@ class _Builder:
         # what it is
         element = CODE_ELEMENT.get(rtype)
         if element and element in res:
-            self.add_codes(nid, res[element], "CODED_AS", f"{rtype}.{element}")
+            self.add_codes(nid, _code_value(res), "CODED_AS", f"{rtype}.{element}")
         if rtype in MEDICATION_TYPES and isinstance(res.get("medicationReference"), dict):
             self._medication_reference(nid, rtype, res["medicationReference"], contained)
         if rtype == "Observation" and "valueCodeableConcept" in res:
@@ -554,10 +605,45 @@ def _core_props(res: dict[str, Any]) -> dict[str, Any]:
             p["components"] = [_component(c) for c in _as_list(comps) if isinstance(c, dict)]
     if rtype == "Encounter" and isinstance(res.get("class"), dict):
         p["class"] = res["class"].get("code")
+    if rtype in ("Observation", "Condition"):
+        category = _first_code(res.get("category"))
+        if category:
+            p["category"] = category
+    if rtype == "CarePlan":
+        us_core = [
+            c
+            for cc in _as_list(res.get("category"))
+            if isinstance(cc, dict)
+            for c in _as_list(cc.get("coding"))
+            if isinstance(c, dict) and c.get("system") == US_CORE_CAREPLAN_CATEGORY and c.get("code")
+        ]
+        if us_core:
+            p["category"] = str(us_core[0]["code"])
+    if rtype == "DocumentReference":
+        tags = [
+            f"{t['system']}|{t['code']}"
+            for t in _as_list((res.get("meta") or {}).get("tag"))
+            if isinstance(t, dict) and t.get("system") and t.get("code")
+        ]
+        if tags:
+            p["tags"] = tags
+        if isinstance(res.get("description"), str) and res["description"]:
+            p["description"] = res["description"]
     display = _display(res)
     if display:
         p["display"] = display
     return p
+
+
+def _first_code(ccs: Any) -> str | None:
+    """The code of the first coding of the first CodeableConcept that has one."""
+    for cc in _as_list(ccs):
+        if not isinstance(cc, dict):
+            continue
+        for c in _as_list(cc.get("coding")):
+            if isinstance(c, dict) and c.get("code"):
+                return str(c["code"])
+    return None
 
 
 def _component(c: dict[str, Any]) -> dict[str, Any]:
@@ -571,12 +657,35 @@ def _component(c: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _display(res: dict[str, Any]) -> str | None:
+def _without_system(ccs: Any, system: str) -> list[Any]:
+    """CodeableConcepts minus every coding in ``system``; a concept left with no coding is dropped."""
+    out: list[Any] = []
+    for cc in _as_list(ccs):
+        if not isinstance(cc, dict) or not isinstance(cc.get("coding"), list):
+            out.append(cc)
+            continue
+        kept = [c for c in cc["coding"] if not (isinstance(c, dict) and c.get("system") == system)]
+        if kept:
+            out.append({**cc, "coding": kept})
+        elif len(kept) == len(cc["coding"]):  # it had no codings to begin with (text only)
+            out.append(cc)
+    return out
+
+
+def _code_value(res: dict[str, Any]) -> Any:
+    """The CodeableConcept(s) that say what a resource is (its CODE_ELEMENT), minus classifier codings."""
     element = CODE_ELEMENT.get(res["resourceType"])
-    cc = res.get(element) if element else None
-    if isinstance(cc, list):
-        cc = cc[0] if cc else None
-    if isinstance(cc, dict):
+    value = res.get(element) if element else None
+    if res["resourceType"] == "CarePlan":
+        value = _without_system(value, US_CORE_CAREPLAN_CATEGORY)
+    return value
+
+
+def _display(res: dict[str, Any]) -> str | None:
+    """Text of the first code CodeableConcept that has any, else its first coding display."""
+    for cc in _as_list(_code_value(res)):
+        if not isinstance(cc, dict):
+            continue
         if cc.get("text"):
             return cc["text"]
         for c in _as_list(cc.get("coding")):
@@ -597,13 +706,14 @@ _START_KEYS = (
     "whenHandedOver",
     "issued",
 )
-_FALLBACK_KEYS = ("recordedDate", "date", "created", "dateAsserted")
+_FALLBACK_KEYS = ("recordedDate", "date", "created", "dateAsserted", "recorded")
 
 
 def _times(res: dict[str, Any]) -> tuple[str | None, str | None, str | None]:
     """(start, end, start_source) using the element FHIR R4 defines for the resource type.
 
-    ``start_source`` is set when the start is a record date rather than a clinical time.
+    ``start_source`` is set when the start is a record date rather than a clinical time. A Period
+    with only an ``end`` gives the end; the start then comes from the next element that has one.
     """
     start = end = source = None
     for period_key in ("period", "effectivePeriod", "performedPeriod", "onsetPeriod"):
@@ -611,7 +721,7 @@ def _times(res: dict[str, Any]) -> tuple[str | None, str | None, str | None]:
         if isinstance(per, dict) and (per.get("start") or per.get("end")):
             start, end = per.get("start"), per.get("end")
             break
-    else:
+    if not start:
         for key in _START_KEYS:
             if res.get(key):
                 start = res[key]
@@ -624,7 +734,8 @@ def _times(res: dict[str, Any]) -> tuple[str | None, str | None, str | None]:
             else:
                 ctx = res.get("context")
                 if isinstance(ctx, dict) and isinstance(ctx.get("period"), dict):
-                    start, end = ctx["period"].get("start"), ctx["period"].get("end")
+                    start = ctx["period"].get("start")
+                    end = end or ctx["period"].get("end")
     if res.get("resourceType") == "Condition":
         ab_period = res.get("abatementPeriod") or {}
         end = res.get("abatementDateTime") or ab_period.get("end") or ab_period.get("start") or end

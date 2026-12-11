@@ -1,0 +1,93 @@
+# Gold vs graph disagreements (M3e)
+
+Every disagreement between the gold facts (`src/medigraph/gold/`, raw FHIR only) and the graph
+(`src/medigraph/fhir.py`) is logged here and put in one class:
+
+- **graph bug**: the converter breaks a rule in [eval-spec.md](eval-spec.md). Fix the converter and add
+  a regression test.
+- **gold bug**: gold breaks a rule in the spec. Fix gold and cite the spec line.
+- **spec ambiguity**: the spec did not decide the case. Amend the spec in its own commit, with the
+  counts before and after.
+
+Hand-editing gold to match the graph is not allowed. **All data is synthetic** (Synthea, plus
+hand-made test bundles); nothing here is clinically validated.
+
+## First-run values, before any fix
+
+All runs on 2026-12-11, same gold code, same spec.
+
+| run | converter | input | structured completeness | code binding, exact | code binding, lenient | extra edges (S25) |
+|---|---|---|---|---|---|---|
+| A | working tree when M3e started (M3-cohort changes in) | fixture | 1.0 (93 / 93) | 1.0 (17 / 17) | 1.0 | 0 |
+| A | same | 25-patient cohort | 1.0 (142,411 / 142,411) | 1.0 (24,474 / 24,474) | 1.0 | 0 |
+| B | as committed at the night's start (`ef0e820`) | 25-patient cohort | 1.0 (142,411 / 142,411) | **0.99571** (24,369 / 24,474) | 1.0 | 105 `CODED_AS` |
+| C | working tree when M3e started | crafted edge-shape bundle | **0.946** (53 / 56; 3 `START_TIME` missed) | **0.889** (8 / 9) | 1.0 | 1 `CODED_AS`, 1 `PERFORMED_BY` |
+
+- **Run A** is the first comparison gold ever made. It found nothing on the cohort.
+- **Run B** runs the same gold against the converter as it was before tonight's M3-cohort part. That
+  part had already fixed one Synthea shape (G0) from reading raw bundles, before gold existed. Run B
+  shows the comparison would have caught it: all 105 CarePlans miss exact binding.
+- **Run C** uses a crafted bundle of shapes the cohort does not contain, written after reading both
+  sides for places they might differ. It is kept as
+  `tests/test_structural.py::test_gold_and_converter_agree_on_edge_shapes`.
+
+Completeness is recall, so an extra edge (G0, G3) lowers exact code binding but not completeness.
+
+## Disagreements
+
+| id | found by | what | count | class | resolution | regression test |
+|---|---|---|---|---|---|---|
+| G0 | run B | CarePlan bound the US Core `careplan-category\|assess-plan` classifier as a `CODED_AS` code next to its SNOMED code (the plan's display, read from that first category, was also empty; displays are not scored). Example: `CarePlan/08b15ddb-727e-175d-071b-1b103a58ae04`, gold `{SNOMED 53950000}`, graph adds `assess-plan` | 105 CarePlans (all in the cohort) | graph bug (S14) | fixed in the M3-cohort part, before gold existed | `test_synthea_shapes.py::test_careplan_us_core_category_is_not_its_code` |
+| G1 | run C | A Period with only an `end` (`Observation.effectivePeriod`, `Condition.onsetPeriod`) stopped the start-time search, so the node had no `effective_start` even when `issued` or `recordedDate` was there | 2 in the crafted bundle; 0 in the cohort | graph bug (S16) | `_times` now takes the start from the next element when a Period has none | `test_synthea_shapes.py::test_period_with_only_an_end_falls_back_to_the_next_start` |
+| G2 | run C | `Immunization.recorded` was not a start fallback, so an Immunization with only `occurrenceString` had no start | 1; 0 in the cohort | graph bug (S16) | `recorded` added to the converter's record-time fallbacks | `test_synthea_shapes.py::test_immunization_recorded_is_the_fallback_start` |
+| G3 | run C | A CarePlan category CodeableConcept holding both the US Core classifier and a real code kept the classifier (G0's fix dropped only concepts made of classifier codings) | 1; 0 in the cohort | graph bug (S14) | classifier codings are dropped one by one; a concept left with no coding is dropped | `test_synthea_shapes.py::test_careplan_mixed_category_drops_only_the_us_core_coding` |
+| G4 | run C (diagnostic) | A conditional reference matching two entries (two Practitioners with one NPI) resolved to whichever was indexed last, an arbitrary `PERFORMED_BY` edge | 1; 0 in the cohort | graph bug (S5) | an ambiguous identifier no longer resolves; the reference becomes a flagged, counted stub | `test_synthea_shapes.py::test_ambiguous_conditional_reference_makes_a_stub_not_an_arbitrary_edge` |
+| G5 | review of M3e (crafted pair) | Two copies of one resource with the same `meta.lastUpdated`: the converter broke the tie on `meta.versionId` compared as text (`'9' > '10'`), not on input order. With v9 first and v10 second it kept v9; gold kept v10. Completeness on the pair was 4 / 5 (`START_TIME` missed) | 1 pair; 0 in the cohort (no duplicates) | graph bug (S4) | `versionId` is no longer used; on a `lastUpdated` tie the copy later in input order is kept | `test_synthea_shapes.py::test_duplicate_tie_keeps_later_copy` |
+| G6 | review of M3e (crafted pair) | The converter registered identifiers from every copy of a duplicated resource, including the copy it discarded. A conditional reference through an identifier that only the older, discarded copy carried made a `PERFORMED_BY` edge; gold left it unresolved. 1 extra `PERFORMED_BY` edge (S25) | 1; 0 in the cohort (no duplicates) | graph bug (S4, S5) | identifiers are registered after indexing, from the kept copy only | `test_synthea_shapes.py::test_discarded_duplicate_identifier_does_not_resolve` |
+
+**Gold bugs:** none found in the gold facts. Gold matched the hand-written fixture list
+(`tests/test_gold.py::test_gold_facts_on_fixture_equal_hand_written_list`) on its first run, before
+any comparison with the graph. Review found one crash in the template counts (`gold/feasibility.py`,
+not compared with the graph): T02 failed when none of the encounters where a condition was first
+diagnosed had a start. Such a condition now gives no T02 candidate. No count on the cohort changed
+(`tests/test_structural.py::test_feasibility_undated_diagnosis_encounter`).
+
+**Spec ambiguities:** none resolved in this part. The spec decisions below change no count today but
+are listed so a reader can challenge them:
+
+- `CarePlan.activity.detail.reasonReference` (165 references in the cohort) is out of scope (S9): it
+  is the reason for one activity, not for the plan. The converter does not use it either. Had the spec
+  made it a plan `REASON`, those 165 would be graph misses.
+- `DocumentReference` start time is `date`, when the note was written (S16). In this cohort `date`
+  and `context.period.start` differ in all 1,470 notes, by 0.02 to under 1 second. Had the spec chosen
+  `context.period.start`, all 1,470 note `START_TIME` facts would miss.
+- `PERFORMED_BY` facts exist only for Practitioner and Organization targets (S15). No in-scope
+  resource in the cohort points a performer element anywhere else. CareTeam lists the patient as a
+  member, but CareTeam is out of scope.
+- `Condition.verificationStatus = refuted` is not negation (S11). The cohort has none.
+
+## What the scores do and do not show
+
+- G0 to G6 are fixed. The cohort's numbers are the same as run A: structured completeness 1.0,
+  code binding 1.0 exact and lenient. `results/structural/metrics.json` holds them. The G1 to G6 fixes
+  leave the cohort graph unchanged (same `graph_sha256`, `289ef138…`), because none of those shapes
+  is in it.
+- The first gold run on the cohort (run A) scored 1.0 on both metrics. No converter fix was made in
+  response to gold on the cohort. The one cohort bug, G0, was fixed before gold existed, from reading
+  raw bundles. The 0.99571 of run B comes from a later, retroactive run of today's gold against the
+  converter as committed at the night's start (`ef0e820`). It shows the metric would have caught G0;
+  it is not a value the metric found and that a fix then raised. G1 to G6 were found on crafted
+  bundles, not on the cohort.
+- `tests/test_structural.py::test_structural_fresh_and_floor` keeps completeness ≥ 0.95 and binding
+  ≥ 0.90 as a regression floor. The first-run values stay in the table above.
+- Structured completeness and code binding near 1.0 mostly confirm that the converter agrees with an
+  independent reading of the same well-formed Synthea FHIR.
+- Gold is separate code, written by the same author from the same spec in the same session.
+  Independence is at the code level only (`tests/test_gold.py` checks the imports). The spec was
+  written **after** reading the converter. Where PLAN.md was silent (code elements per type, start-time
+  elements, the note's `date`), the spec mostly chose what the converter already did. Agreement on
+  those rules shows that two implementations agree. It does not show that the rule is right.
+- Gold checks 93,268 of the graph's 97,139 asserted edges (96.0%). The other 3,871 are edges of
+  out-of-scope types (CareTeam, ImagingStudy, Device, SupplyDelivery, Location) and `HAS_VALUE`.
+  `graph_coverage` in the results file lists them. `MEMBER_OF` and `DIAGNOSIS` have 0 gold facts in
+  the cohort and are reported as "0 in cohort". Only the crafted bundle exercises them (1 each).

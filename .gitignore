@@ -17,3 +17,7 @@ out/
 .cache/
 tools/
 output/
+
+# Raw LLM/eval outputs and local model weights (never committed)
+results/**/raw/
+*.gguf

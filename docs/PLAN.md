@@ -34,7 +34,7 @@ When the same resource appears twice, the copy with the newer `meta.lastUpdated`
 
 | Edge | From → To | Source | Kind |
 |---|---|---|---|
-| `HAS_ENCOUNTER`, `HAS_CONDITION`, `HAS_FINDING` (Observation), `PRESCRIBED`, `UNDERWENT` (Procedure), `RECEIVED` (Immunization), `HAS_ALLERGY`, `HAS_REPORT`, `HAS_NOTE`, … | Patient → event | `subject` / `patient` | asserted |
+| `HAS_ENCOUNTER`, `HAS_CONDITION`, `HAS_FINDING` (Observation), `PRESCRIBED`, `UNDERWENT` (Procedure), `RECEIVED` (Immunization), `HAS_ALLERGY`, `HAS_REPORT`, `HAS_NOTE`, `ADMINISTERED` (MedicationAdministration), `HAS_CAREPLAN`, … | Patient → event | `subject` / `patient` | asserted |
 | `NOT_PRESCRIBED`, `NOT_UNDERWENT`, … | Patient → event that did not happen | `doNotPerform`, status `not-done` / `not-taken` / `declined` (node gets `negated: true`; left out of queries and time chains by default; `entered-in-error` records are skipped and counted) | asserted |
 | `DURING` / `IN_EPISODE` | event → Encounter / EpisodeOfCare | `encounter`, `context` (MedicationAdministration etc.), `context.encounter` (DocumentReference) | asserted |
 | `CODED_AS` | event → Concept | `code`, `vaccineCode`, `medicationCodeableConcept`, `medicationReference→Medication.code` | asserted |
@@ -61,8 +61,9 @@ and never turned into positive facts.
 
 ## Evaluation (matches Table 1 of the proposal)
 
-Gold answers are computed from the raw FHIR bundle and note seeds by **separate code** that never reads the graph,
-so the graph is never graded against itself.
+Gold answers are computed from the raw FHIR bundle and note seeds by **separate code** that never reads the graph.
+Independence is at the code level only: the structural spec ([eval-spec.md](eval-spec.md)) was written after
+reading the converter and, where this plan was silent, mostly follows the converter's choices.
 
 | Metric | Definition | Target |
 |---|---|---|
@@ -79,6 +80,13 @@ so the graph is never graded against itself.
 - **M1, FHIR → graph:** typed model, bundle parser, reference resolution, concept nodes, provenance, JSON export, CLI `medigraph build`. Tests on a hand-written fixture bundle. *(done)*
 - **M2, time:** `PRECEDES` and `NEXT_IN_SERIES` edges, and a CLI `medigraph query` for common traversals in pure Python. *(done)*
 - **M3, Synthea cohort:** pinned generator script, a committed 25-patient seeded cohort, a stats report.
+  Includes M3e, structural gold: gold facts computed from the raw FHIR by separate code, the rulebook in
+  [eval-spec.md](eval-spec.md), and `medigraph eval structural`. *(works on a 25-patient synthetic Synthea
+  cohort. The first gold run on the cohort scored structured completeness 1.0 and code binding 1.0,
+  with no fix made in response to it; the one cohort bug (G0) had been fixed before gold existed. A
+  later, retroactive run against the converter as it stood before M3 gave exact binding 0.9957, so the
+  metric would have caught G0. Six more converter bugs were found on crafted shapes that the cohort
+  does not contain; see [eval-disagreements.md](eval-disagreements.md).)*
 - **M4, Neo4j:** Cypher loader (batched `UNWIND`), docker-compose, an integration test against a live Neo4j in CI.
 - **M5, notes:** generator for injected note-only facts, an open dictionary + negation extractor, a MedCAT v2 adapter (optional extra).
 - **M6, gold + eval:** separate gold builder, the 100-question multi-hop suite (template-based, ≥ 3 hops), the metrics above, `medigraph eval`.

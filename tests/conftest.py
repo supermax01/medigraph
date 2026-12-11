@@ -30,3 +30,45 @@ def graph(bundles: list[dict]) -> Graph:
 
 
 NOTE = "DocumentReference/00000000-0000-4000-8000-000000000070"
+
+
+# ---- the committed Synthea cohort (synthetic; not real people) ---------------------------------------
+ROOT = Path(__file__).resolve().parents[1]
+COHORT_DIR = ROOT / "data" / "cohort"
+MANIFEST = ROOT / "data" / "MANIFEST.cohort.json"
+COHORT_TOML = ROOT / "scripts" / "cohort" / "cohort.toml"
+STATS_MD = ROOT / "docs" / "cohort-stats.md"
+
+
+def load_make_cohort():
+    """Import scripts/cohort/make_cohort.py (a script, not a package module)."""
+    import importlib.util
+    import sys
+
+    name = "medigraph_make_cohort"
+    if name in sys.modules:
+        return sys.modules[name]
+    spec = importlib.util.spec_from_file_location(name, ROOT / "scripts" / "cohort" / "make_cohort.py")
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture(scope="session")
+def cohort():
+    """One build of the committed cohort per test session."""
+    from medigraph.cli import collect_bundles
+    from medigraph.cohort_stats import build_cohort
+
+    bundles, skipped = collect_bundles([COHORT_DIR])
+    assert not skipped, skipped
+    return build_cohort(bundles)
+
+
+@pytest.fixture(scope="session")
+def cohort_stats(cohort):
+    from medigraph.cohort_stats import collect
+
+    return collect(cohort)
