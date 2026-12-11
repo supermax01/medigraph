@@ -98,6 +98,19 @@ NOT_DONE_STATUSES = frozenset({"not-done", "not-taken", "declined"})
 ERROR_STATUS = "entered-in-error"
 
 
+def entered_in_error(res: dict[str, Any]) -> bool:
+    """``status`` entered-in-error, or a ``verificationStatus`` coding entered-in-error (eval-spec S10).
+
+    Condition and AllergyIntolerance have no ``status``; ``verificationStatus`` is how they say it.
+    """
+    if res.get("status") == ERROR_STATUS:
+        return True
+    vs = res.get("verificationStatus")
+    return isinstance(vs, dict) and any(
+        isinstance(c, dict) and c.get("code") == ERROR_STATUS for c in _as_list(vs.get("coding"))
+    )
+
+
 def _as_list(x: Any) -> list[Any]:
     """FHIR elements that are 0..1 in one resource are 0..* in another; accept both shapes."""
     if x is None:
@@ -348,8 +361,17 @@ class _Builder:
         return target
 
     def add_codes(self, owner: str, cc: Any, etype: str, path: str) -> list[str]:
-        """Link a node to one Concept per coding in a CodeableConcept, Coding, or list of them."""
+        """Link a node to one Concept per coding in a CodeableConcept, Coding, or list of them.
+
+        For ``CODED_AS``, the edge to the first coding (the primary coding, D9 and eval-spec S14) gets
+        ``primary: true``, unless the node already has a primary ``CODED_AS`` edge. Questions match a
+        concept parameter, a first diagnosis, an encounter type or a reason target on the primary
+        coding only (docs/questions.md), so the graph has to say which coding that is.
+        """
         ids: list[str] = []
+        mark = etype == "CODED_AS" and not any(
+            e.props.get("primary") for e in self.g.out_edges(owner, "CODED_AS")
+        )
         for item in _as_list(cc):
             if not isinstance(item, dict):
                 continue
@@ -369,7 +391,8 @@ class _Builder:
                     code=code,
                     display=coding.get("display") or item.get("text"),
                 )
-                self.g.add_edge(owner, etype, cid, Provenance(Kind.ASSERTED, owner, path))
+                extra = {"primary": True} if mark and not ids else {}
+                self.g.add_edge(owner, etype, cid, Provenance(Kind.ASSERTED, owner, path), **extra)
                 ids.append(cid)
         return ids
 
@@ -395,7 +418,7 @@ class _Builder:
         if rtype in self.exclude:
             self.report.resources_skipped[rtype] += 1
             return
-        if res.get("status") == ERROR_STATUS:
+        if entered_in_error(res):
             self.report.resources_entered_in_error[rtype] += 1
             return
         nid = f"{rtype}/{rid}"
@@ -514,13 +537,15 @@ class _Builder:
         ref = ref_obj.get("reference", "")
         if ref.startswith("#") and ref in contained:
             med_node = self.g.node(contained[ref])
-            codes = [e.dst for e in self.g.out_edges(med_node.id, "CODED_AS")]
-            for cid in codes:
+            med_edges = self.g.out_edges(med_node.id, "CODED_AS")
+            codes = [e.dst for e in med_edges]
+            for e in med_edges:  # the Medication's primary coding is the order's primary coding
                 self.g.add_edge(
                     nid,
                     "CODED_AS",
-                    cid,
+                    e.dst,
                     Provenance(Kind.ASSERTED, nid, f"{rtype}.medicationReference→contained"),
+                    **({"primary": True} if e.props.get("primary") else {}),
                 )
             if med_node.props.get("display"):
                 self.g.node(nid).props.setdefault("display", med_node.props["display"])
@@ -596,10 +621,12 @@ def _core_props(res: dict[str, Any]) -> dict[str, Any]:
         vq = res.get("valueQuantity")
         if isinstance(vq, dict) and "value" in vq:
             p["value"] = vq["value"]
+            p["value_type"] = "Quantity"
             p["unit"] = vq.get("unit") or vq.get("code")
         for k in ("valueString", "valueBoolean", "valueInteger"):
             if k in res:
                 p["value"] = res[k]
+                p["value_type"] = k[len("value") :]  # which value[x] the value came from
         comps = res.get("component")
         if comps:
             p["components"] = [_component(c) for c in _as_list(comps) if isinstance(c, dict)]
@@ -609,6 +636,7 @@ def _core_props(res: dict[str, Any]) -> dict[str, Any]:
         category = _first_code(res.get("category"))
         if category:
             p["category"] = category
+            p["categories"] = _all_codes(res.get("category"))  # "is it a lab": any category coding
     if rtype == "CarePlan":
         us_core = [
             c
@@ -644,6 +672,17 @@ def _first_code(ccs: Any) -> str | None:
             if isinstance(c, dict) and c.get("code"):
                 return str(c["code"])
     return None
+
+
+def _all_codes(ccs: Any) -> list[str]:
+    """Every distinct code of every coding of every CodeableConcept, in document order."""
+    out: dict[str, None] = {}
+    for cc in _as_list(ccs):
+        if isinstance(cc, dict):
+            for c in _as_list(cc.get("coding")):
+                if isinstance(c, dict) and c.get("code"):
+                    out[str(c["code"])] = None
+    return list(out)
 
 
 def _component(c: dict[str, Any]) -> dict[str, Any]:

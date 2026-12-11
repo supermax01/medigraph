@@ -1,0 +1,73 @@
+"""Committed question-suite results: metrics re-score to the committed files, and the README block
+equals ``medigraph eval report --readme`` output (D29). Synthetic data only."""
+
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+
+from medigraph.eval import report, runner
+from tests.conftest import ROOT
+
+EVAL = ROOT / "data" / "eval"
+
+
+# The committed question-suite runs, named explicitly: a run someone makes locally under results/ (the
+# README's examples write to out/) must not change what these tests compare. M7 adds its runs here.
+COMMITTED_RUNS = ("oracle-cypher-v1", "oracle-python-v1")
+
+
+@pytest.fixture
+def runs(monkeypatch) -> list[Path]:
+    monkeypatch.chdir(ROOT)  # the block names runs by their path under results/
+    found = report.find_runs(Path("results"))
+    assert {p.name for p in found} >= set(COMMITTED_RUNS)
+    return [Path("results") / name for name in COMMITTED_RUNS]
+
+
+def test_readme_block_equals_report_output(runs) -> None:
+    assert report.readme_block(ROOT / "README.md") == report.block(runs), (
+        "stale: run `medigraph eval report --readme README.md`"
+    )
+
+
+def test_committed_metrics_and_table_rescore_identically(runs, tmp_path) -> None:
+    for run in runs:
+        copy = tmp_path / run.name
+        shutil.copytree(ROOT / run, copy)
+        runner.score(copy, eval_dir=EVAL)
+        for name in ("metrics.json", "TABLE1.md"):
+            assert (copy / name).read_text(encoding="utf-8") == (ROOT / run / name).read_text(
+                encoding="utf-8"
+            ), (
+                run,
+                name,
+            )
+
+
+def test_results_are_labelled_and_name_the_graph(runs, cohort) -> None:
+    sha = cohort.graph.content_sha256()
+    for run in runs:
+        for name in ("config.json", "metrics.json"):
+            d = json.loads((ROOT / run / name).read_text(encoding="utf-8"))
+            assert d["data_label"] == "synthetic" and d["graph_sha256"] == sha, (run, name)
+        m = json.loads((ROOT / run / "metrics.json").read_text(encoding="utf-8"))
+        if m["system_kind"] == "oracle":
+            assert m["note"] == "graph construction check, not question answering"
+            assert m["target"] is None and m["met"] is None  # never scored against the 0.75 target
+        assert "synthetic" in (ROOT / run / "README.md").read_text(encoding="utf-8").lower()
+
+
+def test_rewrite_readme_replaces_only_the_block(tmp_path, runs) -> None:
+    readme = tmp_path / "README.md"
+    readme.write_text(f"before\n{report.START}\nSTALE-BLOCK\n{report.END}\nafter\n", encoding="utf-8")
+    assert report.rewrite_readme(readme, runs)
+    text = readme.read_text(encoding="utf-8")
+    assert text.startswith("before\n") and text.endswith("\nafter\n") and "STALE-BLOCK" not in text
+    assert not report.rewrite_readme(readme, runs)  # idempotent
+    readme.write_text("no markers\n", encoding="utf-8")
+    with pytest.raises(ValueError):
+        report.rewrite_readme(readme, runs)

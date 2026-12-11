@@ -37,7 +37,7 @@ When the same resource appears twice, the copy with the newer `meta.lastUpdated`
 | `HAS_ENCOUNTER`, `HAS_CONDITION`, `HAS_FINDING` (Observation), `PRESCRIBED`, `UNDERWENT` (Procedure), `RECEIVED` (Immunization), `HAS_ALLERGY`, `HAS_REPORT`, `HAS_NOTE`, `ADMINISTERED` (MedicationAdministration), `HAS_CAREPLAN`, … | Patient → event | `subject` / `patient` | asserted |
 | `NOT_PRESCRIBED`, `NOT_UNDERWENT`, … | Patient → event that did not happen | `doNotPerform`, status `not-done` / `not-taken` / `declined` (node gets `negated: true`; left out of queries and time chains by default; `entered-in-error` records are skipped and counted) | asserted |
 | `DURING` / `IN_EPISODE` | event → Encounter / EpisodeOfCare | `encounter`, `context` (MedicationAdministration etc.), `context.encounter` (DocumentReference) | asserted |
-| `CODED_AS` | event → Concept | `code`, `vaccineCode`, `medicationCodeableConcept`, `medicationReference→Medication.code` | asserted |
+| `CODED_AS` | event → Concept (the edge to the primary coding has `primary: true`) | `code`, `vaccineCode`, `medicationCodeableConcept`, `medicationReference→Medication.code` | asserted |
 | `HAS_VALUE` | Observation → Concept | `valueCodeableConcept` | asserted |
 | `MODALITY`, `BODY_SITE` | ImagingStudy → Concept | `series.modality`, `series.bodySite` | asserted |
 | `REASON` | event → Condition or Concept | `reasonReference`, `reasonCode`, `addresses` | asserted |
@@ -96,6 +96,17 @@ reading the converter and, where this plan was silent, mostly follows the conver
   tests against the digest-pinned container; see [neo4j.md](neo4j.md).)*
 - **M5, notes:** generator for injected note-only facts, an open dictionary + negation extractor, a MedCAT v2 adapter (optional extra).
 - **M6, gold + eval:** separate gold builder, the 100-question multi-hop suite (template-based, ≥ 3 hops), the metrics above, `medigraph eval`.
+  *(M6a, the structured part: suite v1 is frozen with 58 questions on the 25-patient synthetic cohort, all
+  discriminative, gold from raw FHIR; only the 10 T09 questions have a temporal join, and each question's
+  closest shortcut would still score a mean F1 of 0.549. The target was 80 structured questions from 8
+  templates, and it was missed because five planned templates failed the selection rules and only three
+  reserves passed (see [questions.md](questions.md)). `medigraph eval run|score|report|explain` work; the Python oracle and the
+  canonical Cypher agree with gold on every question, which is a graph construction check, not question
+  answering. The trap fixture found one spec gap (entered-in-error via `verificationStatus`), now covered
+  by S10 on both sides. A review then found two oracle-side gaps that the cohort does not exercise
+  (matching parameters on any coding instead of the primary coding; reading only the first category
+  coding and any value type); both are fixed, with trap cases for each (see
+  [eval-disagreements.md](eval-disagreements.md)). M6b, the 20 note questions, waits for M5.)*
 - **M7, NL → Cypher:** LLM translator, schema checker, hallucination metric, the RAG and long-context baselines.
 - **M8, extras:** PrimeKG cross-links, `CONTRAINDICATES`, RDF export, a GNN-ready export (PyG `HeteroData`).
 

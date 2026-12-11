@@ -43,7 +43,14 @@ def _imports(path: Path) -> list[tuple[int, str]]:
 def test_gold_independent_ast() -> None:
     """gold/ imports only the standard library and medigraph.gold.*, and never imports dynamically."""
     files = sorted(GOLD_DIR.glob("*.py"))
-    assert {f.name for f in files} >= {"__init__.py", "raw.py", "facts.py", "feasibility.py"}
+    assert {f.name for f in files} >= {
+        "__init__.py",
+        "raw.py",
+        "facts.py",
+        "feasibility.py",
+        "templates.py",
+        "suite.py",
+    }
     for f in files:
         for level, module in _imports(f):
             if level == 0:
@@ -72,16 +79,42 @@ def _modules_after_import(*modules: str) -> list[str]:
     return json.loads(proc.stdout)
 
 
+GOLD_MODULES = {
+    "medigraph",
+    "medigraph.gold",
+    "medigraph.gold.raw",
+    "medigraph.gold.facts",
+    "medigraph.gold.feasibility",
+    "medigraph.gold.templates",
+    "medigraph.gold.suite",
+}
+
+
 def test_gold_independent_sys_modules() -> None:
-    """Importing all of gold (and running it) loads no other medigraph module."""
-    loaded = _modules_after_import("medigraph.gold.raw", "medigraph.gold.facts", "medigraph.gold.feasibility")
-    assert set(loaded) <= {
-        "medigraph",
-        "medigraph.gold",
+    """Importing all of gold loads no other medigraph module."""
+    loaded = _modules_after_import(
         "medigraph.gold.raw",
         "medigraph.gold.facts",
         "medigraph.gold.feasibility",
-    }, loaded
+        "medigraph.gold.templates",
+        "medigraph.gold.suite",
+    )
+    assert set(loaded) <= GOLD_MODULES, loaded
+
+
+def test_gold_suite_run_loads_no_other_medigraph_module() -> None:
+    """Building a whole question suite (on the trap fixture) still loads only gold modules."""
+    code = (
+        "import json, sys\n"
+        "from medigraph.gold.raw import read_inputs\n"
+        "from medigraph.gold.suite import suite_texts\n"
+        "raw, _ = read_inputs(['tests/fixtures/trap'])\n"
+        "texts = suite_texts(raw, None)\n"
+        "assert texts\n"
+        "print(json.dumps(sorted(m for m in sys.modules if m.split('.')[0] == 'medigraph')))"
+    )
+    proc = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, check=True)
+    assert set(json.loads(proc.stdout)) <= GOLD_MODULES, proc.stdout
 
 
 def test_eval_spec_does_not_import_the_converter() -> None:

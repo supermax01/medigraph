@@ -585,3 +585,33 @@ def test_discarded_duplicate_identifier_does_not_resolve() -> None:
     sc = m["structured_completeness"]
     assert sc["by_type"]["PERFORMED_BY"]["matched"] == sc["by_type"]["PERFORMED_BY"]["total"] == 1
     assert m["graph_edges_without_gold_fact"]["by_type"] == {}
+
+
+def test_condition_verification_status_entered_in_error_makes_no_node_or_fact() -> None:
+    """Trap-fixture finding (docs/eval-disagreements.md, Q1): eval-spec S10 named only ``status``, but a
+    Condition (or AllergyIntolerance) says "entered in error" with ``verificationStatus``. Gold and the
+    converter both kept such a Condition, so it could be a "first diagnosis". S10 now covers both forms;
+    neither side lifts the record."""
+    patient = {"resourceType": "Patient", "id": "p"}
+    wrong = {
+        "resourceType": "Condition",
+        "id": "c-err",
+        "verificationStatus": {
+            "coding": [
+                {
+                    "system": "http://terminology.hl7.org/CodeSystem/condition-ver-status",
+                    "code": "entered-in-error",
+                }
+            ]
+        },
+        "code": {"coding": [{"system": SCT, "code": "714628002"}]},
+        "subject": {"reference": "urn:uuid:p"},
+        "onsetDateTime": "2019-06-01",
+    }
+    right = {**wrong, "id": "c-ok", "verificationStatus": {"coding": [{"code": "confirmed"}]}}
+    gold, g, m = _gold_and_graph(_collection(patient, wrong, right))
+    assert "Condition/c-err" not in g and "Condition/c-ok" in g
+    assert not [f for f in gold.facts if "Condition/c-err" in (f.src, f.dst)]
+    assert gold.counts["entered_in_error"] == {"Condition": 1}
+    assert m["structured_completeness"]["micro"] == 1.0
+    assert m["graph_edges_without_gold_fact"]["by_type"] == {}

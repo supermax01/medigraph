@@ -330,6 +330,13 @@ def test_every_results_file_is_labelled_synthetic() -> None:
         assert json.loads(p.read_text(encoding="utf-8")).get("data_label") == "synthetic", p
     for folder in {p.parent for p in files}:
         assert "synthetic" in (folder / "README.md").read_text(encoding="utf-8").lower(), folder
+    # every row of every results .jsonl (predictions.jsonl; M7 adds llm_cache.jsonl) carries it too
+    rows = [p for p in (ROOT / "results").rglob("*.jsonl") if "raw" not in p.parts]
+    assert rows
+    for p in rows:
+        for i, line in enumerate(p.read_text(encoding="utf-8").splitlines()):
+            if line.strip():
+                assert json.loads(line).get("data_label") == "synthetic", (p, i)
 
 
 def test_feasibility_undated_diagnosis_encounter() -> None:

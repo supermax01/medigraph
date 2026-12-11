@@ -73,6 +73,19 @@ OUT_OF_SCOPE_PREFIXES = ("CarePlan.activity.",)
 
 NOT_DONE = frozenset({"not-done", "not-taken", "declined"})  # S11
 ERROR = "entered-in-error"  # S10
+
+
+def entered_in_error(res: dict[str, Any]) -> bool:
+    """S10: ``status`` entered-in-error, or a ``verificationStatus`` coding entered-in-error (Condition,
+    AllergyIntolerance: their only way to say it)."""
+    if res.get("status") == ERROR:
+        return True
+    vs = res.get("verificationStatus")
+    return isinstance(vs, dict) and any(
+        isinstance(c, dict) and c.get("code") == ERROR for c in as_list(vs.get("coding"))
+    )
+
+
 US_CORE_CAREPLAN = "http://hl7.org/fhir/us/core/CodeSystem/careplan-category"  # S14
 LABELS = {"DocumentReference": "Note"}
 
@@ -258,7 +271,7 @@ class _Gold:
         if item.rtype not in IN_SCOPE and item.rtype not in FOLDED:
             self.out.count("references_to_out_of_scope", item.rtype)
             return None
-        if item.res.get("status") == ERROR:
+        if entered_in_error(item.res):
             self.out.count("references_to_entered_in_error", item.rtype)
             return None
         return item
@@ -301,7 +314,7 @@ class _Gold:
             return
         if rtype not in IN_SCOPE:
             raise GoldShapeError(f"{nid}: resource type {rtype} is neither in scope nor allow-listed")
-        if res.get("status") == ERROR:  # S10
+        if entered_in_error(res):  # S10
             self.out.count("entered_in_error", rtype)
             return
         self.check_reference_elements(item)

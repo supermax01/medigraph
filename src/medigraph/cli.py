@@ -143,6 +143,163 @@ def cmd_eval_feasibility(args: argparse.Namespace) -> int:
     return 0
 
 
+MANIFEST_NAME = "MANIFEST.cohort.json"  # lives next to the cohort folder: data/MANIFEST.cohort.json
+
+
+def cohort_manifest(cohort: Sequence[str], manifest: Path | None, no_manifest: bool) -> Path | None:
+    """The cohort manifest whose sha256 goes into the suite lock.
+
+    ``--manifest`` if given (it must exist), else ``MANIFEST.cohort.json`` in the folder that holds
+    the first ``--cohort`` folder, wherever the command runs from. A missing manifest is an error;
+    only ``--no-manifest`` writes ``cohort_manifest_sha256: null``, and then on purpose.
+    """
+    if no_manifest:
+        if manifest is not None:
+            raise ValueError("--manifest and --no-manifest exclude each other")
+        return None
+    if manifest is not None:
+        if not manifest.is_file():
+            raise FileNotFoundError(f"no cohort manifest at {manifest}")
+        return manifest
+    first = Path(cohort[0])
+    folder = first if first.is_dir() else first.parent
+    found = folder.parent / MANIFEST_NAME
+    if not found.is_file():
+        raise FileNotFoundError(
+            f"no cohort manifest at {found} (next to {folder}); pass --manifest PATH, or --no-manifest "
+            "to write cohort_manifest_sha256: null"
+        )
+    return found
+
+
+def cmd_gold(args: argparse.Namespace) -> int:
+    """Write the question suite: questions, gold answers, dev questions, coding map, selection, lock."""
+    import hashlib
+
+    from .gold import suite as gold_suite
+    from .gold.raw import read_inputs
+
+    if args.suite != gold_suite.SUITE:
+        raise ValueError(f"suite {args.suite} is not built yet (v2, the note questions, comes with M5/M6b)")
+    manifest = cohort_manifest(args.cohort, args.manifest, args.no_manifest)
+    raw, skipped = read_inputs(args.cohort)
+    manifest_sha = hashlib.sha256(manifest.read_bytes()).hexdigest() if manifest else None
+    texts = gold_suite.suite_texts(raw, manifest_sha)
+    written = gold_suite.write_suite(args.out, texts)
+    selection = json.loads(texts[gold_suite.SELECTION])
+    _print(
+        {
+            "out": str(args.out),
+            "files": [str(p) for p in written],
+            "cohort_manifest": str(manifest) if manifest else None,
+            "bundles": len(raw),
+            "skipped_non_bundle_files": len(skipped),
+            "questions": selection["questions"],
+            "discriminative": selection["discriminative"],
+            "test_templates": selection["final_test_templates"],
+            "dev_templates": selection["final_dev_templates"],
+            "replaced": {
+                t: v.get("replaced_by")
+                for t, v in selection["templates"].items()
+                if v.get("status") == "replaced"
+            },
+        }
+    )
+    return 0
+
+
+def _run_context(args: argparse.Namespace):
+    from .eval.systems import RunContext
+
+    return RunContext(
+        graph_path=args.graph,
+        cohort=list(args.cohort),
+        env_file=args.env_file,
+        neo4j_uri=args.uri,
+        neo4j_user=args.user,
+        neo4j_password_env=args.password_env,
+    )
+
+
+def cmd_eval_run(args: argparse.Namespace) -> int:
+    from .eval import runner
+
+    m = runner.run(
+        args.system,
+        args.out,
+        eval_dir=args.eval_dir,
+        suite=args.suite,
+        split=args.split,
+        ctx=_run_context(args),
+        resume=args.resume,
+        max_minutes=args.max_minutes,
+    )
+    _print(_metrics_summary(args.out, m))
+    return 0
+
+
+def _metrics_summary(run_dir: Path, m: dict) -> dict:
+    h = m["headline_macro_f1_discriminative"]
+    return {
+        "run": str(run_dir),
+        "system": m["system"],
+        "data_label": m["data_label"],
+        "note": m["note"],
+        "n": m["n"],
+        "macro_f1_discriminative": h and {k: h[k] for k in ("value", "ci95_cluster", "ci95_iid", "n")},
+        "macro_f1_all": m["macro_f1_all"]["value"],
+        "micro_f1_all": m["micro_f1_all"],
+        "exact_match_rate": m["exact_match_rate"],
+    }
+
+
+def cmd_eval_score(args: argparse.Namespace) -> int:
+    from .eval import runner
+
+    _print([_metrics_summary(r, runner.score(r, eval_dir=args.eval_dir)) for r in args.runs])
+    return 0
+
+
+def cmd_eval_report(args: argparse.Namespace) -> int:
+    from .eval import report
+
+    runs = list(args.runs) or report.find_runs(args.results)
+    if args.readme:
+        changed = report.rewrite_readme(args.readme, runs)
+        print(f"{'rewrote' if changed else 'unchanged'}: {args.readme}", file=sys.stderr)
+    else:
+        print(report.block(runs))
+    return 0
+
+
+def cmd_eval_explain(args: argparse.Namespace) -> int:
+    from .eval import report, runner
+
+    split = "dev" if args.qid.startswith("dev-") else "test"
+    questions = {q["qid"]: q for q in runner.load_questions(args.eval_dir, args.suite, split)}
+    if args.qid not in questions:
+        raise ValueError(f"no question {args.qid} in suite {args.suite} ({split} split)")
+    gold = runner.load_answers(args.eval_dir, args.suite, split)[args.qid]
+    coding = runner.load_coding_map(args.eval_dir, args.suite)
+    predictions = []
+    for run in report.find_runs(args.results):
+        for row in runner.read_jsonl(run / "predictions.jsonl"):
+            if row["qid"] == args.qid:
+                norm, score = runner.score_answer(row.get("answer"), gold, coding)
+                predictions.append(
+                    {
+                        "run": run.as_posix(),
+                        "system": row["system"],
+                        "answer": sorted(norm.items),
+                        "unreadable": sorted(set(norm.dropped)),
+                        "error": row.get("error"),
+                        "f1": round(score.f1, 6),
+                    }
+                )
+    _print({"data_label": "synthetic", "question": questions[args.qid], **gold, "predictions": predictions})
+    return 0
+
+
 def cmd_stats(args: argparse.Namespace) -> int:
     _print(Graph.read_json(args.graph).stats())
     return 0
@@ -277,6 +434,60 @@ def build_parser() -> argparse.ArgumentParser:
     fe.add_argument("-o", "--output", type=Path, default=Path("results/structural/feasibility.json"))
     fe.set_defaults(func=cmd_eval_feasibility)
 
+    run = evs.add_parser(
+        "run",
+        help="answer a frozen question suite with one system (passes it only the text and the patient)",
+    )
+    run.add_argument(
+        "--system", required=True, help="oracle-python or oracle-cypher (M7 adds nl2cypher, rag, longctx)"
+    )
+    run.add_argument("--suite", default="v1")
+    run.add_argument("--split", choices=["test", "dev"], default="test")
+    run.add_argument("--eval-dir", type=Path, default=Path("data/eval"))
+    run.add_argument(
+        "--graph", type=Path, help="graph JSON for systems that read a graph (default: build --cohort)"
+    )
+    run.add_argument("--cohort", nargs="+", default=["data/cohort"], help="bundles to build the graph from")
+    run.add_argument("--resume", action="store_true", help="continue an interrupted run in --out")
+    run.add_argument("--max-minutes", type=float, help="stop starting new questions after this many minutes")
+    run.add_argument("--out", type=Path, required=True, help="results folder, e.g. results/oracle-python-v1")
+    _neo4j_connection_args(run)
+    run.set_defaults(func=cmd_eval_run)
+    sc = evs.add_parser("score", help="recompute metrics.json and TABLE1.md of results folders")
+    sc.add_argument("runs", nargs="+", type=Path)
+    sc.add_argument("--eval-dir", type=Path, default=Path("data/eval"))
+    sc.set_defaults(func=cmd_eval_score)
+    rp = evs.add_parser("report", help="one table over results folders; --readme rewrites the README block")
+    rp.add_argument("runs", nargs="*", type=Path, help="results folders (default: every question-suite run)")
+    rp.add_argument("--results", type=Path, default=Path("results"))
+    rp.add_argument("--readme", type=Path, help="rewrite the <!-- results:start/end --> block of this file")
+    rp.set_defaults(func=cmd_eval_report)
+    ex = evs.add_parser(
+        "explain", help="a question with its gold answer, evidence ids, shortcuts and predictions"
+    )
+    ex.add_argument("qid")
+    ex.add_argument("--suite", default="v1")
+    ex.add_argument("--eval-dir", type=Path, default=Path("data/eval"))
+    ex.add_argument("--results", type=Path, default=Path("results"))
+    ex.set_defaults(func=cmd_eval_explain)
+
+    gd = sub.add_parser(
+        "gold", help="write the question suite (questions, gold answers, dev, lock) from raw FHIR"
+    )
+    gd.add_argument("--cohort", nargs="+", required=True, help="bundle files or folders, as for build")
+    gd.add_argument("--out", type=Path, default=Path("data/eval"))
+    gd.add_argument("--suite", default="v1", choices=["v1", "v2"])
+    mf = gd.add_mutually_exclusive_group()
+    mf.add_argument(
+        "--manifest",
+        type=Path,
+        help=f"cohort manifest hashed into the lock (default: {MANIFEST_NAME} next to the --cohort folder)",
+    )
+    mf.add_argument(
+        "--no-manifest", action="store_true", help="write cohort_manifest_sha256: null into the lock"
+    )
+    gd.set_defaults(func=cmd_gold)
+
     neo = sub.add_parser("neo4j", help="load a built graph into Neo4j 5 (needs the neo4j extra)")
     neos = neo.add_subparsers(dest="neo4j_command", required=True)
     ld = neos.add_parser(
@@ -321,7 +532,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return int(args.func(args))
-    except (GraphError, ValueError, FileNotFoundError, Neo4jIOError, TimeoutError) as exc:
+    except (GraphError, ValueError, FileNotFoundError, Neo4jIOError, TimeoutError, KeyError) as exc:
         print(f"medigraph: error: {exc}", file=sys.stderr)
         return 2
 

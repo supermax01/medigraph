@@ -63,7 +63,10 @@ well-formed Synthea FHIR: they show that two implementations agree, not that the
   - contained resources other than a Medication used by `medicationReference`;
   - coded elements that are not code elements (S14): `Observation.valueCodeableConcept`
     (`HAS_VALUE`), categories, statuses. They are not scored here.
-- **S10. Entered in error.** A resource with `status` `entered-in-error` makes no facts at all.
+- **S10. Entered in error.** A resource with `status` `entered-in-error`, or with a
+  `verificationStatus` coding `entered-in-error` (how Condition and AllergyIntolerance, which have no
+  `status`, say it), makes no facts at all. *Amended in M6a (Q1 in
+  [eval-disagreements.md](eval-disagreements.md)): the rule first named only `status`.*
 - **S11. Negation.** A resource is negated when `doNotPerform` is `true` or its `status` is
   `not-done`, `not-taken` or `declined`. A negated resource keeps all its facts; only its patient link
   is marked negated (S13). `Condition.verificationStatus = refuted` is **not** treated as negation
@@ -97,7 +100,10 @@ Every fact names the node ids it connects. Concepts are written `system_uri|code
   the US Core careplan-category system (`http://hl7.org/fhir/us/core/CodeSystem/careplan-category`,
   the fixed `assess-plan` classifier, which says nothing about which plan it is). Patient,
   Practitioner and Organization have no code element. The **primary coding** is the first coding
-  that remains (D9).
+  that remains (D9). On the system side the converter marks the `CODED_AS` edge to it
+  `primary: true`, so graph queries can match on the primary coding as S19 and S21 do (the question
+  templates, docs/questions.md). Code binding (S24) compares the whole coding set and does not read
+  the flag.
 - **S15. Performers.** Only targets that are a Practitioner or an Organization make a fact; other
   target types are counted. Elements read:
 

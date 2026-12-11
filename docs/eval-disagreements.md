@@ -1,4 +1,4 @@
-# Gold vs graph disagreements (M3e)
+# Gold vs graph disagreements (M3e, M6a)
 
 Every disagreement between the gold facts (`src/medigraph/gold/`, raw FHIR only) and the graph
 (`src/medigraph/fhir.py`) is logged here and put in one class:
@@ -91,3 +91,64 @@ are listed so a reader can challenge them:
   out-of-scope types (CareTeam, ImagingStudy, Device, SupplyDelivery, Location) and `HAS_VALUE`.
   `graph_coverage` in the results file lists them. `MEMBER_OF` and `DIAGNOSIS` have 0 gold facts in
   the cohort and are reported as "0 in cohort". Only the crafted bundle exercises them (1 each).
+
+## Question suite v1 (M6a): oracles against gold
+
+The question templates add a second comparison: the Python oracle answers each suite question from the
+graph (`src/medigraph/eval/oracle.py`), and the canonical Cypher answers it from the graph loaded into
+Neo4j (`src/medigraph/cypher/templates.py`); gold comes from raw FHIR (`src/medigraph/gold/templates.py`).
+All three were written by the same author from the template rules in [questions.md](questions.md), in
+the same session. Agreement is a graph construction check, not question answering.
+
+### First comparison, before any reconciliation
+
+Run on 2026-12-11 on suite v1 as frozen, against the 25-patient synthetic cohort graph
+(`graph_sha256` `289ef138…`):
+
+| comparison | questions | agreement |
+|---|---|---|
+| oracle-python vs gold, set-F1 | 58 test + 30 dev | F1 = 1.0 on all 88 |
+| oracle-cypher vs oracle-python, answer sets | 58 test + 30 dev | equal on all 88; slowest canonical query 0.09 s |
+
+Nothing was changed in response: there was no disagreement to reconcile. The suite was chosen before the
+oracles existed, from raw-FHIR counts only (template selection never read the graph).
+
+- Known oracle-python misses on suite v1: none.
+
+### Trap fixture, first run before any fix
+
+`tests/fixtures/trap/eval_trap.json` (written by `tests/fixtures/make_eval_fixture.py`) has the traps
+listed in the plan; `tests/test_gold_fixture.py` holds hand-written answers for every template (34
+cases). On the first run gold matched 30 of 34, and the Python oracle 28 of its 32 (D3 has no oracle).
+Every miss came from one record, below (Q1). After the fix, gold, the Python oracle and the Cypher oracle
+(`tests/test_suite_neo4j_fixture.py`) match all hand-written answers.
+
+| id | found by | what | count | class | resolution | regression test |
+|---|---|---|---|---|---|---|
+| Q1 | trap fixture | A Condition marked `verificationStatus` = entered-in-error was kept by gold and by the converter, so it could be a "first diagnosis" (T02, R1, R6 and D2 on the fixture changed answer). S10 named only `status`, which Condition does not have | fixture: 1 Condition; cohort: 0 (all 1,114 Conditions and 31 AllergyIntolerances are `confirmed`) | spec ambiguity (S10) | S10 amended to cover `verificationStatus`; gold (`gold/facts.py`) and the converter (`fhir.py`) both skip such records. On the cohort no count changes: same graph (`289ef138…`), same structural metrics, same feasibility counts, same suite | `test_synthea_shapes.py::test_condition_verification_status_entered_in_error_makes_no_node_or_fact`, `test_gold_fixture.py` |
+
+### Review of M6a, before any system other than the oracles ran
+
+An independent review (2026-12-11) found two places where the Python oracle and the canonical Cypher
+followed a different rule from gold. Neither shape occurs in the cohort, so on the cohort both oracles
+still agree with gold on all 58 test and 30 dev questions, and no gold answer changed. Each is now a
+trap case with hand-written answers, checked against gold, the Python oracle and the Cypher oracle.
+
+| id | found by | what | count | class | resolution | regression test |
+|---|---|---|---|---|---|---|
+| Q2 | review | Gold matches a concept parameter, a first diagnosis (S19), an encounter type and a reason target (S21) on the primary coding only. The Python oracle and the canonical Cypher matched on any `CODED_AS` coding, and the graph could not tell which coding was primary | cohort: 0 (no parameter code is a secondary coding of any record); the trap fixture as it was then, plus one Condition coded [ICD-10-CM I10, SNOMED hypertension]: 6 of 67 candidates differed (T02, T08 twice, R1, R6, D2) | graph bug (system side: converter, oracle, Cypher) | the converter marks the `CODED_AS` edge to the primary coding `primary: true`; the oracle and the Cypher match on it (`CODED_AS {primary: true}`, and `CODED_AS*0..1 {primary: true}` after `REASON`) | `test_gold_fixture.py::test_primary_coding_variant_*`, `test_suite_neo4j_fixture.py::test_primary_coding_variant_cypher_equals_hand_written`, `test_m6a_review.py::test_coded_as_marks_the_primary_coding` |
+| Q3 | review | Gold counts an Observation as a lab when any category coding is `laboratory` and reads T09 values from `valueQuantity` only. The converter kept only the first category code, which the oracle and the Cypher read, and both took any numeric `value` (a `valueInteger` too) | cohort: 0 (each of the 12,317 cohort Observations has exactly one category coding, and none has a `valueInteger`); copies of the trap fixture: a local category coding first changed 5 answers (the review counted 6), a `valueInteger` changed 1 | graph bug (system side: converter, oracle, Cypher) | the converter keeps every category code (`categories`) and where the value came from (`value_type`); the oracle and the Cypher use `'laboratory' IN categories` and `value_type = 'Quantity'`. The trap fixture now puts a local category coding first on every Observation and has a `valueInteger` glucose | `test_gold_fixture.py` (T02 and T09 cases), `test_m6a_review.py::test_lab_is_any_category_coding_and_t09_reads_value_quantity_only` |
+
+The new edge and node props change the cohort graph's `graph_sha256` from `289ef138…` to `728dc7dc…`;
+the structural metrics and every count in them are unchanged. Both oracle runs were redone on the new
+graph: F1 1.0 on all 58 test questions, and the Cypher oracle equals the Python oracle on all 58 test
+and 30 dev questions.
+
+The same review found scoring and bookkeeping problems that are not gold-versus-graph disagreements and
+are fixed in the scorer and the runner: a secondary coding that is primary on another record counted as
+a false positive; unreadable answer items cost nothing; `--resume` could mix two systems or two graphs in
+one results folder; prediction rows had no `data_label`; `SUITE_v1.lock` hashed the gold code. See
+[questions.md](questions.md) for the suite files this changed (no question or gold answer changed).
+
+**Spec amendments in M6a:** S10 (Q1) only. S14 now also says that the converter marks the primary
+coding; that describes the system side and changes no rule.
