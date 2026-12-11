@@ -32,6 +32,7 @@ misread. Synthetic data only.
 
 from __future__ import annotations
 
+import itertools
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -114,20 +115,25 @@ def strip_literals(cypher: str) -> str:
 
 @dataclass(frozen=True)
 class Schema:
-    """Labels and relationship types with their property keys (from ``schema_from_graph``)."""
+    """Labels and relationship types with their property keys (from ``schema_from_graph``), and the
+    ``(source label, type, target label)`` triples of its ``patterns`` (used by :func:`join_shape`)."""
 
     labels: Mapping[str, frozenset[str]]
     types: Mapping[str, frozenset[str]]
+    patterns: frozenset[tuple[str, str, str]] = frozenset()
+    entity: str = "Entity"
 
     @classmethod
     def from_dict(cls, schema: Mapping[str, Any], *, loader: bool = True) -> Schema:
         labels = {k: frozenset(v) for k, v in schema["labels"].items()}
+        entity = schema.get("entity_label", "Entity")
         if loader:
             node_keys = frozenset().union(*labels.values()) if labels else frozenset()
-            labels[schema.get("entity_label", "Entity")] = node_keys
+            labels[entity] = node_keys
             labels.update(LOADER_LABELS)
         types = {k: frozenset(v) for k, v in schema["relationship_types"].items()}
-        return cls(labels, types)
+        patterns = frozenset((str(s), str(t), str(d)) for s, t, d in schema.get("patterns") or ())
+        return cls(labels, types, patterns, entity)
 
     def node_keys(self) -> frozenset[str]:
         return frozenset().union(*self.labels.values()) if self.labels else frozenset()
@@ -311,3 +317,447 @@ def describe(result: CheckResult) -> str:
         names = ", ".join(f"{u['kind']} {u['name']}" for u in result.unknown)
         return f"it uses names that are not in the schema: {names}"
     return ""
+
+
+# ---- join shape (a post-hoc measure, added 2026-12-11 after the frozen test-split runs) -------------
+#
+# The hallucination verdict above only asks whether each name exists. A query can use only real names
+# and still join them in a way the graph never does, e.g. ``(enc:Encounter)-[:PRESCRIBED]->(rx)`` where
+# the graph has ``(:Patient)-[:PRESCRIBED]->(:MedicationRequest)-[:DURING]->(:Encounter)``; such a query
+# passes the name check and returns nothing. :func:`join_shape` checks every relationship pattern whose
+# two endpoint labels are known against the schema's ``(source label, type, target label)`` triples
+# (``patterns`` of ``schema_from_graph``; the live ``neo4j_io.schema`` returns the same triples).
+SHAPE_VERDICTS = ("shape_ok", "wrong_direction", "wrong_endpoints", "unchecked")
+_CONNECTOR = re.compile(r"\s*(?P<left><)?\s*-\s*(?:\[(?P<body>[^\[\]]*)\])?\s*-\s*(?P<right>>)?\s*")
+_REL_BODY = re.compile(
+    rf"\s*(?P<var>{IDENT})?\s*"
+    rf"(?P<types>(?::\s*!?{IDENT}(?:\s*\|\s*:?\s*!?{IDENT})*)?)\s*"
+    r"(?P<len>\*\s*\d*\s*(?:\.\.\s*\d*)?)?\s*"
+    r"(?P<props>\{[^{}]*\})?\s*"
+)
+_TOKEN = re.compile(rf"(?P<neg>!?)\s*(?P<name>{IDENT})")
+_UNWIND_AS = re.compile(rf"\bUNWIND\s+(?P<x>{IDENT})\s+AS\s+(?P<y>{IDENT})", re.IGNORECASE)
+# Clause keywords that bound a scope, read only at the top level (outside every bracket and brace) and
+# not in a name's place (`x.with`, `:Union`, `$with`, `{with: 1}`, `AS with`); `STARTS WITH` and
+# `ENDS WITH` are string operators, not clauses.
+_NOT_A_NAME = r"(?<![\w.:$`])"
+_KW_UNION = re.compile(_NOT_A_NAME + r"UNION(?:\s+ALL)?\b(?!\s*:)", re.IGNORECASE)
+_KW_WITH = re.compile(_NOT_A_NAME + r"WITH\b(?!\s*:)", re.IGNORECASE)
+_KW_AFTER_WITH = re.compile(  # where a WITH's projection list ends
+    _NOT_A_NAME + r"(?:WHERE|ORDER\s+BY|SKIP|LIMIT|OPTIONAL\s+MATCH|MATCH|UNWIND|CALL|RETURN|WITH|UNION|"
+    r"CREATE|MERGE|DELETE|DETACH|SET|REMOVE|FOREACH|LOAD\s+CSV|FINISH)\b(?!\s*:)",
+    re.IGNORECASE,
+)
+_SUBQUERY_OPEN = re.compile(  # CALL { … }, CALL (x) { … }, EXISTS { … }, COUNT { … }, COLLECT { … }
+    _NOT_A_NAME + r"(?:CALL|EXISTS|COUNT|COLLECT)\s*(?:\([^()]*\)\s*)?\{", re.IGNORECASE
+)
+_PREV_WORD = re.compile(rf"(?P<w>{IDENT})\s*$")
+_ITEM_VAR = re.compile(rf"\s*(?P<x>{IDENT})\s*")
+_ITEM_ALIAS = re.compile(rf"\s*(?P<x>{IDENT})\s+AS\s+(?P<y>{IDENT})\s*", re.IGNORECASE)
+_ITEM_COLLECT = re.compile(
+    rf"\s*collect\s*\(\s*(?:DISTINCT\s+)?(?P<x>{IDENT})\s*\)\s+AS\s+(?P<y>{IDENT})\s*", re.IGNORECASE
+)
+_ITEM_OTHER = re.compile(rf".*\bAS\s+(?P<y>{IDENT})\s*", re.IGNORECASE | re.DOTALL)
+# A bracketless relationship (`-->`, `<--`, `--`) between the closing and opening parentheses of two node
+# patterns; bracketed ones are found with _REL. Used to count relationships no pattern was read for.
+_BARE_REL = re.compile(r"(?<=\))\s*(?P<left><)?\s*-\s*-\s*(?P<right>>)?\s*(?=\()")
+_REL_TAIL = re.compile(r"\s*-\s*(?P<right>>)?")
+_UNCHECKED_NO_TYPE = "no relationship type (any type matches)"
+_UNCHECKED_NO_LABEL = "an endpoint has no label in its scope"
+_UNCHECKED_UNKNOWN = "a label or type not in the schema (the hallucination rate counts it)"
+_UNCHECKED_LONG = "a variable-length path of more than one hop (the labels in between are unknown)"
+_UNCHECKED_UNREAD = "relationship pattern not understood"
+
+
+def _tokens(expr: str | None) -> tuple[list[str], bool]:
+    """The positive names of a label or type expression, and whether it negates any (``!X``)."""
+    names: list[str] = []
+    negated = False
+    for m in _TOKEN.finditer(expr or ""):
+        if m.group("neg"):
+            negated = True
+        else:
+            names.append(_name(m.group("name")))
+    return names, negated
+
+
+def _hops(spec: str | None) -> tuple[int, int | None]:
+    """(min, max) hops of a relationship pattern: ``(1, 1)`` when fixed, ``max`` None when unbounded.
+    ``*`` is 1 or more, ``*3`` exactly 3, ``*..3`` 1 to 3, ``*0..1`` 0 or 1, ``*2..`` 2 or more."""
+    if not spec:
+        return 1, 1
+    s = re.sub(r"\s+", "", spec)[1:]
+    if not s:
+        return 1, None
+    if ".." in s:
+        lo, hi = s.split("..", 1)
+        return (int(lo) if lo else 1), (int(hi) if hi else None)
+    return int(s), int(s)
+
+
+@dataclass
+class ShapeResult:
+    """The join-shape verdict of one query and of each of its relationship patterns.
+
+    ``verdict``: ``wrong_endpoints`` when some checked pattern has no triple with its type between its
+    labels in either direction; else ``wrong_direction`` when some checked pattern exists only reversed;
+    else ``shape_ok`` when at least one pattern was checked; else ``unchecked``.
+    """
+
+    verdict: str
+    patterns: list[dict[str, Any]] = field(default_factory=list)
+
+    def count(self, verdict: str) -> int:
+        return sum(p["verdict"] == verdict for p in self.patterns)
+
+    @property
+    def checked(self) -> int:
+        return len(self.patterns) - self.count("unchecked")
+
+    @property
+    def coverage(self) -> float | None:
+        return self.checked / len(self.patterns) if self.patterns else None
+
+    @property
+    def wrong(self) -> bool:
+        return bool(self.count("wrong_direction") or self.count("wrong_endpoints"))
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "verdict": self.verdict,
+            "patterns": self.patterns,
+            "checked": self.checked,
+            "unchecked": self.count("unchecked"),
+            "wrong_direction": self.count("wrong_direction"),
+            "wrong_endpoints": self.count("wrong_endpoints"),
+        }
+
+
+def _depths(masked: str) -> list[int]:
+    """The bracket depth (``()``, ``[]``, ``{}`` together) in front of each character."""
+    out, d = [], 0
+    for c in masked:
+        if c in ")]}":
+            d = max(d - 1, 0)
+        out.append(d)
+        if c in "([{":
+            d += 1
+    return out
+
+
+def _top_level(
+    rx: re.Pattern[str], masked: str, depth: list[int], start: int, end: int
+) -> list[re.Match[str]]:
+    """Matches of a clause keyword outside every bracket, and not after ``AS``, ``STARTS`` or ``ENDS``."""
+    out = []
+    for m in rx.finditer(masked, start, end):
+        if depth[m.start()] != 0:
+            continue
+        prev = _PREV_WORD.search(masked, start, m.start())
+        if prev is not None and prev.group("w").upper() in {"AS", "STARTS", "ENDS"}:
+            continue
+        out.append(m)
+    return out
+
+
+def _split_top(masked: str, depth: list[int], start: int, end: int) -> list[str]:
+    """``masked[start:end]`` split at its top-level commas."""
+    parts, last = [], start
+    for i in range(start, end):
+        if masked[i] == "," and depth[i] == 0:
+            parts.append(masked[last:i])
+            last = i + 1
+    parts.append(masked[last:end])
+    return parts
+
+
+def _subquery_spans(masked: str) -> list[tuple[int, int]]:
+    """The ``{…}`` bodies of ``CALL``, ``EXISTS``, ``COUNT`` and ``COLLECT`` subqueries."""
+    spans = []
+    for m in _SUBQUERY_OPEN.finditer(masked):
+        d, i = 0, m.end() - 1
+        while i < len(masked):
+            if masked[i] == "{":
+                d += 1
+            elif masked[i] == "}":
+                d -= 1
+                if d == 0:
+                    break
+            i += 1
+        spans.append((m.end() - 1, i + 1))
+    return spans
+
+
+@dataclass
+class _Carry:
+    """What one ``WITH`` passes on: every variable (``*``), these same-name variables, and aliases."""
+
+    star: bool = False
+    same: list[str] = field(default_factory=list)
+    aliases: list[tuple[str, str]] = field(default_factory=list)  # (old name, new name): labels flow on
+    fresh: list[str] = field(default_factory=list)  # new names of other expressions: no labels
+
+
+def _carry(items: list[str]) -> _Carry:
+    out = _Carry()
+    for i, item in enumerate(items):
+        if i == 0:
+            item = re.sub(r"^\s*DISTINCT\b", "", item, flags=re.IGNORECASE)
+        if item.strip() == "*":
+            out.star = True
+        elif (m := _ITEM_VAR.fullmatch(item)) is not None:
+            if m.group("x").upper() not in KEYWORDS:
+                out.same.append(_name(m.group("x")))
+        elif (m := _ITEM_ALIAS.fullmatch(item) or _ITEM_COLLECT.fullmatch(item)) is not None:
+            x, y = _name(m.group("x")), _name(m.group("y"))
+            if x == y:
+                out.same.append(x)
+            else:
+                out.aliases.append((x, y))
+        elif (m := _ITEM_OTHER.fullmatch(item)) is not None:
+            out.fresh.append(_name(m.group("y")))
+    return out
+
+
+def _endpoint_labels(text: str, nodes: list[re.Match[str]]) -> list[set[str]]:
+    """The labels each node pattern of ``nodes`` may have (``text`` has its literals stripped): its own,
+    plus those bound to its variable **in the same scope**.
+
+    Scopes: each ``UNION`` branch is its own query. Within one, every top-level ``WITH`` starts a new
+    scope that keeps only the variables it projects: ``WITH x`` (the same variable: labels are shared
+    both ways), ``WITH x AS y`` and ``WITH collect(x) AS y`` (labels of ``x`` reach ``y``), ``WITH *``
+    (all). Any other variable named after a ``WITH`` is a new one. Within a scope, labels come from node
+    patterns and label tests (``WHERE x:Label``) and reach ``y`` through ``UNWIND xs AS y``. A node
+    pattern inside a subquery body (``CALL { … }``, ``EXISTS { … }``, ``COUNT { … }``,
+    ``COLLECT { … }``), whose scoping is not modelled, has only its own labels, and labels written
+    there reach nothing outside it.
+    """
+    masked = re.sub(r"`[^`]*`", lambda m: "`" + "_" * (len(m.group(0)) - 2) + "`", text)
+    depth = _depths(masked)
+    subqueries = _subquery_spans(masked)
+
+    def in_subquery(pos: int) -> bool:
+        return any(a <= pos < b for a, b in subqueries)
+
+    def blank(m: re.Match[str]) -> str:
+        return " " * (m.end() - m.start())
+
+    rest = _NODE.sub(blank, _REL.sub(blank, text))
+    while (lit := _MAP_LITERAL.search(rest)) is not None:  # {key: value} is not a label test
+        rest = rest[: lit.start()] + " " * (lit.end() - lit.start()) + rest[lit.end() :]
+    # (position, variable, labels) bindings, and (position, from, to) UNWIND links
+    binds: list[tuple[int, str, list[str]]] = [
+        (m.start(), _name(m.group("var")), _tokens(m.group("labels"))[0]) for m in nodes if m.group("var")
+    ]
+    binds += [
+        (m.start(), _name(m.group("var")), _tokens(m.group("labels"))[0])
+        for m in _LABEL_TEST.finditer(rest)
+        if m.group("var").upper() not in KEYWORDS
+    ]
+    unwinds = [(m.start(), _name(m.group("x")), _name(m.group("y"))) for m in _UNWIND_AS.finditer(text)]
+    binds = [b for b in binds if not in_subquery(b[0])]
+    unwinds = [u for u in unwinds if not in_subquery(u[0])]
+
+    cuts = [0, *(m.end() for m in _top_level(_KW_UNION, masked, depth, 0, len(masked))), len(masked) + 1]
+    ids: dict[tuple[int, str], int] = {}  # (scope, variable) -> identity; scopes numbered across the query
+    labels: dict[int, set[str]] = {}
+    edges: list[tuple[int, int]] = []
+    scope_starts: list[int] = []  # the first position of each scope, in order
+    counter = itertools.count()
+
+    def ident(scope: int, var: str) -> int:
+        if (scope, var) not in ids:
+            ids[(scope, var)] = next(counter)
+        return ids[(scope, var)]
+
+    for p0, p1 in itertools.pairwise(cuts):
+        end = min(p1, len(masked))
+        # scope boundaries: where each top-level WITH's projection list ends; the list itself is read in
+        # the scope before it (its expressions use that scope's variables)
+        bounds = [p0]
+        carries: list[_Carry] = []
+        for w in _top_level(_KW_WITH, masked, depth, p0, end):
+            nxt = _top_level(_KW_AFTER_WITH, masked, depth, w.end(), end)
+            stop = nxt[0].start() if nxt else end
+            if stop <= bounds[-1]:
+                continue
+            carries.append(_carry(_split_top(masked, depth, w.end(), stop)))
+            bounds.append(stop)
+        bounds.append(end)
+        first = len(scope_starts)
+        for k, (s0, s1) in enumerate(itertools.pairwise(bounds)):
+            scope = first + k
+            scope_starts.append(s0)
+            if k:
+                c, prev = carries[k - 1], scope - 1
+                carried = [v for (sc, v) in list(ids) if sc == prev] if c.star else c.same
+                for v in carried:
+                    ids[(scope, v)] = ident(prev, v)
+                for x, y in c.aliases:
+                    edges.append((ident(prev, x), ident(scope, y)))
+                for y in c.fresh:
+                    ident(scope, y)
+            for pos, var, labs in binds:
+                if s0 <= pos < s1:
+                    labels.setdefault(ident(scope, var), set()).update(labs)
+            for pos, x, y in unwinds:
+                if s0 <= pos < s1:
+                    edges.append((ident(scope, x), ident(scope, y)))
+    changed = True
+    while changed:
+        changed = False
+        for a, b in edges:
+            new = labels.get(a, set()) - labels.get(b, set())
+            if new:
+                labels.setdefault(b, set()).update(new)
+                changed = True
+
+    out = []
+    for m in nodes:
+        own = set(_tokens(m.group("labels"))[0])
+        if m.group("var") and not in_subquery(m.start()):
+            scope = max(i for i, s in enumerate(scope_starts) if s <= m.start())
+            own |= labels.get(ident(scope, _name(m.group("var"))), set())
+        out.append(own)
+    return out
+
+
+def join_shape(cypher: str, schema: Schema | Mapping[str, Any]) -> ShapeResult:
+    """Check each relationship pattern ``(a)-[:T]->(b)`` of a query against the schema's triples.
+
+    How it reads the query (after string literals and comments are removed, with the regular
+    expressions of :func:`check`, so the same limits apply: it is not a Cypher parser):
+
+    * A *pattern* is a relationship between two node patterns in a chain, in ``MATCH``, ``WHERE``,
+      ``EXISTS`` or a pattern comprehension alike: ``-[..]->``, ``<-[..]-``, ``-[..]-`` and the
+      bracketless ``-->``, ``<--``, ``--``.
+    * An endpoint's labels are the labels written in its node pattern plus every label bound to its
+      variable **in the same scope** (node patterns, label tests such as ``WHERE x:Condition``, and
+      through ``WITH x``, ``WITH x AS y``, ``WITH collect(x) AS y`` and ``UNWIND xs AS y``). Each
+      ``UNION`` branch is its own scope, and a ``WITH`` keeps only the variables it projects: a name
+      that a ``WITH`` drops and a later clause uses again is a new, unlabelled node. Inside a subquery
+      body (``CALL { … }``, ``EXISTS { … }``) only the labels written in the node pattern count (see
+      :func:`_endpoint_labels`). The loader's ``Entity`` label, which every node has, is ignored.
+    * Several labels on one endpoint (``(x:A:B)``, ``(x:A|B)``, or a variable that is bound to different
+      labels in different clauses of one scope) and several types (``[:T|U]``) count as one match when
+      **any** combination is a schema triple. This is lenient on purpose: the check does not call a join
+      wrong because of a label it cannot place.
+    * A pattern is ``unchecked`` (and lowers coverage) when an endpoint has no label, the relationship
+      has no type, a label or type is not in the schema (that is a hallucination, counted by the
+      hallucination rate instead), or it is a variable-length path that may be longer than one hop
+      (``*``, ``*1..3``, ``*2``): the labels of the nodes in between are unknown.
+    * Every relationship in the query counts, including one whose neighbouring node pattern the
+      expressions cannot read (an inline ``WHERE`` such as ``(e:Encounter WHERE e.id = 1)``, a nested
+      map ``{x: {y: 1}}``): it is ``unchecked``, "relationship pattern not understood", so it lowers
+      coverage instead of disappearing from the total.
+    * Variable-length paths of at most one hop (``*0..1``, ``*1``, ``*..1``) are checked as one hop; one
+      that may have length 0 (``*0..1``) is also ``shape_ok`` when its two endpoints share a label (the
+      zero-length match is one node), and ``*0`` alone is only that.
+    * Directed: ``shape_ok`` when the triple exists in the arrow's direction, ``wrong_direction`` when
+      only the reversed triple exists, ``wrong_endpoints`` when neither does (no relationship of that
+      type joins those labels either way). Undirected (``-[..]-``, or arrows on both ends):
+      ``shape_ok`` when either direction exists, else ``wrong_endpoints``.
+    """
+    sch = schema if isinstance(schema, Schema) else Schema.from_dict(schema)
+    text = strip_literals(cypher)
+    nodes = list(_NODE.finditer(text))
+    bound = _endpoint_labels(text, nodes)
+    known_labels = set(sch.labels) - {sch.entity}
+
+    def endpoint(i: int) -> set[str]:
+        return bound[i] - {sch.entity}
+
+    def written(labels: set[str] | None) -> str:
+        if labels is None:  # a node pattern that was not read
+            return "(?)"
+        return "(" + (":" + "|".join(sorted(labels)) if labels else "") + ")"
+
+    def shown(left: set[str] | None, types: list[str], spec: str, arrow: str, right: set[str] | None) -> str:
+        rel = "[" + (":" + "|".join(types) if types else "") + spec + "]"
+        return written(left) + {"->": f"-{rel}->", "<-": f"<-{rel}-", "-": f"-{rel}-"}[arrow] + written(right)
+
+    def direction(left: str | None, right: str | None) -> str:
+        return "<-" if left and not right else "->" if right and not left else "-"
+
+    found: list[tuple[int, dict[str, Any]]] = []  # (position, pattern), sorted by position at the end
+    gaps: list[tuple[int, int]] = []
+    for i, (a, b) in enumerate(itertools.pairwise(nodes)):
+        gap = _CONNECTOR.fullmatch(text, a.end(), b.start())
+        if gap is None:
+            continue
+        gaps.append((a.end(), b.start()))
+        left, right = endpoint(i), endpoint(i + 1)
+        arrow = direction(gap.group("left"), gap.group("right"))
+        body = _REL_BODY.fullmatch(gap.group("body") or "")
+        types = _tokens(body.group("types"))[0] if body else []
+        spec = re.sub(r"\s+", "", body.group("len")) if body and body.group("len") else ""
+        verdict, reason = _pattern_verdict(sch, known_labels, body, types, left, right, arrow)
+        found.append((a.end(), {"pattern": shown(left, types, spec, arrow, right), "verdict": verdict,
+                                "reason": reason}))  # fmt: skip
+
+    def read(start: int, end: int) -> bool:
+        return any(g0 <= start and end <= g1 for g0, g1 in gaps)
+
+    # every relationship no pattern was read for (next to a node pattern the expressions cannot read)
+    for m in _REL.finditer(text):
+        if read(m.start(), m.end()):
+            continue
+        before = text[: m.start()].rstrip()
+        tail = _REL_TAIL.match(text, m.end())
+        types = _tokens(m.group("types"))[0]
+        spec = re.sub(r"\s+", "", m.group("len") or "")
+        arrow = direction("<" if before.endswith("<") else None, tail.group("right") if tail else None)
+        found.append((m.start(), {"pattern": shown(None, types, spec, arrow, None), "verdict": "unchecked",
+                                  "reason": _UNCHECKED_UNREAD}))  # fmt: skip
+    for m in _BARE_REL.finditer(text):
+        if not read(m.start(), m.end()):
+            arrow = direction(m.group("left"), m.group("right"))
+            found.append((m.start(), {"pattern": shown(None, [], "", arrow, None), "verdict": "unchecked",
+                                      "reason": _UNCHECKED_UNREAD}))  # fmt: skip
+    out = [p for _, p in sorted(found, key=lambda x: x[0])]
+    res = ShapeResult("unchecked", out)
+    if res.count("wrong_endpoints"):
+        res.verdict = "wrong_endpoints"
+    elif res.count("wrong_direction"):
+        res.verdict = "wrong_direction"
+    elif res.checked:
+        res.verdict = "shape_ok"
+    return res
+
+
+def _pattern_verdict(
+    sch: Schema,
+    known_labels: set[str],
+    body: re.Match[str] | None,
+    types: list[str],
+    left: set[str],
+    right: set[str],
+    arrow: str,
+) -> tuple[str, str | None]:
+    if body is None:
+        return "unchecked", _UNCHECKED_UNREAD
+    if not types:
+        return "unchecked", _UNCHECKED_NO_TYPE
+    if not left or not right:
+        return "unchecked", _UNCHECKED_NO_LABEL
+    kt = [t for t in types if t in sch.types]
+    kl, kr = left & known_labels, right & known_labels
+    if not kt or not kl or not kr:
+        return "unchecked", _UNCHECKED_UNKNOWN
+    lo, hi = _hops(body.group("len"))
+    if hi is None or hi > 1:
+        return "unchecked", _UNCHECKED_LONG
+    zero = lo == 0 and bool(kl & kr)  # a zero-length match: both ends are the same node
+    if hi == 0:
+        return ("shape_ok", None) if zero else ("wrong_endpoints", "a zero-length path joins two labels")
+    src, dst = (kr, kl) if arrow == "<-" else (kl, kr)
+
+    def exists(s_labels: set[str], d_labels: set[str]) -> bool:
+        return any((s, t, d) in sch.patterns for s in s_labels for t in kt for d in d_labels)
+
+    forward = exists(src, dst) or (arrow == "-" and exists(dst, src))
+    if forward or zero:
+        return "shape_ok", None
+    if arrow != "-" and exists(dst, src):
+        return "wrong_direction", "the schema has this relationship only in the other direction"
+    return "wrong_endpoints", "the schema has no relationship of this type between these labels"

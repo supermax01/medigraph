@@ -1,0 +1,11 @@
+{
+ "about": "sha256 of the post-hoc name-answer prompt and its few-shot set (added 2026-12-11, after the frozen test-split runs; docs/runs.md, Post-hoc measures), frozen before the post-hoc model calls. base_lock is the sha256 of the frozen PROMPTS.lock whose model, options and run configuration the post-hoc runs reuse unchanged. Synthetic data only.",
+ "base_lock": {
+  "PROMPTS.lock": "e39d5932847dcaac553631d03457c8c4882e11f20529b26f022fad30052dc6e7"
+ },
+ "data_label": "synthetic",
+ "files": {
+  "answer_names.txt": "f7aa1bef9130f9ed70f5fa002e984e1a711e23ce4f1871a4d3f08f8e4714d26d",
+  "fewshot_names_v1.json": "a967177c2cf64af247933f8cd8765809ba7c1e1acc231dcfc5995535130b846d"
+ }
+}

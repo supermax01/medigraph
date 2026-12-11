@@ -47,3 +47,15 @@ notes, not by `medigraph gold`, and no system is ever given it. It is **not cove
 input (`medigraph eval` checks only the v2 suite files, so editing the seeds trips no lock check). A
 test regenerates the notes and the seeds and checks both are byte-identical to the committed files
 (`tests/test_notes_injector.py`), and another regenerates suite v2 from them.
+
+## Post-hoc scoring data (added 2026-12-11)
+
+[`posthoc/names_v2.json`](posthoc/README.md) was added after the frozen test-split runs, for a labelled
+post-hoc measure: suite v2 answered with concept names and scored by name
+([docs/runs.md](../../docs/runs.md#post-hoc-measures-added-after-the-test-split-runs)). It lists the
+names each v2 gold concept counts under (its display, every surface form in the injector's vocabulary,
+held-out forms included, and its displays in the raw cohort FHIR). It is written by
+`medigraph eval posthoc names-table` from the v2 gold answers, the vocabulary and the raw cohort only,
+is not covered by `SUITE_v1.lock` or `SUITE_v2.lock` but by its own `posthoc/NAMES_v2.lock` (written
+after the post-hoc runs; see [posthoc/README.md](posthoc/README.md)), and no system is ever given it.
+No frozen file in this folder was changed.

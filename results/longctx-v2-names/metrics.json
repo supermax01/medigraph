@@ -1,0 +1,382 @@
+{
+ "about": "Set-F1 per question against gold computed from medigraph's injected-note seeds plus the raw FHIR (synthetic Synthea data plus notes medigraph wrote itself; nothing here is clinically validated). Headline: macro F1 on discriminative questions (gold differs from every shortcut, D26) with a 95% cluster bootstrap CI by patient (10,000 resamples, seed 1603); the iid CI is next to it. Per-template F1 is indicative (n of 10 or fewer). Post-hoc run (added after the frozen test-split runs): the answers are concept names, scored by name against the gold concepts (see names); unmatched names count as false positives.",
+ "bootstrap": {
+  "cluster": "patient",
+  "resamples": 10000,
+  "seed": 1603
+ },
+ "data_label": "synthetic",
+ "exact_match_rate": 0.1,
+ "graph_sha256": "922512214d81cc997e54d1215ab75d848ef0f67a68b9386091c5b3be2adf59d7",
+ "headline_macro_f1_discriminative": {
+  "ci95_cluster": [
+   0.0,
+   0.454545
+  ],
+  "ci95_iid": [
+   0.0,
+   0.433333
+  ],
+  "clusters": 7,
+  "n": 10,
+  "value": 0.2
+ },
+ "kind": "question-suite",
+ "llm": {
+  "baseline": {
+   "n": 10,
+   "prompt_overflow": 0,
+   "replies_cut_at_num_predict": 0,
+   "truncated_prompts": 1,
+   "unreadable_replies": 0,
+   "untruncated": {
+    "failed_or_unanswered": 0,
+    "macro_f1_all": 0.222222,
+    "macro_f1_discriminative": 0.222222,
+    "n": 9,
+    "n_discriminative": 9,
+    "truncation_unknown": 0
+   }
+  },
+  "calls": {
+   "cached_calls": 0,
+   "completion_tokens": 205,
+   "llm_calls": 10,
+   "note": "prompt_tokens counts what the server evaluated; a reused prompt prefix is not counted again",
+   "prompt_tokens": 356777,
+   "seconds_per_question_mean": 51.9,
+   "seconds_per_question_median": 47.876,
+   "seconds_total": 518.996
+  },
+  "system_config": {
+   "answer_format": "names",
+   "backend": "ollama",
+   "budget_chars": 124554,
+   "chars_per_token": 2.12,
+   "digest": "19e422b0231392335cfc49cfd172de7034bb1aeabb08aa307cce745c60b272fe",
+   "headroom": 0.1,
+   "model": "qwen3:30b-a3b-instruct-2507-q4_K_M",
+   "num_ctx": 65536,
+   "num_predict": 256,
+   "ollama_version": "0.40.17",
+   "options": {
+    "num_ctx": 65536,
+    "num_predict": 256
+   },
+   "posthoc_prompts_lock_sha256": "682b477de7a3cdd9cc1fa36feb811fb4a61c5674dad989a512028463f690fc15",
+   "prompts_lock_sha256": "e39d5932847dcaac553631d03457c8c4882e11f20529b26f022fad30052dc6e7",
+   "question_allowance_chars": 500,
+   "reads": "raw FHIR bundles (baselines/render.py), not the graph",
+   "records_sha256": "eeb61b5b30dfbc1b7fca97b04ae87c261b80fa9e98338d6bceba38c5ee924793",
+   "seed": 16,
+   "temperature": 0.0
+  }
+ },
+ "lock_files": {
+  "coding_map_v2.json": "d7300efab12a28b98d00403ae4d29302f01ea1920a4c6813f18904322bc47d50",
+  "gold/gold_answers_v2.jsonl": "cd117d0342308e44be821805dcb9d983a83397c4b1479ecd1cbe3b0aef3289c0",
+  "questions_v2.jsonl": "559f644b6779eca8ec12603601a19892e9100433eb6c47c63288f53d29917bbb",
+  "selection_v2.json": "abeb273f81ff847f3503a83ecad9a5ba54665752e60120734bd564024c392a42"
+ },
+ "macro_f1_all": {
+  "ci95_cluster": [
+   0.0,
+   0.454545
+  ],
+  "ci95_iid": [
+   0.0,
+   0.433333
+  ],
+  "clusters": 7,
+  "n": 10,
+  "value": 0.2
+ },
+ "met": null,
+ "micro_f1_all": 0.235294,
+ "n": {
+  "answered": 8,
+  "discriminative": 10,
+  "empty": 2,
+  "errors": 0,
+  "questions": 10,
+  "unanswered": 0
+ },
+ "names": {
+  "about": "Answers are concept names. A name counts as a suite-v2 gold concept when, case-folded and with each run of non-letters/digits made one space, it equals the concept's display, one of its surface forms in src/medigraph/synth/note_vocab.tsv (all buckets, held_out included, since the note text uses them) or a display its code has in the raw cohort FHIR (data/eval/posthoc/names_v2.json, built by medigraph.gold.names). A name that matches no gold concept is a false positive; then set-F1 per question, exactly like the code score.",
+  "matched_names": 9,
+  "matched_names_by_source": {
+   "display": 1,
+   "held_out": 3,
+   "synonym": 5,
+   "vocab_display": 1
+  },
+  "table": "data/eval/posthoc/names_v2.json",
+  "table_lock": "data/eval/posthoc/NAMES_v2.lock",
+  "table_sha256": "5c41fc264d0e1d61a086687d67764a98533857b98b3be2fddddf3b99365066e3",
+  "table_sha256_recorded_by_run": null,
+  "unmatched_names": 13
+ },
+ "normalization": {
+  "dropped_items": 13,
+  "dropped_items_scored_as": "false positives",
+  "mapped_secondary": 0
+ },
+ "note": "post-hoc baseline: longctx's whole-record context and settings, answering with concept names (scored by name)",
+ "per_question": [
+  {
+   "best_shortcut_f1": 0.666667,
+   "discriminative": true,
+   "dropped_items": 0,
+   "exact": true,
+   "f1": 1.0,
+   "fn": 0,
+   "fp": 0,
+   "mapped_secondary": 0,
+   "matched_names": [
+    "fexofenadine hydrochloride 60 mg oral tablet"
+   ],
+   "patient": "Patient/0b1a80e8-0159-a279-db1a-0928ced5e745",
+   "precision": 1.0,
+   "qid": "v2-001",
+   "recall": 1.0,
+   "status": "answered",
+   "template": "R7",
+   "tp": 1,
+   "unmatched_names": []
+  },
+  {
+   "best_shortcut_f1": 0.666667,
+   "discriminative": true,
+   "dropped_items": 2,
+   "exact": false,
+   "f1": 0.333333,
+   "fn": 0,
+   "fp": 4,
+   "mapped_secondary": 0,
+   "matched_names": [
+    "elevated temperature",
+    "tummy ache",
+    "wheeze"
+   ],
+   "patient": "Patient/209f1414-5879-82b3-0a07-a2202d8a4eff",
+   "precision": 0.2,
+   "qid": "v2-002",
+   "recall": 1.0,
+   "status": "answered",
+   "template": "R7",
+   "tp": 1,
+   "unmatched_names": [
+    "advil",
+    "dizziness"
+   ]
+  },
+  {
+   "best_shortcut_f1": 0.8,
+   "discriminative": true,
+   "dropped_items": 1,
+   "exact": false,
+   "f1": 0.666667,
+   "fn": 0,
+   "fp": 2,
+   "mapped_secondary": 0,
+   "matched_names": [
+    "elevated temperature",
+    "tummy ache",
+    "wheeze"
+   ],
+   "patient": "Patient/209f1414-5879-82b3-0a07-a2202d8a4eff",
+   "precision": 0.5,
+   "qid": "v2-003",
+   "recall": 1.0,
+   "status": "answered",
+   "template": "R7",
+   "tp": 2,
+   "unmatched_names": [
+    "dizziness"
+   ]
+  },
+  {
+   "best_shortcut_f1": 0.666667,
+   "discriminative": true,
+   "dropped_items": 1,
+   "exact": false,
+   "f1": 0.0,
+   "fn": 1,
+   "fp": 1,
+   "mapped_secondary": 0,
+   "matched_names": [],
+   "patient": "Patient/48b9e5a5-b48e-5027-f205-0be64b842b13",
+   "precision": 0.0,
+   "qid": "v2-004",
+   "recall": 0.0,
+   "status": "answered",
+   "template": "R7",
+   "tp": 0,
+   "unmatched_names": [
+    "head pain was ruled out"
+   ]
+  },
+  {
+   "best_shortcut_f1": 0.666667,
+   "discriminative": true,
+   "dropped_items": 0,
+   "exact": false,
+   "f1": 0.0,
+   "fn": 1,
+   "fp": 0,
+   "mapped_secondary": 0,
+   "matched_names": [],
+   "patient": "Patient/48b9e5a5-b48e-5027-f205-0be64b842b13",
+   "precision": 0.0,
+   "qid": "v2-005",
+   "recall": 0.0,
+   "status": "empty",
+   "template": "R7",
+   "tp": 0,
+   "unmatched_names": []
+  },
+  {
+   "best_shortcut_f1": 0.8,
+   "discriminative": true,
+   "dropped_items": 2,
+   "exact": false,
+   "f1": 0.0,
+   "fn": 2,
+   "fp": 3,
+   "mapped_secondary": 0,
+   "matched_names": [
+    "feverish"
+   ],
+   "patient": "Patient/4a934ed0-3131-c4c8-c19f-0bc1d025cb74",
+   "precision": 0.0,
+   "qid": "v2-006",
+   "recall": 0.0,
+   "status": "answered",
+   "template": "R7",
+   "tp": 0,
+   "unmatched_names": [
+    "coughing",
+    "queasiness"
+   ]
+  },
+  {
+   "best_shortcut_f1": 0.666667,
+   "discriminative": true,
+   "dropped_items": 1,
+   "exact": false,
+   "f1": 0.0,
+   "fn": 1,
+   "fp": 2,
+   "mapped_secondary": 0,
+   "matched_names": [
+    "fexofenadine 60 mg tablet"
+   ],
+   "patient": "Patient/6e0e0f99-4fad-5e13-8e44-f104e950a8ed",
+   "precision": 0.0,
+   "qid": "v2-007",
+   "recall": 0.0,
+   "status": "answered",
+   "template": "R7",
+   "tp": 0,
+   "unmatched_names": [
+    "ibuprofen 200 mg tablet"
+   ]
+  },
+  {
+   "best_shortcut_f1": 0.666667,
+   "discriminative": true,
+   "dropped_items": 1,
+   "exact": false,
+   "f1": 0.0,
+   "fn": 1,
+   "fp": 1,
+   "mapped_secondary": 0,
+   "matched_names": [],
+   "patient": "Patient/725e2fe7-c77f-e765-6302-bb4cdd1fd99c",
+   "precision": 0.0,
+   "qid": "v2-008",
+   "recall": 0.0,
+   "status": "answered",
+   "template": "R7",
+   "tp": 0,
+   "unmatched_names": [
+    "dyspnea but no whistling breath"
+   ]
+  },
+  {
+   "best_shortcut_f1": 0.666667,
+   "discriminative": true,
+   "dropped_items": 0,
+   "exact": false,
+   "f1": 0.0,
+   "fn": 1,
+   "fp": 0,
+   "mapped_secondary": 0,
+   "matched_names": [],
+   "patient": "Patient/871f9c26-c9f0-e384-fecd-6c49c4b5fe05",
+   "precision": 0.0,
+   "qid": "v2-009",
+   "recall": 0.0,
+   "status": "empty",
+   "template": "R7",
+   "tp": 0,
+   "unmatched_names": []
+  },
+  {
+   "best_shortcut_f1": 0.666667,
+   "discriminative": true,
+   "dropped_items": 5,
+   "exact": false,
+   "f1": 0.0,
+   "fn": 1,
+   "fp": 5,
+   "mapped_secondary": 0,
+   "matched_names": [],
+   "patient": "Patient/871f9c26-c9f0-e384-fecd-6c49c4b5fe05",
+   "precision": 0.0,
+   "qid": "v2-010",
+   "recall": 0.0,
+   "status": "answered",
+   "template": "R7",
+   "tp": 0,
+   "unmatched_names": [
+    "complains of pyrexia",
+    "denies exhaustion",
+    "no nasal congestion",
+    "reports dyspnea",
+    "reports using cetirizine hydrochloride 10 mg oral tablet"
+   ]
+  }
+ ],
+ "per_template": {
+  "R7": {
+   "indicative": true,
+   "macro_f1": 0.2,
+   "n": 10
+  }
+ },
+ "posthoc": {
+  "added": "2026-12-11",
+  "answer_format": "names",
+  "base_system": "longctx",
+  "label": "post-hoc: added 2026-12-11, after the frozen test-split runs; not one of the frozen measures",
+  "measure": "suite v2 answered and scored by concept name",
+  "reason": "suite v2 answers are scored as codes, but the injected notes the baselines read carry no codes, so the frozen long-context run could score only by recalling exact SNOMED CT / RxNorm codes"
+ },
+ "run_id": "longctx-v2-names",
+ "shortcut_reference": {
+  "about": "Per question, the highest set-F1 any of its template's shortcut answers scores against gold (D26). Discriminative only means no shortcut equals gold; this is how close the best one comes. Not a system: no system ran.",
+  "macro_f1_all": 0.693334,
+  "macro_f1_discriminative": 0.693334,
+  "n": 10,
+  "per_template": {
+   "R7": 0.693334
+  },
+  "questions_at_or_above_0_75": 2
+ },
+ "split": "test",
+ "suite": "v2",
+ "system": "longctx-names",
+ "system_kind": "baseline",
+ "target": null
+}

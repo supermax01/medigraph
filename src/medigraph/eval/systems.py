@@ -7,6 +7,9 @@ model) it gets once, from the :class:`RunContext`, when it is created.
 
 Entries are import paths, so this module imports no system code: ``create`` imports the one asked
 for. M7 registered ``nl2cypher`` (kind ``system``), and ``rag`` and ``longctx`` (kind ``baseline``).
+The post-hoc ``rag-names`` and ``longctx-names`` (added 2026-12-11, after the frozen test-split runs;
+docs/runs.md, "Post-hoc measures") are those baselines answering with concept names; they run on
+suite v2 only (``Entry.suites``), are labelled post-hoc (``Entry.posthoc``) and are scored by name.
 
 A system may also offer ``describe()`` (recorded in ``config.json`` as ``system_config`` and compared
 on ``--resume``), ``row_fields()`` (merged into every prediction row: model digest, graph sha256, lock
@@ -52,6 +55,9 @@ class Entry:
     target: str  # "package.module:Class.factory", called with the RunContext
     kind: str  # oracle | system | baseline
     note: str = ""
+    suites: tuple[str, ...] | None = None  # the suites it may run on (None: any)
+    posthoc: str = ""  # why a post-hoc system was added after the frozen runs ("" for frozen systems)
+    base: str = ""  # the frozen system a post-hoc variant derives from (its metrics follow that one's)
 
 
 REGISTRY: dict[str, Entry] = {
@@ -72,8 +78,38 @@ REGISTRY: dict[str, Entry] = {
         "baseline",
         "baseline: the whole raw-FHIR render in context (oldest lines dropped to fit), one local LLM",
     ),
+    "rag-names": Entry(
+        "medigraph.baselines.names:RAGNames.from_context",
+        "baseline",
+        "post-hoc baseline: rag's retrieval and settings, answering with concept names (scored by name)",
+        suites=("v2",),
+        posthoc=(
+            "suite v2 answers are scored as codes, but the injected notes the baselines read carry no "
+            "codes, so the frozen RAG run could score only by recalling exact SNOMED CT / RxNorm codes"
+        ),
+        base="rag",
+    ),
+    "longctx-names": Entry(
+        "medigraph.baselines.names:LongContextNames.from_context",
+        "baseline",
+        "post-hoc baseline: longctx's whole-record context and settings, answering with concept names "
+        "(scored by name)",
+        suites=("v2",),
+        posthoc=(
+            "suite v2 answers are scored as codes, but the injected notes the baselines read carry no "
+            "codes, so the frozen long-context run could score only by recalling exact SNOMED CT / "
+            "RxNorm codes"
+        ),
+        base="longctx",
+    ),
 }
-LLM_SYSTEMS = ("nl2cypher", "rag", "longctx")
+LLM_SYSTEMS = ("nl2cypher", "rag", "longctx", "rag-names", "longctx-names")
+
+
+def base_system(name: str) -> str:
+    """The frozen system a registered post-hoc variant derives from, else the name itself."""
+    e = REGISTRY.get(name)
+    return e.base if e is not None and e.base else name
 
 
 def register(name: str, target: str, *, kind: str = "system", note: str = "") -> None:

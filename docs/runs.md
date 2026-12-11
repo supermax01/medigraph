@@ -5,7 +5,8 @@
 This page records the configuration the three M7 systems (NL→Cypher, the RAG baseline, the long-context
 baseline) run with on the test split of suite v1, and what the dev-question smoke runs measured before
 it was frozen, and what the test-split runs then measured. The configuration was frozen before any test
-question was sent to the model and was not changed afterwards.
+question was sent to the model and was not changed afterwards. Two measures added after the runs, each
+labelled post-hoc, are at the end ([Post-hoc measures](#post-hoc-measures-added-after-the-test-split-runs)).
 
 ## Frozen configuration
 
@@ -133,8 +134,8 @@ whose rendered records then include the injected note text. `medigraph eval run 
 start when the graph, the Neo4j database or the rendered records hold no injected note. A later v1 run
 reloads `out/cohort.json` itself, and the v1 replay tests load the plain cohort graph themselves.
 
-The v2 runs have not been made yet. `PROMPTS.lock` was not changed for them, so two frozen instructions
-do not fit note questions: the NL→Cypher prompt tells the model to end with the answer record's
+`PROMPTS.lock` was not changed for the v2 runs (results below), so two frozen instructions do not fit
+note questions: the NL→Cypher prompt tells the model to end with the answer record's
 `CODED_AS {primary: true}` concept, while a note finding is a `Mention` whose concept is reached by
 `REFERS_TO` (the schema block from the notes graph does list `Mention`, `MENTIONED_IN` and `REFERS_TO`);
 and the baselines' prompt asks for codes as they appear in the record, while injected note text holds
@@ -151,8 +152,21 @@ real Anthropic call has been made (there is no key, and it costs money).
 
 ## Deviations
 
-None so far. Any change to the model, a `num_ctx`, an option or a prompt after the first test-split call
-is logged here as a deviation.
+No change was made to the model, a `num_ctx`, an option or a frozen prompt after the first test-split
+call. `PROMPTS.lock` and the files it hashes, `SUITE_v1.lock`, `SUITE_v2.lock`, the question and gold
+files, and every file of the frozen runs' `results/<run>/` folders are unchanged.
+
+Logged after the test-split calls (both are described in
+[Post-hoc measures](#post-hoc-measures-added-after-the-test-split-runs) below):
+
+| logged | deviation | why |
+|---|---|---|
+| 2026-12-11 | **Post-hoc measure 1, Cypher join shape.** A new check in `cypher_check.py` and new files `results/nl2cypher-v1/posthoc.json` and `results/nl2cypher-v2/posthoc.json`, computed from the committed queries; no model call | The frozen hallucination rate checks only that labels, relationship types and properties exist. NL→Cypher's queries mostly used real names joined in the wrong direction or between the wrong labels and returned nothing, so a hallucination rate of 0.000 sat next to F1 0.170 |
+| 2026-12-11 | **Post-hoc measure 2, suite v2 scored by concept name.** A new answer prompt and few-shot answers in `src/medigraph/prompts/posthoc/`, frozen in their own `PROMPTS_posthoc.lock`; a gold-side name table (locked in `NAMES_v2.lock` only after the runs); one new run each of the two baselines on the 10 v2 test questions (`results/rag-v2-names`, `results/longctx-v2-names`); NL→Cypher's v2 code answers put on the same concept basis | Suite v2 is scored as codes, and the injected notes the baselines read hold none, so RAG and long context could score only by recalling exact SNOMED CT / RxNorm codes (the design flaw described under the v2 results) |
+
+Both were decided on after the frozen results had been seen, which is why they are labelled post-hoc
+everywhere they appear. They are shown next to the frozen numbers and never replace them; the frozen
+numbers stay the headline.
 
 ## Test-split runs (suite v1, 58 questions)
 
@@ -192,5 +206,174 @@ and with the injected notes in the baselines' records. Full tables: `results/<sy
 recalls the exact SNOMED CT or RxNorm code for each finding. NL→Cypher can reach the codes through the
 extractor's `REFERS_TO` edges; the baselines have no such path. The v2 baseline numbers therefore say
 nothing about how well those systems read notes, and v2 is not a fair three-way comparison. A fair
-version would score the baselines on concept names, or give them the lexicon; neither was done, because
-the scoring rule was frozen before the run and changing it after seeing results would be a deviation.
+version would score the baselines on concept names, or give them the lexicon; neither was done for
+these runs, because the scoring rule was frozen before the run and changing it after seeing results
+would be a deviation. A name-scored version was added afterwards as a labelled post-hoc measure, with one
+new run of each baseline, and is reported apart
+([Post-hoc measures](#post-hoc-measures-added-after-the-test-split-runs)); these frozen numbers stand.
+
+## Post-hoc measures (added after the test-split runs)
+
+Two measures were added on 2026-12-11, after the frozen test-split runs had been made and their
+results seen (see [Deviations](#deviations)). Each is labelled post-hoc wherever it appears (its files,
+`medigraph eval report`, the README results block, which shows them in a separate "Post-hoc (added
+after the runs)" part after the frozen tables). Neither replaces a frozen number.
+
+### 1. Cypher join shape (no model calls)
+
+**Why.** The frozen hallucination rate asks only whether each label, relationship type and property in
+a query exists in the schema. In the v1 run the model almost always used real names but joined them
+wrongly, so its queries passed that check and returned nothing: a hallucination rate of 0.000 next to
+an F1 of 0.170.
+
+**What it checks.** `medigraph.cypher_check.join_shape` reads every relationship pattern of a query
+(in `MATCH`, `WHERE`, `EXISTS` or a pattern comprehension) and, when both endpoint labels are known,
+looks its `(source label, type, target label)` up in the schema's triples (`patterns` of
+`schema_from_graph`, which the live `neo4j_io.schema` returns too; a `-m neo4j` test checks that the two
+agree on the cohort graph and on the notes graph). The schema block the frozen NL→Cypher prompt shows
+is unchanged (a test checks its hash against the committed runs). Per pattern:
+
+- `shape_ok`: the triple exists in the arrow's direction (an undirected pattern: in either direction);
+- `wrong_direction`: only the reversed triple exists;
+- `wrong_endpoints`: no relationship of that type joins those labels in either direction;
+- `unchecked`: an endpoint has no label in its scope (see below), the relationship has no type, a label
+  or type is not in the schema (the hallucination rate counts those), it is a variable-length path that
+  may be longer than one hop (`*`, `*1..3`; the labels in between are unknown), or it sits next to a
+  node pattern the regular expressions cannot read (an inline `WHERE` such as
+  `(e:Encounter WHERE e.id = 1)`, a nested map): such a relationship is still counted, as "relationship
+  pattern not understood". Coverage is the share of patterns checked; an error in an unchecked pattern
+  is not counted.
+
+An endpoint's labels are those in its node pattern plus every label bound to its variable in the same
+scope (node patterns, `WHERE x:Label`, and through `WITH x`, `WITH x AS y`, `WITH collect(x) AS y` and
+`UNWIND xs AS y`); the loader's `Entity` label is ignored. Each `UNION` branch is its own scope, and a
+`WITH` keeps only the variables it lists: a name that a later clause uses again after a `WITH` dropped
+it, or in another `UNION` branch, is a new node that Neo4j matches with any label, so it has no label
+there. Inside a subquery body (`CALL { … }`, `EXISTS { … }`), whose scoping the check does not model,
+only the labels written in the node pattern count. Several labels or types count as a fit when any
+combination is a triple, so the check does not call a join wrong because of a label it cannot place.
+A variable-length path of at most one hop (`*0..1`, `*1`) is checked as one hop, and one that may have
+length 0 also fits when both ends share a label. A query is a **join-shape error** when it has at least
+one `wrong_direction` or `wrong_endpoints` pattern. Rates are over all questions of the split, like the
+hallucination rate. Every canonical query (v1, v2 and dev templates, and the 4 few-shot queries) is
+`shape_ok`, and crafted wrong-direction and wrong-endpoint queries are flagged (tests). The check reads
+the query with regular expressions, not a Cypher parser, so unusual syntax can be misread, and a
+`shape_ok` query can still be wrong in other ways (a wrong concept, a wrong time filter).
+
+`medigraph eval posthoc join-shape results/nl2cypher-v1 results/nl2cypher-v2` writes
+`results/<run>/posthoc.json` from each run's committed predictions and the schema of the run's own
+graph (it refuses a graph whose sha256 differs from the run's); a test recomputes both files.
+
+| run | hallucination rate, first attempt (frozen) | join-shape errors, first attempt | queries with a wrong direction / with wrong endpoints | empty results with a join-shape error | after one repair | patterns checked |
+|---|---|---|---|---|---|---|
+| NL→Cypher, suite v1 | 0.000 (0 of 58) | **0.586 (34 of 58)** | 11 / 33 | 32 of 43 | 0.586 (34 of 58) | 370 of 371 (0.997) |
+| NL→Cypher, suite v2 | 0.000 (0 of 10) | **1.000 (10 of 10)** | 10 / 10 | 2 of 2 | 1.000 (10 of 10) | 72 of 110 (0.655) |
+
+On v1, 34 of the 58 first-attempt queries join at least one pair of labels in a way the graph never
+does, such as `(:Encounter)-[:PRESCRIBED]->(:MedicationRequest)` (the graph has
+`(:Patient)-[:PRESCRIBED]->(:MedicationRequest)-[:DURING]->(:Encounter)`). Of the 43 queries that ran and
+returned nothing, 32 have such an error; the other 11 have none the check can see. The 9 queries that
+returned rows have none. The repair round, which runs only after a failure the frozen checks see, left
+the rate unchanged. On v2 every first-attempt query has both kinds:
+`(:Encounter)-[:HAS_NOTE]->(:Note)` (the graph has `(:Patient)-[:HAS_NOTE]->(:Note)-[:DURING]->(:Encounter)`)
+and `(:Note)-[:MENTIONED_IN]->(:Mention)` (the graph has Mention → Note). There is no target for this
+measure.
+
+**Coverage.** On v1 the check placed 370 of the 371 first-attempt patterns; the one it could not is in
+v1-027, which uses `obs` again after a `WITH` that dropped it. On v2 it placed only 72 of the 110: 9 of
+the 10 queries have a second or third `UNION` branch that uses `p`, `enc` or `concept` without binding
+it there, and in 6 of them the first branch also uses `p` and `enc` again after `WITH DISTINCT concept
+AS c` or `WITH concept` dropped them. In Neo4j each of those is a new node that matches anything, so
+those patterns are unchecked and an error in them is not counted; the v2 error rate (10 of 10) comes
+from the patterns the check could place. (A review found that an earlier draft of the check took a
+variable's labels from anywhere in the query, across `UNION` branches and past a `WITH` that dropped
+it, and so reported full coverage on both runs; the error counts above are the same either way.)
+
+### 2. Suite v2 scored by concept name (one new run of each baseline)
+
+**Why.** Suite v2 answers are scored as codes (`system|code`), and the injected notes the baselines read
+hold no codes, so the frozen RAG and long-context v2 runs could score only by recalling exact SNOMED CT
+or RxNorm codes (the design flaw described under the v2 results above).
+
+**What changed, and what did not.** Two post-hoc systems, `rag-names` and `longctx-names`, are the frozen
+baselines with one difference: the answer prompt asks for concept names. Model, digest, `num_ctx`,
+`num_predict`, options, character budget, render, retrieval (BM25, 20-line chunks, top 8) or truncation
+rule, Ollama `format` schema and parser (a JSON list of strings) are the frozen ones, read from the
+unchanged `run_config.json`. `src/medigraph/prompts/posthoc/answer_names.txt` is `answer.txt` with two
+lines changed: the answer instruction ("a JSON list of the names of the answer entries: an entry's name
+exactly as it appears in quotes in the record ..., or, for something that appears only in the text of a
+note, the words the note uses for it") and the last line ("Answer with a JSON list of names."). Its
+few-shot examples (`fewshot_names_v1.json`) are the same 4 dev examples with each answer code replaced by
+the display its excerpt line shows. Both files are frozen in their own `PROMPTS_posthoc.lock` (sha256
+`682b477de7a3cdd9cc1fa36feb811fb4a61c5674dad989a512028463f690fc15`), which also records the sha256 of the
+`PROMPTS.lock` it builds on; `PROMPTS.lock` is unchanged. The systems check both locks when they start,
+run on suite v2 only, and every row records both locks. The budget is computed on the new system
+prompt, so long context's record cut can differ from the frozen run's by the difference in prompt
+length (1 of the 10 prompts is truncated, as in the frozen run).
+
+**How names are scored (gold side).** `medigraph eval posthoc names-table` writes
+`data/eval/posthoc/names_v2.json` (sha256 `5c41fc264d0e1d61a086687d67764a98533857b98b3be2fddddf3b99365066e3`)
+from the v2 gold answers, the injector's vocabulary and the raw cohort only (`src/medigraph/gold/names.py`,
+standard library and `medigraph.gold` only; never the graph or the extractor's lexicon). For each of the
+8 gold concepts it lists the vocabulary display, every surface form in `note_vocab.tsv` in all buckets
+(display, synonym and held_out: the note text uses all of them) and every display the code has in the
+raw cohort FHIR. A predicted name counts as a gold concept when, case-folded and with every run of
+characters that are not letters or digits made one space, it equals one of those names; any other name
+is a false positive (each distinct one once). Then set-F1 per question, macro F1 on the discriminative
+questions with the same cluster bootstrap (10,000 resamples, seed 1603), exactly as for codes. Both
+prompt files were written, and their hashes recorded in `PROMPTS_posthoc.lock`, before the post-hoc model
+calls. The table was written before them too (its file time is 09:40; the first call was at 09:41), but
+its sha256 was **not** recorded then: neither run's `config.json` holds it, and it first appears in
+their `metrics.json`, written when they were scored after the runs. `data/eval/posthoc/NAMES_v2.lock`
+was added later on 2026-12-11, after the runs' outputs had been seen and a review pointed out the gap.
+Since then scoring refuses a names run when the table differs from the lock, a names run records the
+table's sha256 when it starts (`posthoc.names_table_sha256` in `config.json`), and scoring also refuses
+when the table differs from that record. For these two runs the lock fixes the table from that point on;
+it cannot show that the table was unchanged between the runs and the lock. A test checks the table is
+fresh (it equals what `medigraph.gold.names` builds now).
+
+**NL→Cypher on the same basis.** NL→Cypher answers with codes and was not re-run. On the concept basis
+a code that is a gold concept's code counts as that concept (the identity mapping, after the code score's
+own normalisation), so its score there **equals its code score** by construction; `posthoc.json` in
+`results/nl2cypher-v2` records it, and a test checks the equality on every question.
+
+**The runs.** 2026-12-11, `rag-names` from 09:41 (46 s for 10 questions) and then `longctx-names` until
+09:51 (519 s), one model at a time on the repo-local Ollama 0.40.17 (127.0.0.1:11435) with the frozen
+model digest `19e422b02313…`:
+
+```bash
+mise exec -- uv run medigraph eval run --system rag-names --suite v2 --graph out/cohort_notes.json \
+  --cohort data/cohort data/cohort/notes --out results/rag-v2-names --resume --max-minutes 45
+mise exec -- uv run medigraph eval run --system longctx-names --suite v2 --graph out/cohort_notes.json \
+  --cohort data/cohort data/cohort/notes --out results/longctx-v2-names --resume --max-minutes 150
+```
+
+Both answered all 10 questions with no unreadable reply. CI re-scores both runs from their committed
+predictions and replays them from their `llm_cache.jsonl`.
+
+| system | answers | macro F1, discriminative (n = 10, 7 patients; 95% CI, cluster bootstrap) | exact match | frozen run of the same system, scored as codes |
+|---|---|---|---|---|
+| NL→Cypher (concept basis, equal to its code score) | codes | 0.000 (0.000–0.000) | 0.000 | 0.000 |
+| RAG, post-hoc `rag-names` | names | **0.427** (0.222–0.647) | 0.200 | 0.000 |
+| long context, post-hoc `longctx-names` | names | **0.200** (0.000–0.455) | 0.100 | 0.000 |
+
+Paired differences on this basis (cluster bootstrap): RAG minus long context 0.227 (0.050 to 0.425), RAG
+minus NL→Cypher 0.427 (0.222 to 0.647), long context minus NL→Cypher 0.200 (0.000 to 0.455).
+
+**How to read these numbers.**
+
+- They are post-hoc: the names prompt and the scoring rule were written after the frozen v2 results
+  (all 0.000) had been seen. They are not frozen results and do not replace the frozen v2 numbers.
+- Asked for names, both baselines returned some gold note facts (RAG scores above 0 on 6 of the 10
+  questions, long context on 3), which the frozen code-scored runs could not show, because the notes
+  hold no codes. These are still 10 questions on 7 patients, from one template, on notes medigraph wrote itself from fixed sentence
+  frames, so the confidence intervals are wide and the numbers say nothing about real notes.
+- The rule accepts held-out forms (lay terms, brand names such as "Allegra"), which the graph's extractor
+  misses by design, so on this basis a baseline can match facts the graph cannot (the oracles score
+  0.867 on v2 because of those misses).
+- The rule is exact after normalisation. Answers that copy the note's sentence instead of the finding
+  match nothing and count as false positives: 3 of RAG's 11 unmatched names and 5 of long context's 13
+  contain a name from the table (for example "Head pain was ruled out", "Denies exhaustion",
+  "No nasal congestion"). They were scored under the rule as frozen; no looser rule was scored.
+- The prompt asks for "the words the note uses" for facts that appear only in notes, which a
+  names answer needs; the frozen prompt had no such instruction because it asked for codes.

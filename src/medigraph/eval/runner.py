@@ -26,6 +26,13 @@ graph sha256 and the sha256 of ``PROMPTS.lock`` and of the suite lock; scoring a
 when ``PROMPTS.lock`` changed since the run, and adds the NL→Cypher and baseline metrics of
 ``medigraph.eval.llm_metrics``. Every JSON file, and every row of ``predictions.jsonl``, carries
 ``data_label: "synthetic"``.
+
+Post-hoc systems (``rag-names``, ``longctx-names``; added 2026-12-11, after the frozen test-split runs)
+run only on the suites their registry entry names, carry a ``posthoc`` label in ``config.json``,
+``metrics.json``, ``TABLE1.md`` and their ``README.md``, and are scored by concept name
+(``medigraph.eval.posthoc.score_names``) instead of by code; scoring one also refuses when
+``PROMPTS_posthoc.lock`` changed since the run, and when the name table differs from
+``data/eval/posthoc/NAMES_v2.lock`` or from the sha256 the run recorded when it started.
 """
 
 from __future__ import annotations
@@ -45,7 +52,7 @@ from .. import __version__
 from ..llm import LLMError
 from . import llm_metrics, stats
 from .normalize import Normalized, answer_context, normalize
-from .systems import LLM_SYSTEMS, ORACLE_NOTE, RunContext, create, entry
+from .systems import LLM_SYSTEMS, ORACLE_NOTE, RunContext, base_system, create, entry
 
 DATA_LABEL = "synthetic"
 TARGET_F1 = 0.75  # PLAN.md / Table 1 target for multi-hop F1 (NL->Cypher, discriminative subset)
@@ -235,7 +242,11 @@ def run(
 ) -> dict[str, Any]:
     """Answer every question of the suite split with ``system``; returns the metrics."""
     ctx = ctx or RunContext()
+    allowed = entry(system).suites
+    if allowed and suite not in allowed:
+        raise RunError(f"{system} runs only on suite {', '.join(allowed)}, not {suite}")
     lock = verify_lock(eval_dir, suite)
+    posthoc_cfg = posthoc_config(system, eval_dir) if entry(system).posthoc else None  # checks the name table
     questions = load_questions(eval_dir, suite, split)
     out.mkdir(parents=True, exist_ok=True)
     pred_path = out / "predictions.jsonl"
@@ -282,6 +293,8 @@ def run(
             "sessions": list(previous.get("sessions", [])),
             "options": {k: v for k, v in sorted(ctx.options.items())},
         }
+        if posthoc_cfg is not None:
+            config["posthoc"] = posthoc_cfg
         row_extra: dict[str, Any] = {}
         if hasattr(sys_obj, "describe"):
             config["system_config"] = sys_obj.describe()
@@ -297,6 +310,8 @@ def run(
             config["plan"] = {q["qid"]: _plan(sys_obj, q) for q in sorted(questions, key=lambda q: q["qid"])}
         if previous:
             changed = [k for k in RESUME_KEYS if previous.get(k) != config.get(k)]
+            if names_run(config) and _names_sha(previous) != _names_sha(config):
+                changed.append("posthoc.names_table_sha256")
             if changed:
                 raise RunError(
                     f"{out} holds a different run (it differs in {', '.join(changed)}: recorded "
@@ -364,6 +379,66 @@ def run(
     return metrics
 
 
+def posthoc_config(system: str, eval_dir: Path = Path("data/eval")) -> dict[str, Any]:
+    """The post-hoc label a post-hoc system's run carries (``config.json`` and ``metrics.json``), with
+    the sha256 of the name table it is scored against, checked against ``NAMES_v2.lock`` when it starts
+    (raises LockError when they differ)."""
+    from .posthoc import NamesTableError, posthoc_label, verify_names_lock
+
+    e = entry(system)
+    label = posthoc_label("suite v2 answered and scored by concept name", e.posthoc)
+    try:
+        table_sha = verify_names_lock(names_table_path(eval_dir))
+    except (NamesTableError, OSError) as exc:
+        raise LockError(str(exc)) from exc
+    return {**label, "base_system": e.base, "answer_format": "names", "names_table_sha256": table_sha}
+
+
+def names_run(config: dict[str, Any]) -> bool:
+    """Whether a run answered with concept names (a post-hoc names run), so it is scored by name."""
+    return (config.get("posthoc") or {}).get("answer_format") == "names"
+
+
+def _names_sha(config: dict[str, Any]) -> str | None:
+    return (config.get("posthoc") or {}).get("names_table_sha256")
+
+
+def names_table_for(run_dir: Path, config: dict[str, Any], eval_dir: Path) -> tuple[dict[str, Any], str]:
+    """The name table a names run is scored against, and its sha256. Refuses (LockError) when the table
+    differs from ``NAMES_v2.lock``, or from the sha256 the run recorded when it started. The runs made
+    before runs recorded it (``results/rag-v2-names``, ``results/longctx-v2-names``) are checked against
+    the lock alone, which was written after them (data/eval/posthoc/README.md)."""
+    from . import posthoc
+
+    path = names_table_path(eval_dir)
+    try:
+        sha = posthoc.verify_names_lock(path)
+    except (posthoc.NamesTableError, OSError) as exc:
+        raise LockError(str(exc)) from exc
+    recorded = _names_sha(config)
+    if recorded is not None and recorded != sha:
+        raise LockError(
+            f"{run_dir} was run against name table {recorded[:12]}, but {path} is {sha[:12]} now (refusing)"
+        )
+    return posthoc.load_names_table(path), sha
+
+
+def posthoc_note(m: dict[str, Any]) -> str:
+    """The sentence that labels a post-hoc run in its TABLE1.md and README.md."""
+    p = m.get("posthoc") or {}
+    return (
+        f"**Post-hoc run, added {p.get('added')} after the frozen test-split runs; not one of the frozen "
+        f"results.** Why: {p.get('reason')}. This run is the frozen `{p.get('base_system')}` baseline (same "
+        "model, options, render, retrieval or truncation, and parser) with a post-hoc answer prompt that "
+        "asks for concept names (`src/medigraph/prompts/posthoc/`, frozen in `PROMPTS_posthoc.lock` "
+        "before its model calls). A name counts as a gold concept when, ignoring case, spacing and "
+        "punctuation, it equals the concept's display, one of its surface forms in "
+        "`src/medigraph/synth/note_vocab.tsv` (held-out forms included) or a display its code has in the "
+        "raw cohort FHIR (`data/eval/posthoc/names_v2.json`); any other name is a false positive. The "
+        "frozen code-scored run of this baseline stays the result of record."
+    )
+
+
 def _plan(sys_obj: Any, q: dict[str, Any]) -> dict[str, Any]:
     try:
         return dict(sys_obj.plan(question_view(q)))
@@ -390,6 +465,8 @@ def results_readme(config: dict[str, Any], metrics: dict[str, Any] | None = None
     label = partial_label(metrics or {})
     if label:
         lines += ["", f"**{label[0].upper()}{label[1:]}.** The unanswered questions score 0 and are counted."]
+    if config.get("posthoc"):
+        lines += ["", posthoc_note(config)]
     if oracle and note_suite(suite):
         misses = below_one(metrics or {})
         lines += [
@@ -614,6 +691,11 @@ def metrics_from_rows(rows: list[dict[str, Any]], config: dict[str, Any]) -> dic
     }
 
 
+def names_table_path(eval_dir: Path) -> Path:
+    """The post-hoc suite-v2 name table next to the suite files (``<eval_dir>/posthoc/names_v2.json``)."""
+    return eval_dir / "posthoc" / "names_v2.json"
+
+
 def score(run_dir: Path, *, eval_dir: Path = Path("data/eval")) -> dict[str, Any]:
     """Recompute ``metrics.json`` and ``TABLE1.md`` of a results folder from its predictions."""
     config = json.loads((run_dir / "config.json").read_text(encoding="utf-8"))
@@ -631,6 +713,16 @@ def score(run_dir: Path, *, eval_dir: Path = Path("data/eval")) -> dict[str, Any
             raise LockError(str(exc)) from exc
         if now != run_prompts:
             raise LockError(f"{run_dir} was run with other prompts than PROMPTS.lock freezes now (refusing)")
+    run_posthoc_prompts = (config.get("system_config") or {}).get("posthoc_prompts_lock_sha256")
+    if run_posthoc_prompts:
+        from .. import prompting
+
+        try:
+            now = prompting.checked_posthoc_lock_sha256()
+        except prompting.PromptLockError as exc:
+            raise LockError(str(exc)) from exc
+        if now != run_posthoc_prompts:
+            raise LockError(f"{run_dir} was run with other prompts than PROMPTS_posthoc.lock freezes now")
     questions = load_questions(eval_dir, suite, split)
     preds: dict[str, dict[str, Any]] = {}
     pred_path = run_dir / "predictions.jsonl"
@@ -638,8 +730,22 @@ def score(run_dir: Path, *, eval_dir: Path = Path("data/eval")) -> dict[str, Any
         preds[r["qid"]] = r  # a later row for the same question wins
     answers = load_answers(eval_dir, suite, split)
     coding = load_coding_map(eval_dir, suite)
-    rows = score_rows(questions, answers, preds, coding)
+    names = names_run(config)
+    if names:
+        from . import posthoc
+
+        table, table_sha = names_table_for(run_dir, config, eval_dir)
+        rows = posthoc.names_score_rows(questions, answers, preds, table)
+    else:
+        rows = score_rows(questions, answers, preds, coding)
     metrics = metrics_from_rows(rows, config)
+    if names:
+        metrics["posthoc"] = config["posthoc"]
+        metrics["names"] = posthoc.names_section(rows, table, table_sha, _names_sha(config))
+        metrics["about"] += (
+            " Post-hoc run (added after the frozen test-split runs): the answers are concept names, scored "
+            "by name against the gold concepts (see names); unmatched names count as false positives."
+        )
     if config.get("system") in LLM_SYSTEMS:
         metrics["llm"] = llm_section(config, questions, preds, rows, answers, coding)
     write_json(run_dir / "metrics.json", metrics)
@@ -666,7 +772,8 @@ def llm_section(
         disc = {r["qid"]: bool(r["discriminative"]) for r in rows}
         out["nl2cypher"] = llm_metrics.nl2cypher_metrics(questions, preds, first_f1, disc)
     else:
-        out["baseline"] = llm_metrics.baseline_metrics(system, questions, preds, rows, config.get("plan"))
+        base = base_system(system)
+        out["baseline"] = llm_metrics.baseline_metrics(base, questions, preds, rows, config.get("plan"))
     out["calls"] = llm_metrics.call_stats(questions, preds)
     return out
 
@@ -834,6 +941,8 @@ def table1(m: dict[str, Any]) -> str:
             "score 0 and are counted.",
             "",
         ]
+    if m.get("posthoc"):
+        lines += [posthoc_note(m), ""]
     lines += [
         "| metric | value | 95% CI, cluster bootstrap by patient | 95% CI, iid | n | target | met |",
         "|---|---|---|---|---|---|---|",
@@ -853,6 +962,16 @@ def table1(m: dict[str, Any]) -> str:
         f"| Empty answers / errors / unanswered | {n['empty']} / {n['errors']} / {n['unanswered']} | | | "
         f"{n['questions']} | | |",
     ]
+    nm = m.get("names")
+    if nm:
+        by = ", ".join(f"{k} {v}" for k, v in nm["matched_names_by_source"].items()) or "none"
+        lines.append(
+            f"| Answer names matched to a gold concept / matching none (false positives) "
+            f"| {nm['matched_names']} / {nm['unmatched_names']} | | | {n['questions']} | | |"
+        )
+        lines.append(
+            f"| Matched names by where the table has them (a name can be in several) | {by} | | | | | |"
+        )
     lines += llm_table_lines(m)
     sc = m.get("shortcut_reference")
     if sc:
@@ -886,9 +1005,29 @@ def table1(m: dict[str, Any]) -> str:
             "",
             f"Model: `{cfg.get('model')}` ({', '.join(server)}), num_ctx {cfg.get('num_ctx')}, "
             f"num_predict {cfg.get('num_predict')}; PROMPTS.lock sha256 `{cfg.get('prompts_lock_sha256')}`. "
+            + (
+                f"PROMPTS_posthoc.lock sha256 `{cfg['posthoc_prompts_lock_sha256']}`. "
+                if cfg.get("posthoc_prompts_lock_sha256")
+                else ""
+            )
             + model_note(cfg),
         ]
     norm = m["normalization"]
+    if m.get("names"):
+        lines += [
+            "",
+            f"Answer names that match no gold concept (each distinct one, after normalisation, counted as a "
+            f"false positive): {norm['dropped_items']}. Name table: `{m['names']['table']}` (sha256 "
+            f"`{m['names']['table_sha256']}`), checked against `{m['names']['table_lock']}` when scored; "
+            + (
+                "the run recorded the same sha256 when it started."
+                if m["names"].get("table_sha256_recorded_by_run")
+                else "this run did not record the table's sha256 when it started, and the lock was written "
+                "after it (data/eval/posthoc/README.md)."
+            ),
+            "",
+        ]
+        return "\n".join(lines)
     lines += [
         "",
         f"Answer items that could not be read (each distinct one counted as a false positive): "

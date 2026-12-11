@@ -23,7 +23,17 @@ EVAL = ROOT / "data" / "eval"
 LLM_RUNS = ("longctx-v1", "nl2cypher-v1", "rag-v1", "longctx-v2", "nl2cypher-v2", "rag-v2")
 _LLM_COMMITTED = [n for n in LLM_RUNS if committed_file(ROOT / "results" / n / "metrics.json")]
 ORACLE_RUNS = ("oracle-cypher-v1", "oracle-python-v1", "oracle-cypher-v2", "oracle-python-v2")
-COMMITTED_RUNS = tuple(sorted([*ORACLE_RUNS, *_LLM_COMMITTED]))
+# Post-hoc runs (added 2026-12-11, after the frozen test-split runs; labelled posthoc, scored by name) are
+# made and committed in the same change as their tests, so they join once their folder is on disk and
+# whole (tests/test_posthoc_names.py fails a folder with only some of its files). The README block shows
+# them only in its separate post-hoc part.
+POSTHOC_RUNS = ("longctx-v2-names", "rag-v2-names")
+_POSTHOC_PRESENT = [
+    n
+    for n in POSTHOC_RUNS
+    if all((ROOT / "results" / n / f).is_file() for f in ("metrics.json", "config.json"))
+]
+COMMITTED_RUNS = tuple(sorted([*ORACLE_RUNS, *_LLM_COMMITTED, *_POSTHOC_PRESENT]))
 
 
 @pytest.fixture
@@ -79,3 +89,19 @@ def test_rewrite_readme_replaces_only_the_block(tmp_path, runs) -> None:
     readme.write_text("no markers\n", encoding="utf-8")
     with pytest.raises(ValueError):
         report.rewrite_readme(readme, runs)
+
+
+def test_posthoc_runs_never_change_the_frozen_tables(runs) -> None:
+    """Everything before the post-hoc part of the block is what the frozen runs alone give, and the
+    post-hoc part comes last, labelled."""
+    frozen = [r for r in runs if r.name not in POSTHOC_RUNS]
+    marker = "**Post-hoc (added after the runs).**"
+    full, alone = report.block(runs), report.block(frozen)
+    assert marker in full and full.index(marker) > full.index("NL→Cypher (targets from the proposal")
+    assert full.split(marker)[0] == alone.split(marker)[0]
+    assert "Cypher join shape" in full.split(marker)[1]
+    if _POSTHOC_PRESENT:
+        tail = full.split(marker)[1]
+        assert all(f"`results/{n}`, post-hoc run" in tail for n in _POSTHOC_PRESENT)
+        head = full.split(marker)[0]
+        assert not any(n in head for n in POSTHOC_RUNS)

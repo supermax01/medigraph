@@ -426,6 +426,12 @@ note questions, which matters when the LLM systems run v2:
   text holds no codes, so the RAG and long-context baselines can answer a v2 question only with codes
   they recall.
 
+The v2 runs were made with these frozen prompts, and all three LLM systems score 0.000 on v2
+([runs.md](runs.md)). Two labelled post-hoc measures were added after those runs: a check of the joins
+in the committed Cypher queries, and the two baselines asked for concept names (a separate prompt file
+and lock) and scored by name ([runs.md](runs.md#post-hoc-measures-added-after-the-test-split-runs)).
+Neither changes a suite file or an existing lock.
+
 ## Files, lock and regeneration
 
 ```bash

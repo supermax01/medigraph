@@ -78,8 +78,14 @@ def parse_answer(text: str) -> tuple[list[str], str | None]:
     return out, None
 
 
-def format_examples(prompt_dir: Path | None = None) -> str:
-    tmpl = prompting.sections("answer.txt", prompt_dir)["EXAMPLE"]
+ANSWER_FILE = "answer.txt"
+FEWSHOT_FILE = "fewshot_v1.json"
+
+
+def format_examples(
+    prompt_dir: Path | None = None, *, answer_file: str = ANSWER_FILE, fewshot_file: str = FEWSHOT_FILE
+) -> str:
+    tmpl = prompting.sections(answer_file, prompt_dir)["EXAMPLE"]
     return "\n\n".join(
         prompting.fill(
             tmpl,
@@ -87,17 +93,27 @@ def format_examples(prompt_dir: Path | None = None) -> str:
             excerpt="\n".join(ex["excerpt"]),
             answer=json.dumps(ex["answer"]),
         )
-        for ex in prompting.fewshot(prompt_dir)
+        for ex in prompting.fewshot(prompt_dir, fewshot_file)
     )
 
 
-def system_prompt(prompt_dir: Path | None = None) -> str:
-    s = prompting.sections("answer.txt", prompt_dir)
-    return prompting.fill(s["SYSTEM"], examples=format_examples(prompt_dir))
+def system_prompt(
+    prompt_dir: Path | None = None, *, answer_file: str = ANSWER_FILE, fewshot_file: str = FEWSHOT_FILE
+) -> str:
+    s = prompting.sections(answer_file, prompt_dir)
+    examples = format_examples(prompt_dir, answer_file=answer_file, fewshot_file=fewshot_file)
+    return prompting.fill(s["SYSTEM"], examples=examples)
 
 
-def user_prompt(kind: str, context: Sequence[str], question: str, prompt_dir: Path | None = None) -> str:
-    s = prompting.sections("answer.txt", prompt_dir)
+def user_prompt(
+    kind: str,
+    context: Sequence[str],
+    question: str,
+    prompt_dir: Path | None = None,
+    *,
+    answer_file: str = ANSWER_FILE,
+) -> str:
+    s = prompting.sections(answer_file, prompt_dir)
     note = s["RAG_CONTEXT" if kind == "rag" else "LONGCTX_CONTEXT"]
     return prompting.fill(s["USER"], context_note=note, context="\n".join(context), question=question)
 
@@ -115,6 +131,8 @@ class Baseline:
     name = "baseline"
     kind = "baseline"
     order_by_patient = True  # questions grouped by patient, so the prompt prefix is reused
+    answer_file = ANSWER_FILE  # the answer prompt and few-shot set (the post-hoc names variant swaps them)
+    fewshot_file = FEWSHOT_FILE
 
     def __init__(
         self,
@@ -131,7 +149,9 @@ class Baseline:
         self.lock_sha = prompting.checked_lock_sha256(prompt_dir)
         self.config = dict(config or prompting.run_config(prompt_dir))
         self.opts = dict(self.config["systems"][self.name])
-        self.system = system_prompt(prompt_dir)
+        self.system = system_prompt(
+            self.answer_dir(), answer_file=self.answer_file, fewshot_file=self.fewshot_file
+        )
         self.budget = budget_chars(
             self.opts["num_ctx"],
             self.opts["num_predict"],
@@ -165,6 +185,13 @@ class Baseline:
         )
         graph_sha = ctx.graph().content_sha256() if ctx.graph_path is not None else None
         return cls(records, llm, graph_sha256=graph_sha)
+
+    def answer_dir(self) -> Path | None:
+        """Where the answer prompt and few-shot files are (the frozen prompt folder by default)."""
+        return self.prompt_dir
+
+    def user_prompt(self, context: Sequence[str], question: str) -> str:
+        return user_prompt(self.name, context, question, self.answer_dir(), answer_file=self.answer_file)
 
     # -- what each baseline decides ---------------------------------------------------------------
     def context(self, record: Record, question: str, room: int) -> tuple[list[str], dict[str, Any]]:
@@ -201,7 +228,7 @@ class Baseline:
     def room(self, record: Record, question: str) -> int:
         """Characters left for the context: the budget less the system prompt, the user prompt's fixed
         text and the record header, and the question allowance (or the question, if it is longer)."""
-        fixed = len(self.system) + len(user_prompt(self.name, [record.header], "", self.prompt_dir))
+        fixed = len(self.system) + len(self.user_prompt([record.header], ""))
         return self.budget - fixed - max(QUESTION_ALLOWANCE, len(question))
 
     def prompt(self, patient: str, question: str) -> tuple[str, str, dict[str, Any]]:
@@ -209,7 +236,7 @@ class Baseline:
         if record is None:
             raise KeyError(f"no record for {patient}")
         lines, info = self.context(record, question, self.room(record, question))
-        user = user_prompt(self.name, [record.header, *lines], question, self.prompt_dir)
+        user = self.user_prompt([record.header, *lines], question)
         info["prompt_chars"] = len(self.system) + len(user)
         info["budget_chars"] = self.budget
         if len(question) > QUESTION_ALLOWANCE:

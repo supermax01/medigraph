@@ -1,0 +1,349 @@
+{
+ "about": "Post-hoc measures of this run, computed from its committed predictions after the frozen test-split runs; the run's frozen files (predictions, metrics.json, TABLE1.md) are unchanged. `medigraph eval posthoc join-shape` recomputes this file. Synthetic data only.",
+ "added": "2026-12-11",
+ "data_label": "synthetic",
+ "graph_sha256": "922512214d81cc997e54d1215ab75d848ef0f67a68b9386091c5b3be2adf59d7",
+ "join_shape": {
+  "about": "Per question, whether the query has at least one relationship pattern whose endpoint labels are known and whose (source label, type, target label) is not a schema triple in the arrow's direction (wrong_direction: only the reverse exists; wrong_endpoints: no triple of that type joins those labels either way). Rates are over all questions of the split (questions without a query count as no error, like the hallucination rate) and among the queries written. Patterns with an endpoint that has no label in its scope (each UNION branch is its own scope; a WITH keeps only the variables it lists), no type, a name not in the schema, a path of more than one hop, or a node pattern next to them that the check cannot read are unchecked, and an error in them is not counted; coverage = checked / all patterns. See medigraph.cypher_check.join_shape.",
+  "added": "2026-12-11",
+  "after_repair": {
+   "error_count": 10,
+   "error_rate": 1.0,
+   "error_rate_among_queries": 1.0,
+   "patterns": {
+    "checked": 96,
+    "coverage": 0.786885,
+    "total": 122,
+    "unchecked": 26,
+    "unchecked_reasons": {
+     "an endpoint has no label in its scope": 26
+    }
+   },
+   "queries": 10,
+   "verdicts": {
+    "no_query": 0,
+    "shape_ok": 0,
+    "unchecked": 0,
+    "wrong_direction": 0,
+    "wrong_endpoints": 10
+   },
+   "with_wrong_direction": {
+    "count": 10,
+    "rate": 1.0
+   },
+   "with_wrong_endpoints": {
+    "count": 10,
+    "rate": 1.0
+   }
+  },
+  "first_attempt": {
+   "by_run_status": {
+    "empty": {
+     "join_shape_error": 2,
+     "no_error": 0
+    },
+    "not run (EXPLAIN failed or write rejected)": {
+     "join_shape_error": 4,
+     "no_error": 0
+    },
+    "ok": {
+     "join_shape_error": 4,
+     "no_error": 0
+    }
+   },
+   "error_count": 10,
+   "error_rate": 1.0,
+   "error_rate_among_queries": 1.0,
+   "patterns": {
+    "checked": 72,
+    "coverage": 0.654545,
+    "total": 110,
+    "unchecked": 38,
+    "unchecked_reasons": {
+     "an endpoint has no label in its scope": 38
+    }
+   },
+   "queries": 10,
+   "verdicts": {
+    "no_query": 0,
+    "shape_ok": 0,
+    "unchecked": 0,
+    "wrong_direction": 0,
+    "wrong_endpoints": 10
+   },
+   "with_wrong_direction": {
+    "count": 10,
+    "rate": 1.0
+   },
+   "with_wrong_endpoints": {
+    "count": 10,
+    "rate": 1.0
+   }
+  },
+  "label": "post-hoc: added 2026-12-11, after the frozen test-split runs; not one of the frozen measures",
+  "measure": "Cypher join shape",
+  "n": 10,
+  "per_question": [
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 0.6875,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [
+     "(:Encounter)-[:HAS_NOTE]->(:Note) wrong_endpoints",
+     "(:Note)-[:MENTIONED_IN]->(:Mention) wrong_direction"
+    ],
+    "qid": "v2-001",
+    "repaired": false
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 0.636364,
+    "first_run_status": "ok",
+    "first_wrong_patterns": [
+     "(:Encounter)-[:HAS_NOTE]->(:Note) wrong_endpoints",
+     "(:Note)-[:MENTIONED_IN]->(:Mention) wrong_direction"
+    ],
+    "qid": "v2-002",
+    "repaired": false
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 0.636364,
+    "first_run_status": "ok",
+    "first_wrong_patterns": [
+     "(:Encounter)-[:HAS_NOTE]->(:Note) wrong_endpoints",
+     "(:Note)-[:MENTIONED_IN]->(:Mention) wrong_direction"
+    ],
+    "qid": "v2-003",
+    "repaired": false
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 0.636364,
+    "first_run_status": null,
+    "first_wrong_patterns": [
+     "(:Encounter)-[:HAS_FINDING]->(:Observation) wrong_endpoints",
+     "(:Encounter)-[:HAS_NOTE]->(:Note) wrong_endpoints",
+     "(:Note)-[:MENTIONED_IN]->(:Mention) wrong_direction"
+    ],
+    "qid": "v2-004",
+    "repaired": true
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 0.636364,
+    "first_run_status": null,
+    "first_wrong_patterns": [
+     "(:Encounter)-[:HAS_FINDING]->(:Observation) wrong_endpoints",
+     "(:Encounter)-[:HAS_NOTE]->(:Note) wrong_endpoints",
+     "(:Note)-[:MENTIONED_IN]->(:Mention) wrong_direction"
+    ],
+    "qid": "v2-005",
+    "repaired": true
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 0.545455,
+    "first_run_status": "ok",
+    "first_wrong_patterns": [
+     "(:Encounter)-[:HAS_NOTE]->(:Note) wrong_endpoints",
+     "(:Note)-[:MENTIONED_IN]->(:Mention) wrong_direction"
+    ],
+    "qid": "v2-006",
+    "repaired": false
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [
+     "(:Encounter)-[:HAS_NOTE]->(:Note) wrong_endpoints",
+     "(:Note)-[:MENTIONED_IN]->(:Mention) wrong_direction"
+    ],
+    "qid": "v2-007",
+    "repaired": false
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 0.636364,
+    "first_run_status": null,
+    "first_wrong_patterns": [
+     "(:Encounter)-[:HAS_NOTE]->(:Note) wrong_endpoints",
+     "(:Note)-[:MENTIONED_IN]->(:Mention) wrong_direction"
+    ],
+    "qid": "v2-008",
+    "repaired": true
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 0.636364,
+    "first_run_status": null,
+    "first_wrong_patterns": [
+     "(:Encounter)-[:HAS_FINDING]->(:Observation) wrong_endpoints",
+     "(:Encounter)-[:HAS_NOTE]->(:Note) wrong_endpoints",
+     "(:Note)-[:MENTIONED_IN]->(:Mention) wrong_direction"
+    ],
+    "qid": "v2-009",
+    "repaired": true
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 0.636364,
+    "first_run_status": "ok",
+    "first_wrong_patterns": [
+     "(:Encounter)-[:HAS_NOTE]->(:Note) wrong_endpoints",
+     "(:Note)-[:MENTIONED_IN]->(:Mention) wrong_direction"
+    ],
+    "qid": "v2-010",
+    "repaired": false
+   }
+  ],
+  "reason": "the frozen hallucination rate checks only that labels, relationship types and properties exist; NL->Cypher's queries used real names in the wrong direction or between the wrong labels and returned nothing, so hallucination 0.000 sat next to F1 0.170"
+ },
+ "label": "post-hoc: added 2026-12-11, after the frozen test-split runs; not one of the frozen measures",
+ "name_basis": {
+  "about": "This run answered with codes. On the gold-concept basis a code counts as the gold concept with that code (an identity mapping, after the code score's own normalisation), so this equals the code score by construction, and is checked to on every question. It is shown so the suite-v2 systems can be compared on one basis with the post-hoc name-scored baselines.",
+  "added": "2026-12-11",
+  "equal_to_code_score": true,
+  "headline_macro_f1_discriminative": {
+   "ci95_cluster": [
+    0.0,
+    0.0
+   ],
+   "ci95_iid": [
+    0.0,
+    0.0
+   ],
+   "clusters": 7,
+   "n": 10,
+   "value": 0.0
+  },
+  "label": "post-hoc: added 2026-12-11, after the frozen test-split runs; not one of the frozen measures",
+  "macro_f1_all": {
+   "ci95_cluster": [
+    0.0,
+    0.0
+   ],
+   "ci95_iid": [
+    0.0,
+    0.0
+   ],
+   "clusters": 7,
+   "n": 10,
+   "value": 0.0
+  },
+  "measure": "suite v2 on the gold-concept basis",
+  "per_question": [
+   {
+    "discriminative": true,
+    "f1": 0.0,
+    "fn": 1,
+    "fp": 0,
+    "patient": "Patient/0b1a80e8-0159-a279-db1a-0928ced5e745",
+    "qid": "v2-001",
+    "tp": 0
+   },
+   {
+    "discriminative": true,
+    "f1": 0.0,
+    "fn": 1,
+    "fp": 92,
+    "patient": "Patient/209f1414-5879-82b3-0a07-a2202d8a4eff",
+    "qid": "v2-002",
+    "tp": 0
+   },
+   {
+    "discriminative": true,
+    "f1": 0.0,
+    "fn": 2,
+    "fp": 92,
+    "patient": "Patient/209f1414-5879-82b3-0a07-a2202d8a4eff",
+    "qid": "v2-003",
+    "tp": 0
+   },
+   {
+    "discriminative": true,
+    "f1": 0.0,
+    "fn": 1,
+    "fp": 0,
+    "patient": "Patient/48b9e5a5-b48e-5027-f205-0be64b842b13",
+    "qid": "v2-004",
+    "tp": 0
+   },
+   {
+    "discriminative": true,
+    "f1": 0.0,
+    "fn": 1,
+    "fp": 92,
+    "patient": "Patient/48b9e5a5-b48e-5027-f205-0be64b842b13",
+    "qid": "v2-005",
+    "tp": 0
+   },
+   {
+    "discriminative": true,
+    "f1": 0.0,
+    "fn": 2,
+    "fp": 92,
+    "patient": "Patient/4a934ed0-3131-c4c8-c19f-0bc1d025cb74",
+    "qid": "v2-006",
+    "tp": 0
+   },
+   {
+    "discriminative": true,
+    "f1": 0.0,
+    "fn": 1,
+    "fp": 0,
+    "patient": "Patient/6e0e0f99-4fad-5e13-8e44-f104e950a8ed",
+    "qid": "v2-007",
+    "tp": 0
+   },
+   {
+    "discriminative": true,
+    "f1": 0.0,
+    "fn": 1,
+    "fp": 0,
+    "patient": "Patient/725e2fe7-c77f-e765-6302-bb4cdd1fd99c",
+    "qid": "v2-008",
+    "tp": 0
+   },
+   {
+    "discriminative": true,
+    "f1": 0.0,
+    "fn": 1,
+    "fp": 0,
+    "patient": "Patient/871f9c26-c9f0-e384-fecd-6c49c4b5fe05",
+    "qid": "v2-009",
+    "tp": 0
+   },
+   {
+    "discriminative": true,
+    "f1": 0.0,
+    "fn": 1,
+    "fp": 92,
+    "patient": "Patient/871f9c26-c9f0-e384-fecd-6c49c4b5fe05",
+    "qid": "v2-010",
+    "tp": 0
+   }
+  ],
+  "reason": "suite v2 answers are scored as codes, but the injected notes the baselines read carry no codes, so RAG and long context could score only by recalling exact SNOMED CT / RxNorm codes"
+ },
+ "predictions_sha256": "a6d518843b596376b8a6b6b2c858dcba7df652335455f1ae3f628d90f1dbb995",
+ "run_id": "nl2cypher-v2",
+ "schema": {
+  "triples": 70,
+  "triples_sha256": "065591b72743b5a64f98bd37a471da548c31e41831a4e47716d38e91517b62f6"
+ },
+ "split": "test",
+ "suite": "v2",
+ "system": "nl2cypher"
+}

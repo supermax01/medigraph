@@ -5,7 +5,11 @@
 the README numbers cannot drift from the committed results. When the runs cover both suites, the block
 also compares each system on the structured questions (v1) and the note questions (v2), pools the two,
 and states the plan's combined discriminative floor (at least 62 over v1 and v2) as met or not met.
-Synthetic data only.
+
+Post-hoc measures (added 2026-12-11, after the frozen test-split runs) never enter those tables: runs
+labelled ``posthoc`` (the name-scored ``rag-names`` and ``longctx-names``) and the ``posthoc.json`` of the
+NL→Cypher runs (join shape; suite v2 on the gold-concept basis) are shown in a separate "Post-hoc (added
+after the runs)" block after them. Synthetic data only.
 """
 
 from __future__ import annotations
@@ -16,6 +20,8 @@ from pathlib import Path
 from typing import Any
 
 from . import stats
+from .posthoc import ADDED as POSTHOC_ADDED
+from .posthoc import POSTHOC_FILE
 from .runner import (
     below_one,
     fmt,
@@ -259,8 +265,11 @@ def oracle_header(ms: list[dict[str, Any]]) -> str:
 
 
 def block(runs: list[Path]) -> str:
-    """The README results block, markers included."""
-    ms = [_load(r) for r in runs]
+    """The README results block, markers included. Post-hoc runs go to their own block at the end."""
+    loaded = [(r, _load(r)) for r in runs]
+    posthoc_runs = [r for r, m in loaded if m.get("posthoc")]
+    runs = [r for r, m in loaded if not m.get("posthoc")]
+    ms = [m for _, m in loaded if not m.get("posthoc")]
     notes = sorted({m["suite"] for m in ms if note_suite(m["suite"])})
     lines = [
         START,
@@ -287,8 +296,158 @@ def block(runs: list[Path]) -> str:
             "near that row cannot tell multi-hop reasoning from the shortcut (per template: "
             "docs/questions.md).",
         ]
+    lines += posthoc_block(runs, posthoc_runs)
     lines += ["", END]
     return "\n".join(lines)
+
+
+def _posthoc_file(run: Path) -> dict[str, Any] | None:
+    path = run / POSTHOC_FILE
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+
+
+def posthoc_block(runs: list[Path], posthoc_runs: list[Path]) -> list[str]:
+    """The "Post-hoc (added after the runs)" block: join shape next to the frozen hallucination rate, and
+    suite v2 on the gold-concept basis (the name-scored baselines and NL→Cypher's code answers)."""
+    frozen = [(r, _load(r)) for r in runs]
+    shapes = [(r, m, ph) for r, m in frozen if (ph := _posthoc_file(r)) and ph.get("join_shape")]
+    named = [(r, _load(r)) for r in posthoc_runs]
+    if not shapes and not named:
+        return []
+    out = [
+        "",
+        "**Post-hoc (added after the runs).** Two measures were added on "
+        f"{POSTHOC_ADDED}, after the frozen test-split runs, because the frozen ones missed something. They "
+        'sit next to the numbers above and replace none of them (docs/runs.md, "Post-hoc measures").',
+    ]
+    if shapes:
+        out += [
+            "",
+            "Cypher join shape (no model calls: the committed queries re-read). The frozen hallucination "
+            "rate checks only that each label, relationship type and property exists. This checks each "
+            "relationship pattern whose two endpoint labels are known against the (source label, type, "
+            "target label) triples of the graph's schema; a query with a pattern that exists only reversed "
+            "(wrong direction) or not at all (wrong endpoints) is a join-shape error. A pattern the check "
+            "cannot place is unchecked and lowers coverage, and an error in it is not counted: an endpoint "
+            "with no label in its scope (each UNION branch is its own scope, and a WITH keeps only the "
+            "variables it lists, so a name used again after it is a new, unlabelled node), no relationship "
+            "type, a path longer than one hop, or a relationship next to a node pattern the check cannot "
+            "read. Rates over all questions of the split:",
+            "",
+            "| run | hallucination rate, first attempt (frozen) | join-shape error rate, first attempt "
+            "| queries with a wrong direction / with wrong endpoints (a query can have both) "
+            "| first-attempt queries that returned nothing, "
+            "with a join-shape error | after one repair: join-shape error rate | patterns checked "
+            "(coverage) |",
+            "|---|---|---|---|---|---|---|",
+        ]
+        for run, m, ph in shapes:
+            js, nc = ph["join_shape"], (m.get("llm") or {}).get("nl2cypher") or {}
+            n, fa, ar = js["n"], js["first_attempt"], js["after_repair"]
+            h = nc.get("hallucination") or {}
+            empty = fa.get("by_run_status", {}).get("empty", {"join_shape_error": 0, "no_error": 0})
+            pat = fa["patterns"]
+            out.append(
+                f"| {_name(run, m)} | {fmt(h.get('rate'))} ({h.get('count')} of {n}) "
+                f"| {fmt(fa['error_rate'])} ({fa['error_count']} of {n}) "
+                f"| {fa['with_wrong_direction']['count']} / {fa['with_wrong_endpoints']['count']} "
+                f"| {empty['join_shape_error']} of {empty['join_shape_error'] + empty['no_error']} "
+                f"| {fmt(ar['error_rate'])} ({ar['error_count']} of {n}) "
+                f"| {pat['checked']} of {pat['total']} ({fmt(pat['coverage'])}) |"
+            )
+    basis = [(r, m, ph) for r, m, ph in shapes if ph.get("name_basis")]
+    if named or basis:
+        out += [
+            "",
+            "Suite v2 on one basis: gold concepts. The frozen v2 runs score answers as codes, and the "
+            "injected notes the baselines read hold no codes, so RAG and long context could score only by "
+            "recalling exact codes. The post-hoc runs below are the same two baselines (same model, "
+            "settings, render and retrieval) with an answer prompt that asks for concept names, frozen in "
+            "`PROMPTS_posthoc.lock` before their model calls. A name counts as a gold concept when, ignoring "
+            "case, spacing and punctuation, it equals the concept's display, one of its surface forms in the "
+            "note vocabulary (held-out forms included) or a display its code has in the cohort FHIR; any "
+            "other name is a false positive. NL→Cypher answers with codes; a code that is a gold concept's "
+            "code counts as that concept, which is the same as its code score.",
+            "",
+            "| system (run) | answers | macro F1, discriminative (95% CI, cluster bootstrap by patient) "
+            "| macro F1, all | exact match | empty / errors / unanswered | false positives, summed over "
+            "questions "
+            "| frozen run, scored as codes |",
+            "|---|---|---|---|---|---|---|---|",
+        ]
+        by_system = {(m["system"], m["suite"], m["split"]): m for _, m in frozen}
+        paired: list[tuple[str, list[dict[str, Any]]]] = []
+        for run, m, ph in basis:
+            nb = ph["name_basis"]
+            h, a = nb["headline_macro_f1_discriminative"], nb["macro_f1_all"]
+            fp = sum(r["fp"] for r in nb["per_question"])
+            exact = stats.macro([1.0 if r["fp"] == 0 and r["fn"] == 0 and r["tp"] else 0.0
+                                 for r in nb["per_question"]])  # fmt: skip
+            nn = m["n"]
+            out.append(
+                f"| {m['system']} (`{run.as_posix()}`, codes on the concept basis; equal to its code score) "
+                f"| codes | {fmt(h['value']) if h else 'n/a'} ({fmt_ci(h['ci95_cluster']) if h else 'n/a'}) "
+                f"| {fmt(a['value'])} | {fmt(exact)} | {nn['empty']} / {nn['errors']} / {nn['unanswered']} "
+                f"| {fp} "
+                f"| {fmt((m['headline_macro_f1_discriminative'] or {}).get('value'))} |"
+            )
+            paired.append((m["system"], nb["per_question"]))
+        for run, m in named:
+            h, a, nn = m["headline_macro_f1_discriminative"], m["macro_f1_all"], m["n"]
+            base = (m.get("posthoc") or {}).get("base_system")
+            fz = by_system.get((base, m["suite"], m["split"]))
+            fz_h = (fz or {}).get("headline_macro_f1_discriminative") or {}
+            label = partial_label(m)
+            name = (
+                f"{m['system']} (`{run.as_posix()}`, post-hoc run" + (f"; **{label}**" if label else "") + ")"
+            )
+            out.append(
+                f"| {name} | names | {fmt(h['value']) if h else 'n/a'} "
+                f"({fmt_ci(h['ci95_cluster']) if h else 'n/a'}) | {fmt(a['value'])} "
+                f"| {fmt(m['exact_match_rate'])} | {nn['empty']} / {nn['errors']} / {nn['unanswered']} "
+                f"| {sum(r['fp'] for r in m['per_question'])} (names matching no gold concept: "
+                f"{m['names']['unmatched_names']}) | {fmt(fz_h.get('value')) if fz else 'not run'} |"
+            )
+            paired.append((m["system"], m["per_question"]))
+        pairs = []
+        for (sa, ra), (sb, rb) in combinations(paired, 2):
+            fa_, fb_ = {r["qid"]: r for r in ra}, {r["qid"]: r for r in rb}
+            common = [q for q in sorted(set(fa_) & set(fb_)) if fa_[q].get("discriminative")]
+            d = stats.paired_cluster_bootstrap(
+                [(fa_[q]["patient"], fa_[q]["f1"], fb_[q]["f1"]) for q in common]
+            )
+            if d is not None:
+                pairs.append((sa, sb, d))
+        if pairs:
+            out += [
+                "",
+                "Paired differences on the gold-concept basis (discriminative v2 questions; cluster "
+                f"bootstrap by patient, {stats.RESAMPLES:,} resamples, seed {stats.SEED}):",
+                "",
+                "| a minus b | mean difference | 95% CI | questions (patients) |",
+                "|---|---|---|---|",
+            ]
+            out += [
+                f"| {a} minus {b} | {d['mean_difference']:.3f} | {fmt_ci(d['ci95_cluster'])} "
+                f"| {d['n']} ({d['clusters']}) |"
+                for a, b, d in sorted(pairs, key=lambda x: (x[0], x[1]))
+            ]
+        bl = [(r, m) for r, m in named if (m.get("llm") or {}).get("baseline")]
+        if bl:
+            parts = []
+            for _, m in bl:
+                b = m["llm"]["baseline"]
+                cell = f"{m['system']}: {b['unreadable_replies']} unreadable replies"
+                if "truncated_prompts" in b:
+                    cell += (
+                        f", {b['truncated_prompts']} of {b['n']} prompts truncated (macro F1 on the "
+                        f"untruncated questions {fmt(b['untruncated']['macro_f1_all'])})"
+                    )
+                if "chunks_dropped_for_budget" in b:
+                    cell += f", {b['chunks_dropped_for_budget']} retrieved chunks left out for the budget"
+                parts.append(cell)
+            out += ["", "Post-hoc baseline runs: " + "; ".join(parts) + "."]
+    return out
 
 
 def rewrite_readme(readme: Path, runs: list[Path]) -> bool:

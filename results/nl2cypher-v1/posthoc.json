@@ -1,0 +1,717 @@
+{
+ "about": "Post-hoc measures of this run, computed from its committed predictions after the frozen test-split runs; the run's frozen files (predictions, metrics.json, TABLE1.md) are unchanged. `medigraph eval posthoc join-shape` recomputes this file. Synthetic data only.",
+ "added": "2026-12-11",
+ "data_label": "synthetic",
+ "graph_sha256": "728dc7dc31337acf94c856deb6bc9604fa2c94318c15cc93ee75d3b09c597ff1",
+ "join_shape": {
+  "about": "Per question, whether the query has at least one relationship pattern whose endpoint labels are known and whose (source label, type, target label) is not a schema triple in the arrow's direction (wrong_direction: only the reverse exists; wrong_endpoints: no triple of that type joins those labels either way). Rates are over all questions of the split (questions without a query count as no error, like the hallucination rate) and among the queries written. Patterns with an endpoint that has no label in its scope (each UNION branch is its own scope; a WITH keeps only the variables it lists), no type, a name not in the schema, a path of more than one hop, or a node pattern next to them that the check cannot read are unchecked, and an error in them is not counted; coverage = checked / all patterns. See medigraph.cypher_check.join_shape.",
+  "added": "2026-12-11",
+  "after_repair": {
+   "error_count": 34,
+   "error_rate": 0.586207,
+   "error_rate_among_queries": 0.586207,
+   "patterns": {
+    "checked": 366,
+    "coverage": 0.994565,
+    "total": 368,
+    "unchecked": 2,
+    "unchecked_reasons": {
+     "an endpoint has no label in its scope": 2
+    }
+   },
+   "queries": 58,
+   "verdicts": {
+    "no_query": 0,
+    "shape_ok": 24,
+    "unchecked": 0,
+    "wrong_direction": 1,
+    "wrong_endpoints": 33
+   },
+   "with_wrong_direction": {
+    "count": 11,
+    "rate": 0.189655
+   },
+   "with_wrong_endpoints": {
+    "count": 33,
+    "rate": 0.568966
+   }
+  },
+  "first_attempt": {
+   "by_run_status": {
+    "empty": {
+     "join_shape_error": 32,
+     "no_error": 11
+    },
+    "not run (EXPLAIN failed or write rejected)": {
+     "join_shape_error": 2,
+     "no_error": 4
+    },
+    "ok": {
+     "join_shape_error": 0,
+     "no_error": 9
+    }
+   },
+   "error_count": 34,
+   "error_rate": 0.586207,
+   "error_rate_among_queries": 0.586207,
+   "patterns": {
+    "checked": 370,
+    "coverage": 0.997305,
+    "total": 371,
+    "unchecked": 1,
+    "unchecked_reasons": {
+     "an endpoint has no label in its scope": 1
+    }
+   },
+   "queries": 58,
+   "verdicts": {
+    "no_query": 0,
+    "shape_ok": 24,
+    "unchecked": 0,
+    "wrong_direction": 1,
+    "wrong_endpoints": 33
+   },
+   "with_wrong_direction": {
+    "count": 11,
+    "rate": 0.189655
+   },
+   "with_wrong_endpoints": {
+    "count": 33,
+    "rate": 0.568966
+   }
+  },
+  "label": "post-hoc: added 2026-12-11, after the frozen test-split runs; not one of the frozen measures",
+  "measure": "Cypher join shape",
+  "n": 58,
+  "per_question": [
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [
+     "(:Encounter)-[:PRESCRIBED]->(:MedicationRequest) wrong_endpoints"
+    ],
+    "qid": "v1-001",
+    "repaired": false
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [
+     "(:Encounter)-[:PRESCRIBED]->(:MedicationRequest) wrong_endpoints"
+    ],
+    "qid": "v1-002",
+    "repaired": false
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [
+     "(:Encounter)-[:PRESCRIBED]->(:MedicationRequest) wrong_endpoints"
+    ],
+    "qid": "v1-003",
+    "repaired": false
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [
+     "(:Encounter)-[:HAS_REPORT]->(:DiagnosticReport) wrong_endpoints",
+     "(:Encounter)-[:PRESCRIBED]->(:MedicationRequest) wrong_endpoints"
+    ],
+    "qid": "v1-004",
+    "repaired": false
+   },
+   {
+    "final": "shape_ok",
+    "first": "shape_ok",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [],
+    "qid": "v1-005",
+    "repaired": false
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [
+     "(:Encounter)-[:HAS_REPORT]->(:DiagnosticReport) wrong_endpoints",
+     "(:Encounter)-[:PRESCRIBED]->(:MedicationRequest) wrong_endpoints"
+    ],
+    "qid": "v1-006",
+    "repaired": false
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [
+     "(:Encounter)-[:HAS_REPORT]->(:DiagnosticReport) wrong_endpoints",
+     "(:Encounter)-[:PRESCRIBED]->(:MedicationRequest) wrong_endpoints"
+    ],
+    "qid": "v1-007",
+    "repaired": false
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [
+     "(:Encounter)-[:HAS_REPORT]->(:DiagnosticReport) wrong_endpoints",
+     "(:Encounter)-[:PRESCRIBED]->(:MedicationRequest) wrong_endpoints"
+    ],
+    "qid": "v1-008",
+    "repaired": false
+   },
+   {
+    "final": "shape_ok",
+    "first": "shape_ok",
+    "first_coverage": 1.0,
+    "first_run_status": "ok",
+    "first_wrong_patterns": [],
+    "qid": "v1-009",
+    "repaired": false
+   },
+   {
+    "final": "shape_ok",
+    "first": "shape_ok",
+    "first_coverage": 1.0,
+    "first_run_status": "ok",
+    "first_wrong_patterns": [],
+    "qid": "v1-010",
+    "repaired": false
+   },
+   {
+    "final": "shape_ok",
+    "first": "shape_ok",
+    "first_coverage": 1.0,
+    "first_run_status": "ok",
+    "first_wrong_patterns": [],
+    "qid": "v1-011",
+    "repaired": false
+   },
+   {
+    "final": "shape_ok",
+    "first": "shape_ok",
+    "first_coverage": 1.0,
+    "first_run_status": "ok",
+    "first_wrong_patterns": [],
+    "qid": "v1-012",
+    "repaired": false
+   },
+   {
+    "final": "shape_ok",
+    "first": "shape_ok",
+    "first_coverage": 1.0,
+    "first_run_status": "ok",
+    "first_wrong_patterns": [],
+    "qid": "v1-013",
+    "repaired": false
+   },
+   {
+    "final": "shape_ok",
+    "first": "shape_ok",
+    "first_coverage": 1.0,
+    "first_run_status": "ok",
+    "first_wrong_patterns": [],
+    "qid": "v1-014",
+    "repaired": false
+   },
+   {
+    "final": "shape_ok",
+    "first": "shape_ok",
+    "first_coverage": 1.0,
+    "first_run_status": "ok",
+    "first_wrong_patterns": [],
+    "qid": "v1-015",
+    "repaired": false
+   },
+   {
+    "final": "shape_ok",
+    "first": "shape_ok",
+    "first_coverage": 1.0,
+    "first_run_status": "ok",
+    "first_wrong_patterns": [],
+    "qid": "v1-016",
+    "repaired": false
+   },
+   {
+    "final": "shape_ok",
+    "first": "shape_ok",
+    "first_coverage": 1.0,
+    "first_run_status": "ok",
+    "first_wrong_patterns": [],
+    "qid": "v1-017",
+    "repaired": false
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [
+     "(:Encounter)-[:HAS_CONDITION]->(:Condition) wrong_endpoints"
+    ],
+    "qid": "v1-018",
+    "repaired": false
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 1.0,
+    "first_run_status": null,
+    "first_wrong_patterns": [
+     "(:Encounter)-[:HAS_FINDING]->(:Observation) wrong_endpoints"
+    ],
+    "qid": "v1-019",
+    "repaired": true
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [
+     "(:Concept)-[:CODED_AS]->(:Concept) wrong_endpoints",
+     "(:Encounter)-[:HAS_REPORT]->(:DiagnosticReport) wrong_endpoints"
+    ],
+    "qid": "v1-020",
+    "repaired": false
+   },
+   {
+    "final": "shape_ok",
+    "first": "shape_ok",
+    "first_coverage": 1.0,
+    "first_run_status": null,
+    "first_wrong_patterns": [],
+    "qid": "v1-021",
+    "repaired": true
+   },
+   {
+    "final": "shape_ok",
+    "first": "shape_ok",
+    "first_coverage": 1.0,
+    "first_run_status": null,
+    "first_wrong_patterns": [],
+    "qid": "v1-022",
+    "repaired": true
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [
+     "(:Concept)-[:CODED_AS]->(:Concept) wrong_endpoints",
+     "(:DiagnosticReport)-[:RESULT_OF]->(:Observation) wrong_direction",
+     "(:Encounter)-[:HAS_REPORT]->(:DiagnosticReport) wrong_endpoints"
+    ],
+    "qid": "v1-023",
+    "repaired": false
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [
+     "(:Concept)-[:CODED_AS]->(:Concept) wrong_endpoints",
+     "(:DiagnosticReport)-[:RESULT_OF]->(:Observation) wrong_direction",
+     "(:Encounter)-[:HAS_REPORT]->(:DiagnosticReport) wrong_endpoints"
+    ],
+    "qid": "v1-024",
+    "repaired": false
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 1.0,
+    "first_run_status": null,
+    "first_wrong_patterns": [
+     "(:Encounter)-[:HAS_FINDING]->(:Observation) wrong_endpoints"
+    ],
+    "qid": "v1-025",
+    "repaired": true
+   },
+   {
+    "final": "shape_ok",
+    "first": "shape_ok",
+    "first_coverage": 1.0,
+    "first_run_status": null,
+    "first_wrong_patterns": [],
+    "qid": "v1-026",
+    "repaired": true
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 0.916667,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [
+     "(:DiagnosticReport)-[:RESULT_OF]->(:Observation) wrong_direction",
+     "(:Encounter)-[:HAS_REPORT]->(:DiagnosticReport) wrong_endpoints"
+    ],
+    "qid": "v1-027",
+    "repaired": false
+   },
+   {
+    "final": "shape_ok",
+    "first": "shape_ok",
+    "first_coverage": 1.0,
+    "first_run_status": null,
+    "first_wrong_patterns": [],
+    "qid": "v1-028",
+    "repaired": true
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [
+     "(:Encounter)-[:HAS_FINDING]->(:Observation) wrong_endpoints",
+     "(:Practitioner)-[:PERFORMED_BY]->(:Encounter) wrong_direction"
+    ],
+    "qid": "v1-029",
+    "repaired": false
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [
+     "(:Encounter)-[:HAS_FINDING]->(:Observation) wrong_endpoints",
+     "(:Practitioner)-[:PERFORMED_BY]->(:Encounter) wrong_direction"
+    ],
+    "qid": "v1-030",
+    "repaired": false
+   },
+   {
+    "final": "wrong_direction",
+    "first": "wrong_direction",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [
+     "(:Practitioner)-[:PERFORMED_BY]->(:Encounter) wrong_direction"
+    ],
+    "qid": "v1-031",
+    "repaired": false
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [
+     "(:Encounter)-[:HAS_CONDITION]->(:Condition) wrong_endpoints",
+     "(:Practitioner)-[:PERFORMED_BY]->(:Encounter) wrong_direction"
+    ],
+    "qid": "v1-032",
+    "repaired": false
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [
+     "(:Encounter)-[:HAS_FINDING]->(:Observation) wrong_endpoints",
+     "(:Practitioner)-[:PERFORMED_BY]->(:Encounter) wrong_direction"
+    ],
+    "qid": "v1-033",
+    "repaired": false
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [
+     "(:Encounter)-[:HAS_FINDING]->(:Observation) wrong_endpoints",
+     "(:Practitioner)-[:PERFORMED_BY]->(:Encounter) wrong_direction"
+    ],
+    "qid": "v1-034",
+    "repaired": false
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [
+     "(:Encounter)-[:HAS_FINDING]->(:Observation) wrong_endpoints",
+     "(:Practitioner)-[:PERFORMED_BY]->(:Encounter) wrong_direction"
+    ],
+    "qid": "v1-035",
+    "repaired": false
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [
+     "(:Encounter)-[:HAS_FINDING]->(:Observation) wrong_endpoints"
+    ],
+    "qid": "v1-036",
+    "repaired": false
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [
+     "(:Encounter)-[:HAS_CONDITION]->(:Condition) wrong_endpoints"
+    ],
+    "qid": "v1-037",
+    "repaired": false
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [
+     "(:Encounter)-[:HAS_FINDING]->(:Observation) wrong_endpoints",
+     "(:Practitioner)-[:PERFORMED_BY]->(:Encounter) wrong_direction"
+    ],
+    "qid": "v1-038",
+    "repaired": false
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [
+     "(:Encounter)-[:HAS_CONDITION]->(:Condition) wrong_endpoints",
+     "(:Encounter)-[:HAS_REPORT]->(:DiagnosticReport) wrong_endpoints"
+    ],
+    "qid": "v1-039",
+    "repaired": false
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [
+     "(:Encounter)-[:HAS_FINDING]->(:Observation) wrong_endpoints",
+     "(:Encounter)-[:HAS_REPORT]->(:DiagnosticReport) wrong_endpoints"
+    ],
+    "qid": "v1-040",
+    "repaired": false
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [
+     "(:Encounter)-[:HAS_FINDING]->(:Observation) wrong_endpoints",
+     "(:Encounter)-[:HAS_REPORT]->(:DiagnosticReport) wrong_endpoints"
+    ],
+    "qid": "v1-041",
+    "repaired": false
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [
+     "(:Encounter)-[:HAS_FINDING]->(:Observation) wrong_endpoints",
+     "(:Encounter)-[:HAS_REPORT]->(:DiagnosticReport) wrong_endpoints"
+    ],
+    "qid": "v1-042",
+    "repaired": false
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [
+     "(:Encounter)-[:HAS_FINDING]->(:Observation) wrong_endpoints",
+     "(:Encounter)-[:HAS_REPORT]->(:DiagnosticReport) wrong_endpoints"
+    ],
+    "qid": "v1-043",
+    "repaired": false
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [
+     "(:Encounter)-[:HAS_FINDING]->(:Observation) wrong_endpoints",
+     "(:Encounter)-[:HAS_REPORT]->(:DiagnosticReport) wrong_endpoints"
+    ],
+    "qid": "v1-044",
+    "repaired": false
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [
+     "(:Encounter)-[:HAS_FINDING]->(:Observation) wrong_endpoints",
+     "(:Encounter)-[:HAS_REPORT]->(:DiagnosticReport) wrong_endpoints"
+    ],
+    "qid": "v1-045",
+    "repaired": false
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [
+     "(:Encounter)-[:HAS_CONDITION]->(:Condition) wrong_endpoints",
+     "(:Encounter)-[:HAS_REPORT]->(:DiagnosticReport) wrong_endpoints"
+    ],
+    "qid": "v1-046",
+    "repaired": false
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [
+     "(:Encounter)-[:HAS_CONDITION]->(:Condition) wrong_endpoints",
+     "(:Encounter)-[:HAS_REPORT]->(:DiagnosticReport) wrong_endpoints"
+    ],
+    "qid": "v1-047",
+    "repaired": false
+   },
+   {
+    "final": "wrong_endpoints",
+    "first": "wrong_endpoints",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [
+     "(:Encounter)-[:HAS_CONDITION]->(:Condition) wrong_endpoints",
+     "(:Encounter)-[:HAS_REPORT]->(:DiagnosticReport) wrong_endpoints"
+    ],
+    "qid": "v1-048",
+    "repaired": false
+   },
+   {
+    "final": "shape_ok",
+    "first": "shape_ok",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [],
+    "qid": "v1-049",
+    "repaired": false
+   },
+   {
+    "final": "shape_ok",
+    "first": "shape_ok",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [],
+    "qid": "v1-050",
+    "repaired": false
+   },
+   {
+    "final": "shape_ok",
+    "first": "shape_ok",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [],
+    "qid": "v1-051",
+    "repaired": false
+   },
+   {
+    "final": "shape_ok",
+    "first": "shape_ok",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [],
+    "qid": "v1-052",
+    "repaired": false
+   },
+   {
+    "final": "shape_ok",
+    "first": "shape_ok",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [],
+    "qid": "v1-053",
+    "repaired": false
+   },
+   {
+    "final": "shape_ok",
+    "first": "shape_ok",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [],
+    "qid": "v1-054",
+    "repaired": false
+   },
+   {
+    "final": "shape_ok",
+    "first": "shape_ok",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [],
+    "qid": "v1-055",
+    "repaired": false
+   },
+   {
+    "final": "shape_ok",
+    "first": "shape_ok",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [],
+    "qid": "v1-056",
+    "repaired": false
+   },
+   {
+    "final": "shape_ok",
+    "first": "shape_ok",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [],
+    "qid": "v1-057",
+    "repaired": false
+   },
+   {
+    "final": "shape_ok",
+    "first": "shape_ok",
+    "first_coverage": 1.0,
+    "first_run_status": "empty",
+    "first_wrong_patterns": [],
+    "qid": "v1-058",
+    "repaired": false
+   }
+  ],
+  "reason": "the frozen hallucination rate checks only that labels, relationship types and properties exist; NL->Cypher's queries used real names in the wrong direction or between the wrong labels and returned nothing, so hallucination 0.000 sat next to F1 0.170"
+ },
+ "label": "post-hoc: added 2026-12-11, after the frozen test-split runs; not one of the frozen measures",
+ "predictions_sha256": "16418b6e59e601fc9b09b14758fba914c2a2596b3d5474b2061bb3acad28b262",
+ "run_id": "nl2cypher-v1",
+ "schema": {
+  "triples": 68,
+  "triples_sha256": "3d0816afac27a9cbf4019f00488cdd526b6249fb33c216fb6ea364dc1a06d94d"
+ },
+ "split": "test",
+ "suite": "v1",
+ "system": "nl2cypher"
+}

@@ -522,6 +522,62 @@ def cmd_eval_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_eval_posthoc_join_shape(args: argparse.Namespace) -> int:
+    """Write ``posthoc.json`` for committed NL->Cypher runs from their predictions (no model calls)."""
+    from .eval import posthoc, runner
+    from .neo4j_io import schema_from_graph
+
+    out = []
+    graphs: dict[tuple[str, ...], Graph] = {}
+    for run in args.runs:
+        config = json.loads((run / "config.json").read_text(encoding="utf-8"))
+        suite = config["suite"]
+        if args.graph is not None:
+            key: tuple[str, ...] = ("graph", str(args.graph))
+            g = graphs.get(key) or Graph.read_json(args.graph)
+        else:
+            inputs = list(args.cohort) if args.cohort else list(SUITE_INPUTS.get(suite, SUITE_INPUTS["v1"]))
+            key = tuple(inputs)
+            g = graphs.get(key) or build(inputs).graph
+        graphs[key] = g
+        if g.content_sha256() != config.get("graph_sha256"):
+            raise ValueError(
+                f"{run} was run on graph {config.get('graph_sha256')}, not {g.content_sha256()}; pass the "
+                "run's graph with --graph or its inputs with --cohort"
+            )
+        table = None
+        if suite == "v2":
+            path = runner.names_table_path(args.eval_dir)
+            posthoc.verify_names_lock(path)
+            table = posthoc.load_names_table(path)
+        data = posthoc.nl2cypher_posthoc(run, schema_from_graph(g), eval_dir=args.eval_dir, names_table=table)
+        path = posthoc.write_posthoc(run, data)
+        fa = data["join_shape"]["first_attempt"]
+        out.append({"wrote": str(path), "join_shape_error_rate_first_attempt": fa["error_rate"],
+                    "coverage": fa["patterns"]["coverage"]})  # fmt: skip
+    _print(out)
+    return 0
+
+
+def cmd_eval_posthoc_names_table(args: argparse.Namespace) -> int:
+    from .eval import posthoc
+    from .gold import names
+
+    table = names.table_from_files(args.eval_dir, args.cohort)
+    path = args.output or args.eval_dir / "posthoc" / "names_v2.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(names.table_text(table), encoding="utf-8")
+    out: dict[str, object] = {
+        "wrote": str(path),
+        "concepts": len(table["concepts"]),
+        "names": len(table["index"]),
+    }
+    if args.lock:
+        out["locked"] = str(posthoc.write_names_lock(path))
+    _print(out)
+    return 0
+
+
 def cmd_eval_explain(args: argparse.Namespace) -> int:
     from .eval import report, runner
 
@@ -533,19 +589,31 @@ def cmd_eval_explain(args: argparse.Namespace) -> int:
     coding = runner.load_coding_map(args.eval_dir, args.suite)
     predictions = []
     for run in report.find_runs(args.results):
+        config = json.loads((run / "config.json").read_text(encoding="utf-8"))
+        if config.get("suite") != args.suite:
+            continue
         for row in runner.read_jsonl(run / "predictions.jsonl"):
             if row["qid"] == args.qid:
-                norm, score = runner.score_answer(row.get("answer"), gold, coding)
-                predictions.append(
-                    {
-                        "run": run.as_posix(),
-                        "system": row["system"],
-                        "answer": sorted(norm.items),
-                        "unreadable": sorted(set(norm.dropped)),
-                        "error": row.get("error"),
-                        "f1": round(score.f1, 6),
-                    }
-                )
+                if runner.names_run(config):  # a post-hoc run that answered with names: scored by name
+                    from .eval import posthoc
+
+                    table = runner.names_table_for(run, config, args.eval_dir)[0]
+                    match, score = posthoc.score_names(row.get("answer"), gold, table)
+                    answer, unreadable = sorted(match.concepts), sorted(match.unmatched)
+                else:
+                    norm, score = runner.score_answer(row.get("answer"), gold, coding)
+                    answer, unreadable = sorted(norm.items), sorted(set(norm.dropped))
+                entry = {
+                    "run": run.as_posix(),
+                    "system": row["system"],
+                    "answer": answer,
+                    "unreadable": unreadable,
+                    "error": row.get("error"),
+                    "f1": round(score.f1, 6),
+                }
+                if config.get("posthoc"):
+                    entry["posthoc"] = config["posthoc"]["label"]
+                predictions.append(entry)
     _print({"data_label": "synthetic", "question": questions[args.qid], **gold, "predictions": predictions})
     return 0
 
@@ -602,6 +670,15 @@ def cmd_ask(args: argparse.Namespace) -> int:
 def cmd_prompts(args: argparse.Namespace) -> int:
     from . import prompting
 
+    if getattr(args, "posthoc", False):
+        if args.prompts_command == "lock":
+            path = prompting.write_posthoc_lock()
+            _print({"wrote": str(path), "files": prompting.posthoc_file_hashes()})
+        else:
+            lock = prompting.verify_posthoc_lock()
+            _print({"ok": True, "lock_sha256": prompting.posthoc_lock_sha256(), "files": lock["files"],
+                    "base_lock": lock["base_lock"]})  # fmt: skip
+        return 0
     if args.prompts_command == "lock":
         path = prompting.write_lock()
         _print({"wrote": str(path), "files": prompting.file_hashes()})
@@ -906,7 +983,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="answer a frozen question suite with one system (passes it only the text and the patient)",
     )
     run.add_argument(
-        "--system", required=True, help="oracle-python, oracle-cypher, nl2cypher, rag or longctx"
+        "--system",
+        required=True,
+        help="oracle-python, oracle-cypher, nl2cypher, rag or longctx; post-hoc (suite v2 only, added after "
+        "the frozen runs): rag-names, longctx-names",
     )
     run.add_argument("--suite", default="v1")
     run.add_argument("--split", choices=["test", "dev"], default="test")
@@ -935,6 +1015,34 @@ def build_parser() -> argparse.ArgumentParser:
     rp.add_argument("--results", type=Path, default=Path("results"))
     rp.add_argument("--readme", type=Path, help="rewrite the <!-- results:start/end --> block of this file")
     rp.set_defaults(func=cmd_eval_report)
+    ph = evs.add_parser(
+        "posthoc", help="post-hoc measures added after the frozen test-split runs (docs/runs.md)"
+    )
+    phs = ph.add_subparsers(dest="posthoc_command", required=True)
+    js = phs.add_parser(
+        "join-shape",
+        help="re-read a committed NL->Cypher run's queries for join shape; writes <run>/posthoc.json",
+    )
+    js.add_argument("runs", nargs="+", type=Path, help="NL->Cypher results folders")
+    js.add_argument("--graph", type=Path, help="the run's graph JSON (default: build it from --cohort)")
+    js.add_argument(
+        "--cohort", nargs="+", help="bundles or folders (default: the run's suite inputs, as for eval run)"
+    )
+    js.add_argument("--eval-dir", type=Path, default=Path("data/eval"))
+    js.set_defaults(func=cmd_eval_posthoc_join_shape)
+    nt = phs.add_parser(
+        "names-table", help="write the suite-v2 name table the post-hoc name scoring uses (gold side)"
+    )
+    nt.add_argument("--cohort", nargs="+", default=["data/cohort"], help="the raw cohort bundles")
+    nt.add_argument("--eval-dir", type=Path, default=Path("data/eval"))
+    nt.add_argument("-o", "--output", type=Path, help="default: <eval-dir>/posthoc/names_v2.json")
+    nt.add_argument(
+        "--lock",
+        action="store_true",
+        help="also write NAMES_v2.lock next to it (names runs record the table's sha256 and scoring refuses "
+        "a names run whose table differs; a changed table is a new post-hoc deviation)",
+    )
+    nt.set_defaults(func=cmd_eval_posthoc_names_table)
     ex = evs.add_parser(
         "explain", help="a question with its gold answer, evidence ids, shortcuts and predictions"
     )
@@ -1009,8 +1117,16 @@ def build_parser() -> argparse.ArgumentParser:
 
     pr = sub.add_parser("prompts", help="freeze or check PROMPTS.lock (the M7 prompt files)")
     prs = pr.add_subparsers(dest="prompts_command", required=True)
-    prs.add_parser("lock", help="write PROMPTS.lock from the current prompt files")
-    prs.add_parser("check", help="check the prompt files against PROMPTS.lock")
+    for name, text in (
+        ("lock", "write PROMPTS.lock from the current prompt files"),
+        ("check", "check the prompt files against PROMPTS.lock"),
+    ):
+        pp = prs.add_parser(name, help=text)
+        pp.add_argument(
+            "--posthoc",
+            action="store_true",
+            help="the post-hoc name-answer prompts and PROMPTS_posthoc.lock instead (added after the runs)",
+        )
     pr.set_defaults(func=cmd_prompts)
 
     s = sub.add_parser("stats", help="node and edge counts for a built graph")

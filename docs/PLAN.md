@@ -133,7 +133,14 @@ reading the converter and, where this plan was silent, mostly follows the conver
   queries used real names in the wrong direction and returned nothing. Baselines on raw FHIR: RAG 0.221,
   long context 0.331; all below the best-shortcut reference 0.549. Suite v2 (10 note questions): all three
   score 0.000; for the two baselines v2 is not a fair test, because answers are codes and the notes hold none. See [runs.md](runs.md). The baselines
-  read the raw FHIR, not the graph.)*
+  read the raw FHIR, not the graph. Post-hoc, added 2026-12-11 after these runs and labelled so, never
+  replacing the numbers above: a join-shape check of the committed queries (no model call) finds a
+  relationship pattern the graph has only reversed or not at all in 34 of 58 v1 first-attempt queries
+  (0.586) and in all 10 v2 queries (it could place only 72 of the 110 v2 relationship patterns); and on
+  v2 the two baselines, asked for concept names under a separate `PROMPTS_posthoc.lock` and scored by
+  name, score RAG 0.427 and long context 0.200, against NL→Cypher's 0.000 on the same concept basis
+  (equal to its code score), all three below the v2 best-shortcut reference 0.693; 10 questions,
+  indicative only.)*
 - **M8, extras:** PrimeKG cross-links, `CONTRAINDICATES`, RDF export, a GNN-ready export (PyG `HeteroData`).
   *(RDF export works: on the 25-patient synthetic cohort graph it wrote 1,346,379 Turtle triples, the
   number the formula gives, and rdflib parsed them back. The PyG export writes per-label node CSVs and
